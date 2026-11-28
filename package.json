@@ -21,7 +21,7 @@
     "create-tractstack": "bin/create-tractstack.js"
   },
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.dts.json",
+    "build": "vite build && tsc -p tsconfig.dts.json && prettier --write \"**/*.d.ts\"",
     "format": "prettier --write .",
     "dev": "vite build --watch",
     "lint": "prettier --check .",
