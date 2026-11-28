@@ -1,0 +1,352 @@
+import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useStore } from '@nanostores/react';
+import { videosActiveTabStore, type BunnyLibraryVideo } from '@/stores/bunny';
+import ResourceForm from './controls/content/ResourceForm';
+import VideosTable from './controls/content/VideosTable';
+import BunnyLibraryTable from './controls/content/BunnyLibraryTable';
+import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
+import {
+  getBunnyVideoResources,
+  importBunnyVideo,
+} from '@/utils/api/bunnyConfig';
+import { convertToLocalState } from '@/utils/api/brandHelpers';
+import {
+  BUNNY_VIDEO_CATEGORY,
+  BUNNY_VIDEO_SCHEMA,
+} from '@/constants/bunnyVideo';
+import type {
+  BrandConfig,
+  BrandConfigState,
+  ResourceConfig,
+} from '@/types/tractstack';
+
+interface DashboardVideosProps {
+  brandConfig: BrandConfig;
+}
+
+type MachineState = 'INIT' | 'CONFIG' | 'UPDATE' | 'READY';
+
+export default function StoryKeepDashboard_Videos({
+  brandConfig,
+}: DashboardVideosProps) {
+  const activeTab = useStore(videosActiveTabStore);
+
+  const [machineState, setMachineState] = useState<MachineState>('INIT');
+  const [internalBrandConfig, setInternalBrandConfig] =
+    useState<BrandConfigState | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
+
+  const [videos, setVideos] = useState<ResourceConfig[]>([]);
+  const [isLoadingVideos, setIsLoadingVideos] = useState(false);
+  const [videosError, setVideosError] = useState<string | null>(null);
+
+  const [importingGuid, setImportingGuid] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  const [draftResource, setDraftResource] = useState<ResourceConfig | null>(
+    null
+  );
+  const [showResourceModal, setShowResourceModal] = useState(false);
+
+  // Tab definitions. The Upload tab (video pipeline) and the Page recipes tab
+  // are added here by the features that provide them.
+  const tabs = [
+    { id: 'imported', name: 'Imported' },
+    { id: 'library', name: 'Library' },
+  ];
+
+  useEffect(() => {
+    if (brandConfig) {
+      const localState = convertToLocalState(brandConfig);
+      setInternalBrandConfig(localState);
+
+      const hasVideoSchema = !!localState.knownResources[BUNNY_VIDEO_CATEGORY];
+      if (hasVideoSchema) {
+        setMachineState('READY');
+      } else {
+        setMachineState('CONFIG');
+      }
+    }
+  }, [brandConfig]);
+
+  const refreshVideos = useCallback(async () => {
+    const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
+    setIsLoadingVideos(true);
+    setVideosError(null);
+    try {
+      const resources = await getBunnyVideoResources(tenantId);
+      setVideos(resources);
+    } catch (error) {
+      console.error('Failed to load imported videos', error);
+      setVideosError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to load imported videos'
+      );
+    } finally {
+      setIsLoadingVideos(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (machineState === 'READY') {
+      void refreshVideos();
+    }
+  }, [machineState, refreshVideos]);
+
+  useEffect(() => {
+    if (!showResourceModal) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setShowResourceModal(false);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showResourceModal]);
+
+  // The "Imported" state of a library video is derived from the imported
+  // resources, so a cached library search can never show it stale.
+  const importedByGuid = useMemo(() => {
+    const map = new Map<string, ResourceConfig>();
+    videos.forEach((video) => {
+      const guid =
+        typeof video.optionsPayload?.guid === 'string'
+          ? video.optionsPayload.guid
+          : '';
+      if (guid) map.set(guid, video);
+    });
+    return map;
+  }, [videos]);
+
+  const handleImport = async (video: BunnyLibraryVideo) => {
+    const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
+    setImportingGuid(video.guid);
+    setImportError(null);
+    try {
+      await importBunnyVideo(tenantId, video.guid);
+      await refreshVideos();
+    } catch (error) {
+      console.error('Failed to import video', error);
+      setImportError(
+        error instanceof Error
+          ? `Could not import "${video.title}": ${error.message}`
+          : `Could not import "${video.title}".`
+      );
+    } finally {
+      setImportingGuid(null);
+    }
+  };
+
+  const handleEditResource = (resourceId: string) => {
+    const resource = videos.find((video) => video.id === resourceId);
+    if (!resource) return;
+    setDraftResource(resource);
+    setShowResourceModal(true);
+  };
+
+  const handleConfigContinue = async () => {
+    if (!internalBrandConfig) return;
+    setIsSaving(true);
+    setConfigError(null);
+    setMachineState('UPDATE');
+
+    try {
+      const updatedKnownResources = { ...internalBrandConfig.knownResources };
+      updatedKnownResources[BUNNY_VIDEO_CATEGORY] = { ...BUNNY_VIDEO_SCHEMA };
+
+      const updatedState = {
+        ...internalBrandConfig,
+        knownResources: updatedKnownResources,
+      };
+
+      const freshConfig = await saveBrandConfigWithStateUpdate(
+        window.TRACTSTACK_CONFIG?.tenantId || 'default',
+        updatedState
+      );
+
+      setInternalBrandConfig(freshConfig);
+      setMachineState('READY');
+    } catch (error) {
+      console.error('Failed to configure video resources:', error);
+      setConfigError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to configure video resources'
+      );
+      setMachineState('CONFIG');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (machineState === 'INIT') return null;
+
+  if (machineState === 'CONFIG' || machineState === 'UPDATE') {
+    return (
+      <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="mb-6 border-b border-gray-100 pb-4">
+          <h2 className="text-xl font-bold text-gray-900">Videos Setup</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Configure how your Bunny Stream videos are kept in StoryKeep.
+          </p>
+        </div>
+
+        <div className="space-y-6">
+          <div className="rounded-md bg-blue-50 p-4">
+            <div className="flex">
+              <div className="flex-shrink-0">
+                <span className="text-blue-400">ℹ️</span>
+              </div>
+              <div className="ml-3">
+                <h3 className="text-sm font-bold text-blue-800">
+                  Resource Configuration
+                </h3>
+                <div className="mt-2 text-sm text-blue-700">
+                  <p>
+                    We need to create a content definition for your videos. This
+                    adds a '{BUNNY_VIDEO_CATEGORY}' resource type; each imported
+                    video becomes one resource of that type.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {configError && (
+            <div className="rounded-md bg-red-50 p-4 text-sm text-red-700">
+              {configError}
+            </div>
+          )}
+
+          <div className="pt-4">
+            <button
+              onClick={handleConfigContinue}
+              disabled={isSaving}
+              className="inline-flex items-center rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 disabled:opacity-50"
+            >
+              {isSaving ? 'Configuring...' : 'Continue'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+      <div className="mb-6 border-b border-gray-100 pb-4">
+        <h2 className="text-xl font-bold text-gray-900">Videos</h2>
+        <p className="mt-1 text-sm text-gray-500">
+          Manage the videos of your connected Bunny Stream library.
+        </p>
+        <p className="mt-1 text-xs text-gray-500">
+          Video players on your pages need{' '}
+          <code className="rounded bg-gray-100 px-1">
+            PUBLIC_ENABLE_BUNNY="true"
+          </code>{' '}
+          in this site's environment settings.
+        </p>
+      </div>
+
+      {/* Tab Navigation Shell */}
+      <div className="mb-8 border-b border-gray-200">
+        <nav className="-mb-px flex flex-wrap gap-x-8" aria-label="Tabs">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => videosActiveTabStore.set(tab.id)}
+              className={`whitespace-nowrap border-b-2 px-1 py-4 text-sm font-bold ${
+                activeTab === tab.id
+                  ? 'border-cyan-500 text-cyan-600'
+                  : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
+              } `}
+            >
+              {tab.name}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      <div className="space-y-6">
+        {importError && (
+          <div className="mb-6 rounded-md bg-red-50 p-4">
+            <div className="ml-3">
+              <h3 className="text-sm font-bold text-red-800">Error</h3>
+              <div className="mt-2 text-sm text-red-700">
+                <p>{importError}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'imported' && (
+          <div className="space-y-6">
+            <div className="border-b border-gray-200 pb-4">
+              <h2 className="text-2xl font-bold text-gray-900">
+                Imported Videos
+              </h2>
+              <p className="mt-2 text-sm text-gray-600">
+                Videos you have imported into StoryKeep. You can edit a video's
+                title and one-liner; everything else is kept in step with Bunny.
+              </p>
+            </div>
+            <VideosTable
+              videos={videos}
+              isLoading={isLoadingVideos}
+              error={videosError}
+              onEdit={handleEditResource}
+              onRefresh={refreshVideos}
+            />
+          </div>
+        )}
+
+        {activeTab === 'library' && (
+          <div className="space-y-6">
+            <div className="border-b border-gray-200 pb-4">
+              <h2 className="text-2xl font-bold text-gray-900">
+                Library Search
+              </h2>
+              <p className="mt-2 text-sm text-gray-600">
+                Search your Bunny Stream library to import videos into your
+                StoryKeep. Importing a video again updates it from Bunny.
+              </p>
+            </div>
+            <BunnyLibraryTable
+              importedByGuid={importedByGuid}
+              importingGuid={importingGuid}
+              onImport={handleImport}
+            />
+          </div>
+        )}
+      </div>
+
+      {showResourceModal && draftResource && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 backdrop-blur-sm">
+          <div className="flex min-h-full items-center justify-center p-4">
+            <div className="w-full max-w-2xl rounded-lg bg-white p-6 shadow-xl">
+              <ResourceForm
+                resourceData={draftResource}
+                fullContentMap={videos as any}
+                categorySlug={BUNNY_VIDEO_CATEGORY}
+                categorySchema={
+                  internalBrandConfig?.knownResources[BUNNY_VIDEO_CATEGORY] ||
+                  {}
+                }
+                isCreate={false}
+                onClose={(saved) => {
+                  setShowResourceModal(false);
+                  if (saved) void refreshVideos();
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

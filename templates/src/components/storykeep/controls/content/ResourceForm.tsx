@@ -14,6 +14,10 @@ import {
   resourceFormHideFields,
   resourceJsonifyFields,
 } from '@/custom/customHelpers';
+import {
+  BUNNY_VIDEO_CATEGORY,
+  BUNNY_VIDEO_READONLY_FIELDS,
+} from '@/constants/bunnyVideo';
 import type {
   ResourceConfig,
   ResourceState,
@@ -195,6 +199,7 @@ export default function ResourceForm({
   const { state, updateField, errors, resetToState } = formState;
   const isServiceCategory = categorySlug === 'service';
   const isProductCategory = categorySlug === 'product';
+  const isBunnyVideoCategory = categorySlug === BUNNY_VIDEO_CATEGORY;
   const serviceRemoteOnly = Boolean(state.optionsPayload?.remoteOnly);
   const effectiveServiceRemoteOnly = tenantRemoteOnly || serviceRemoteOnly;
   const serviceGid =
@@ -282,6 +287,46 @@ export default function ResourceForm({
   const renderDynamicField = (fieldName: string, fieldDef: FieldDefinition) => {
     if (fieldName === 'gid' && !isServiceCategory) {
       return null;
+    }
+
+    // bunny-video system fields are owned by the backend: show them read-only.
+    if (
+      isBunnyVideoCategory &&
+      BUNNY_VIDEO_READONLY_FIELDS.includes(fieldName)
+    ) {
+      const rawValue = state.optionsPayload?.[fieldName];
+      const displayValue =
+        rawValue === undefined || rawValue === null ? '' : String(rawValue);
+      const fieldLabel = fieldName.charAt(0).toUpperCase() + fieldName.slice(1);
+      const readOnlyClasses =
+        'block w-full cursor-default rounded-md border-0 bg-gray-50 px-3 py-1.5 text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 md:text-sm md:leading-6';
+      return (
+        <div key={fieldName} className="space-y-2">
+          <label
+            htmlFor={`field-${fieldName}-readonly`}
+            className="block text-sm font-bold text-gray-700"
+          >
+            {fieldLabel}
+          </label>
+          {fieldName === 'bunnyData' ? (
+            <textarea
+              id={`field-${fieldName}-readonly`}
+              rows={6}
+              value={displayValue}
+              readOnly
+              className={`${readOnlyClasses} font-mono text-xs`}
+            />
+          ) : (
+            <input
+              id={`field-${fieldName}-readonly`}
+              type="text"
+              value={displayValue}
+              readOnly
+              className={readOnlyClasses}
+            />
+          )}
+        </div>
+      );
     }
 
     if (isServiceCategory && fieldName === 'gid') {
@@ -587,14 +632,35 @@ export default function ResourceForm({
           required
         />
 
-        <StringInput
-          label="Slug"
-          value={state.slug}
-          onChange={(value: string) => updateField('slug', value)}
-          error={errors?.slug}
-          placeholder="Enter unique slug"
-          required
-        />
+        {isBunnyVideoCategory ? (
+          <div className="space-y-2">
+            <label
+              htmlFor="field-slug-readonly"
+              className="block text-sm font-bold text-gray-700"
+            >
+              Slug
+            </label>
+            <input
+              id="field-slug-readonly"
+              type="text"
+              value={state.slug}
+              readOnly
+              className="block w-full cursor-default rounded-md border-0 bg-gray-50 px-3 py-1.5 text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 md:text-sm md:leading-6"
+            />
+            <p className="text-xs text-gray-500">
+              Set when the video is imported. It does not change.
+            </p>
+          </div>
+        ) : (
+          <StringInput
+            label="Slug"
+            value={state.slug}
+            onChange={(value: string) => updateField('slug', value)}
+            error={errors?.slug}
+            placeholder="Enter unique slug"
+            required
+          />
+        )}
 
         <StringInput
           label="One-liner"

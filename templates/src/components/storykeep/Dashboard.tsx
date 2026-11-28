@@ -93,6 +93,15 @@ export default function StoryKeepDashboard({
               },
             ]
           : []),
+        ...(currentBrandConfig?.HAS_BUNNY
+          ? [
+              {
+                id: 'videos',
+                name: 'Videos',
+                current: activeTab === 'videos',
+              },
+            ]
+          : []),
         ...(role === 'admin' || role === 'editor'
           ? [
               {

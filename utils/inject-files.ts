@@ -53,6 +53,10 @@ export async function injectTemplateFiles(
       dest: 'src/constants/stopWords.ts',
     },
     {
+      src: resolve('../templates/src/constants/bunnyVideo.ts'),
+      dest: 'src/constants/bunnyVideo.ts',
+    },
+    {
       src: resolve('../templates/src/pages/media/[...slug].astro'),
       dest: 'src/pages/media/[...slug].astro',
     },
@@ -596,6 +600,10 @@ export async function injectTemplateFiles(
       src: resolve('../templates/src/stores/shopify.ts'),
       dest: 'src/stores/shopify.ts',
     },
+    {
+      src: resolve('../templates/src/stores/bunny.ts'),
+      dest: 'src/stores/bunny.ts',
+    },
 
     // Compositor stores
     {
@@ -811,6 +819,10 @@ export async function injectTemplateFiles(
       dest: 'src/utils/api/advancedConfig.ts',
     },
     {
+      src: resolve('../templates/src/utils/api/bunnyConfig.ts'),
+      dest: 'src/utils/api/bunnyConfig.ts',
+    },
+    {
       src: resolve('../templates/src/utils/api/advancedHelpers.ts'),
       dest: 'src/utils/api/advancedHelpers.ts',
     },
@@ -905,6 +917,10 @@ export async function injectTemplateFiles(
       dest: 'src/pages/storykeep/shopify.astro',
     },
     {
+      src: resolve('../templates/src/pages/storykeep/videos.astro'),
+      dest: 'src/pages/storykeep/videos.astro',
+    },
+    {
       src: resolve('../templates/src/pages/maint.astro'),
       dest: 'src/pages/maint.astro',
     },
@@ -947,6 +963,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/pages/api/shopify/getProducts.ts'),
       dest: 'src/pages/api/shopify/getProducts.ts',
+    },
+    {
+      src: resolve('../templates/src/pages/api/bunny/getVideos.ts'),
+      dest: 'src/pages/api/bunny/getVideos.ts',
     },
     {
       src: resolve('../templates/src/pages/api/shopify/createCart.ts'),
@@ -1374,6 +1394,12 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/storykeep/Dashboard_Videos.tsx'
+      ),
+      dest: 'src/components/storykeep/Dashboard_Videos.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/storykeep/shopify/ShopifyDashboard.tsx'
       ),
       dest: 'src/components/storykeep/shopify/ShopifyDashboard.tsx',
@@ -1557,6 +1583,18 @@ export async function injectTemplateFiles(
         '../templates/src/components/storykeep/controls/content/ResourceTable.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/ResourceTable.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/VideosTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/VideosTable.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/BunnyLibraryTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/BunnyLibraryTable.tsx',
     },
     {
       src: resolve(
