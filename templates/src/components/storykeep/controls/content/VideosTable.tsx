@@ -2,8 +2,17 @@ import { useState } from 'react';
 import PencilIcon from '@heroicons/react/24/outline/PencilIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
+import DocumentTextIcon from '@heroicons/react/24/outline/DocumentTextIcon';
 import { deleteResource } from '@/utils/api/resourceConfig';
-import { formatVideoLength } from '@/constants/bunnyVideo';
+import {
+  cancelBunnyUpload,
+  transcribeBunnyVideo,
+} from '@/utils/api/bunnyConfig';
+import {
+  ASSEMBLYAI_REQUIRED_TITLE,
+  BUNNY_PIPELINE_CAN_TRANSCRIBE,
+  formatVideoLength,
+} from '@/constants/bunnyVideo';
 import type { ResourceConfig } from '@/types/tractstack';
 import type { MouseEvent } from 'react';
 
@@ -11,8 +20,11 @@ interface VideosTableProps {
   videos: ResourceConfig[];
   isLoading: boolean;
   error: string | null;
+  hasAAI: boolean;
   onEdit: (resourceId: string) => void;
   onRefresh: () => void;
+  // Reloads the list quietly after a row action.
+  onChanged: () => void;
 }
 
 const pipelineStatusClasses: Record<string, string> = {
@@ -29,11 +41,18 @@ export default function VideosTable({
   videos,
   isLoading,
   error,
+  hasAAI,
   onEdit,
   onRefresh,
+  onChanged,
 }: VideosTableProps) {
+  const goBackend =
+    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+
   const [searchTerm, setSearchTerm] = useState('');
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [isTranscribing, setIsTranscribing] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const filteredVideos = videos.filter(
     (video) =>
@@ -41,15 +60,47 @@ export default function VideosTable({
       video.slug?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const handleDelete = async (
+  const handleTranscribe = async (
     resourceId: string,
     title: string,
     event: MouseEvent
   ) => {
     event.stopPropagation();
+    if (!hasAAI) return;
+
+    setIsTranscribing(resourceId);
+    setActionError(null);
+    try {
+      await transcribeBunnyVideo(
+        window.TRACTSTACK_CONFIG?.tenantId || 'default',
+        resourceId,
+        goBackend
+      );
+      onChanged();
+    } catch (transcribeError) {
+      console.error('Transcribe failed:', transcribeError);
+      setActionError(
+        transcribeError instanceof Error
+          ? `Could not transcribe "${title}": ${transcribeError.message}`
+          : `Could not transcribe "${title}".`
+      );
+    } finally {
+      setIsTranscribing(null);
+    }
+  };
+
+  const handleDelete = async (
+    resourceId: string,
+    title: string,
+    isUploading: boolean,
+    event: MouseEvent
+  ) => {
+    event.stopPropagation();
 
     const confirmed = window.confirm(
-      `Are you sure you want to remove "${title}" from StoryKeep? The video stays in your Bunny library. This action cannot be undone.`
+      isUploading
+        ? `Are you sure you want to remove "${title}"? Its upload has not finished, so it is also removed from your Bunny library. If it is still uploading in another tab, that upload will fail. This action cannot be undone.`
+        : `Are you sure you want to remove "${title}" from StoryKeep? Its transcript is removed with it. The video stays in your Bunny library. This action cannot be undone.`
     );
 
     if (!confirmed) {
@@ -57,11 +108,20 @@ export default function VideosTable({
     }
 
     setIsDeleting(resourceId);
+    setActionError(null);
     try {
-      await deleteResource(
-        window.TRACTSTACK_CONFIG?.tenantId || 'default',
-        resourceId
-      );
+      const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
+      if (isUploading) {
+        // An unfinished upload is cleaned up in Bunny too. If it finished in
+        // the meantime, fall back to the ordinary delete.
+        try {
+          await cancelBunnyUpload(tenantId, resourceId);
+        } catch {
+          await deleteResource(tenantId, resourceId);
+        }
+      } else {
+        await deleteResource(tenantId, resourceId);
+      }
       onRefresh();
     } catch (deleteError) {
       console.error('Delete failed:', deleteError);
@@ -101,6 +161,12 @@ export default function VideosTable({
           Refresh
         </button>
       </div>
+
+      {actionError && (
+        <div className="rounded-md bg-red-50 p-4 text-sm text-red-700">
+          {actionError}
+        </div>
+      )}
 
       {/* Table */}
       <div className="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
@@ -163,6 +229,14 @@ export default function VideosTable({
                   typeof payload.pipelineError === 'string'
                     ? payload.pipelineError
                     : '';
+                const hasTranscript =
+                  typeof payload.transcriptId === 'string' &&
+                  payload.transcriptId !== '';
+                const canTranscribe =
+                  !hasTranscript &&
+                  BUNNY_PIPELINE_CAN_TRANSCRIBE.includes(pipelineStatus);
+                const isRowBusy =
+                  isDeleting === video.id || isTranscribing === video.id;
 
                 return (
                   <tr
@@ -207,14 +281,53 @@ export default function VideosTable({
                           pipelineStatusClasses[pipelineStatus] ||
                           'bg-gray-100 text-gray-800'
                         }`}
-                        title={pipelineError || undefined}
                       >
                         {pipelineStatus}
                       </span>
+                      {pipelineError && (
+                        <p
+                          className={`mt-1 max-w-md whitespace-normal text-xs ${
+                            pipelineStatus === 'error'
+                              ? 'text-red-700'
+                              : 'text-gray-500'
+                          }`}
+                        >
+                          {pipelineError}
+                        </p>
+                      )}
                     </td>
                     <td className="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-bold md:pr-6">
                       {/* Row actions. Later video features add theirs here. */}
                       <div className="flex items-center justify-end space-x-2">
+                        {canTranscribe && (
+                          <button
+                            onClick={(e) =>
+                              handleTranscribe(
+                                video.id,
+                                video.title || 'Untitled',
+                                e
+                              )
+                            }
+                            disabled={!hasAAI || isRowBusy}
+                            title={
+                              hasAAI
+                                ? 'Transcribe this video'
+                                : ASSEMBLYAI_REQUIRED_TITLE
+                            }
+                            className={`inline-flex items-center gap-1 text-xs font-bold ${
+                              hasAAI && !isRowBusy
+                                ? 'text-cyan-600 hover:text-cyan-900'
+                                : 'cursor-not-allowed text-gray-300'
+                            }`}
+                          >
+                            {isTranscribing === video.id ? (
+                              <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-cyan-600" />
+                            ) : (
+                              <DocumentTextIcon className="h-5 w-5" />
+                            )}
+                            Transcribe
+                          </button>
+                        )}
                         <button
                           onClick={(e) => handleEdit(video.id, e)}
                           className="text-cyan-600 hover:text-cyan-900"
@@ -225,7 +338,12 @@ export default function VideosTable({
                         </button>
                         <button
                           onClick={(e) =>
-                            handleDelete(video.id, video.title || 'Untitled', e)
+                            handleDelete(
+                              video.id,
+                              video.title || 'Untitled',
+                              pipelineStatus === 'uploading',
+                              e
+                            )
                           }
                           disabled={isDeleting === video.id}
                           title="Remove video resource"

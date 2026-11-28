@@ -94,6 +94,7 @@ export default function tractstack(
                 'd3',
                 'd3-sankey',
                 '@internationalized/date',
+                'tus-js-client',
               ],
             },
           },

@@ -4,6 +4,7 @@ import { videosActiveTabStore, type BunnyLibraryVideo } from '@/stores/bunny';
 import ResourceForm from './controls/content/ResourceForm';
 import VideosTable from './controls/content/VideosTable';
 import BunnyLibraryTable from './controls/content/BunnyLibraryTable';
+import VideoUploadForm from './controls/content/VideoUploadForm';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
 import {
   getBunnyVideoResources,
@@ -11,6 +12,7 @@ import {
 } from '@/utils/api/bunnyConfig';
 import { convertToLocalState } from '@/utils/api/brandHelpers';
 import {
+  BUNNY_PIPELINE_IN_PROGRESS,
   BUNNY_VIDEO_CATEGORY,
   BUNNY_VIDEO_SCHEMA,
 } from '@/constants/bunnyVideo';
@@ -25,6 +27,9 @@ interface DashboardVideosProps {
 }
 
 type MachineState = 'INIT' | 'CONFIG' | 'UPDATE' | 'READY';
+
+// How often the Imported list is reloaded while a video is still in progress.
+const VIDEOS_POLL_INTERVAL_MS = 10000;
 
 export default function StoryKeepDashboard_Videos({
   brandConfig,
@@ -49,11 +54,14 @@ export default function StoryKeepDashboard_Videos({
   );
   const [showResourceModal, setShowResourceModal] = useState(false);
 
-  // Tab definitions. The Upload tab (video pipeline) and the Page recipes tab
-  // are added here by the features that provide them.
+  const hasAAI = Boolean(brandConfig?.HAS_AAI);
+
+  // Tab definitions. The Page recipes tab is added here by the feature that
+  // provides it.
   const tabs = [
     { id: 'imported', name: 'Imported' },
     { id: 'library', name: 'Library' },
+    { id: 'upload', name: 'Upload' },
   ];
 
   useEffect(() => {
@@ -70,24 +78,63 @@ export default function StoryKeepDashboard_Videos({
     }
   }, [brandConfig]);
 
-  const refreshVideos = useCallback(async () => {
+  // A silent refresh (the progress poll) shows no spinner and keeps the list
+  // on screen if one reload fails.
+  const refreshVideos = useCallback(async (silent: boolean = false) => {
     const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
-    setIsLoadingVideos(true);
-    setVideosError(null);
+    if (!silent) {
+      setIsLoadingVideos(true);
+      setVideosError(null);
+    }
     try {
       const resources = await getBunnyVideoResources(tenantId);
       setVideos(resources);
     } catch (error) {
       console.error('Failed to load imported videos', error);
-      setVideosError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to load imported videos'
-      );
+      if (!silent) {
+        setVideosError(
+          error instanceof Error
+            ? error.message
+            : 'Failed to load imported videos'
+        );
+      }
     } finally {
-      setIsLoadingVideos(false);
+      if (!silent) setIsLoadingVideos(false);
     }
   }, []);
+
+  const handleRefreshVideos = useCallback(() => {
+    void refreshVideos();
+  }, [refreshVideos]);
+
+  const handleVideosChanged = useCallback(() => {
+    void refreshVideos(true);
+  }, [refreshVideos]);
+
+  // While any video is uploading, encoding or transcribing, keep its status
+  // current.
+  const hasVideoInProgress = useMemo(
+    () =>
+      videos.some((video) => {
+        const status = video.optionsPayload?.pipelineStatus;
+        return (
+          typeof status === 'string' &&
+          BUNNY_PIPELINE_IN_PROGRESS.includes(status)
+        );
+      }),
+    [videos]
+  );
+
+  useEffect(() => {
+    if (machineState !== 'READY' || !hasVideoInProgress) return;
+
+    const interval = window.setInterval(() => {
+      void refreshVideos(true);
+    }, VIDEOS_POLL_INTERVAL_MS);
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [machineState, hasVideoInProgress, refreshVideos]);
 
   useEffect(() => {
     if (machineState === 'READY') {
@@ -299,8 +346,10 @@ export default function StoryKeepDashboard_Videos({
               videos={videos}
               isLoading={isLoadingVideos}
               error={videosError}
+              hasAAI={hasAAI}
               onEdit={handleEditResource}
-              onRefresh={refreshVideos}
+              onRefresh={handleRefreshVideos}
+              onChanged={handleVideosChanged}
             />
           </div>
         )}
@@ -323,6 +372,19 @@ export default function StoryKeepDashboard_Videos({
             />
           </div>
         )}
+
+        {/* Kept mounted while hidden, so switching tabs never loses an upload. */}
+        <div className={activeTab === 'upload' ? 'space-y-6' : 'hidden'}>
+          <div className="border-b border-gray-200 pb-4">
+            <h2 className="text-2xl font-bold text-gray-900">Upload a Video</h2>
+            <p className="mt-2 text-sm text-gray-600">
+              Upload an MP4 to your Bunny Stream library. The file goes straight
+              from this browser to Bunny, and the video appears in the Imported
+              tab.
+            </p>
+          </div>
+          <VideoUploadForm hasAAI={hasAAI} onChanged={handleVideosChanged} />
+        </div>
       </div>
 
       {showResourceModal && draftResource && (

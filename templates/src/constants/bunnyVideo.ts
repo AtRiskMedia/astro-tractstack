@@ -26,6 +26,25 @@ export const BUNNY_VIDEO_SCHEMA: Record<string, FieldDefinition> = {
 export const BUNNY_VIDEO_READONLY_FIELDS: string[] =
   Object.keys(BUNNY_VIDEO_SCHEMA);
 
+// Tooltip on every transcription control while the site has no AssemblyAI key.
+export const ASSEMBLYAI_REQUIRED_TITLE =
+  'AssemblyAI required: add your AssemblyAI API key in Advanced settings';
+
+// pipelineStatus values during which the backend is still working on a video.
+export const BUNNY_PIPELINE_IN_PROGRESS: string[] = [
+  'uploading',
+  'encoding',
+  'transcribing',
+];
+
+// pipelineStatus values at which the Transcribe action is offered, while the
+// video has no transcript.
+export const BUNNY_PIPELINE_CAN_TRANSCRIBE: string[] = [
+  'idle',
+  'encoded',
+  'error',
+];
+
 // Maps Bunny's VideoModel.status to the encodeStatus the backend stores.
 // Kept in step with EncodeStatusFromVideoStatus in tractstack-go.
 export function bunnyEncodeStatusFromVideoStatus(status: number): string {

@@ -68,6 +68,7 @@
       "d3-sankey": "^0.12.3",
       "recharts": "^3.8.1",
       "player.js": "^0.1.0",
+      "tus-js-client": "^4.3.1",
       "tinycolor2": "^1.6.0",
       "html-to-image": "^1.11.13",
       "path-to-regexp": "^8.4.2",
@@ -97,7 +98,6 @@
     }
   },
   "dependencies": {
-    "@calcom/embed-react": "^1.5.3",
     "kleur": "^4.1.5",
     "prompts": "^2.4.2"
   },
@@ -139,6 +139,7 @@
     "react-dom": "^19.2.3",
     "recharts": "^3.6.0",
     "tinycolor2": "^1.6.0",
+    "tus-js-client": "^4.3.1",
     "typescript": "^6.0.0",
     "ulid": "^3.0.2",
     "vite": "^8.0.0"

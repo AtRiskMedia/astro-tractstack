@@ -117,3 +117,69 @@ export async function getBunnyVideoResources(
   }
   return response.data.resources || [];
 }
+
+export interface BunnyUploadTicket {
+  resourceId: string;
+  guid: string;
+  libraryId: string;
+  expire: number;
+  signature: string;
+  tusEndpoint: string;
+}
+
+/**
+ * Create a Bunny video and its resource, and get what the browser needs to
+ * upload the file straight to Bunny. webhookBase is this site's PUBLIC_GO_BACKEND.
+ */
+export async function createBunnyUpload(
+  tenantId: string,
+  title: string,
+  autoTranscribe: boolean,
+  webhookBase: string
+): Promise<BunnyUploadTicket> {
+  const api = new TractStackAPI(tenantId);
+  const response = await api.post<BunnyUploadTicket>('/api/v1/bunny/uploads', {
+    title,
+    autoTranscribe,
+    webhookBase,
+  });
+  if (!response.success || !response.data) {
+    throw new Error(response.error || 'Failed to start the upload');
+  }
+  return response.data;
+}
+
+/**
+ * Cancel an upload that did not finish. The backend removes the empty Bunny
+ * video, the resource and its pipeline job.
+ */
+export async function cancelBunnyUpload(
+  tenantId: string,
+  resourceId: string
+): Promise<void> {
+  const api = new TractStackAPI(tenantId);
+  const response = await api.request(`/api/v1/bunny/uploads/${resourceId}`, {
+    method: 'DELETE',
+  });
+  if (!response.success) {
+    throw new Error(response.error || 'Failed to cancel the upload');
+  }
+}
+
+/**
+ * Ask the backend to transcribe a video. webhookBase is this site's PUBLIC_GO_BACKEND.
+ */
+export async function transcribeBunnyVideo(
+  tenantId: string,
+  resourceId: string,
+  webhookBase: string
+): Promise<void> {
+  const api = new TractStackAPI(tenantId);
+  const response = await api.post(
+    `/api/v1/bunny/videos/${resourceId}/transcribe`,
+    { webhookBase }
+  );
+  if (!response.success) {
+    throw new Error(response.error || 'Failed to start transcription');
+  }
+}

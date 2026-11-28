@@ -49,6 +49,9 @@ export default function APIConfigSection({
 
   // Bunny Stream
   const isDevMode = import.meta.env.DEV;
+  const bunnyTenantId =
+    (typeof window !== 'undefined' && window.TRACTSTACK_CONFIG?.tenantId) ||
+    'default';
   const bunnyKeyConfigured = status?.bunnyApiKeySet;
   const bunnyStoredLibraryId = status?.bunnyLibraryId || '';
   const bunnyStoredLibraryName = status?.bunnyLibraryName || '';
@@ -143,18 +146,21 @@ export default function APIConfigSection({
     setting: string;
     wanted: string;
     where: string;
+    note?: string;
     ok: boolean | null;
   }[] = [
     {
       setting: 'MP4 fallback',
       wanted: 'on',
       where: 'Library > Encoding > "MP4 fallback".',
+      note: 'It only takes effect for videos uploaded after you turn it on.',
       ok: bunnyLibraryStatus ? bunnyLibraryStatus.enableMP4Fallback : null,
     },
     {
       setting: 'Keep original files',
       wanted: 'on',
       where: 'Library > Encoding > "Keep original files".',
+      note: 'It only takes effect for videos uploaded after you turn it on.',
       ok: bunnyLibraryStatus ? bunnyLibraryStatus.keepOriginalFiles : null,
     },
     {
@@ -162,13 +168,14 @@ export default function APIConfigSection({
       wanted: 'on',
       where:
         'Library > Encoding > "Serve original files". It cannot be on while DRM is on.',
+      note: 'It only takes effect for videos uploaded after you turn it on.',
       ok: bunnyLibraryStatus ? bunnyLibraryStatus.exposeOriginals : null,
     },
     {
-      setting: 'Block Direct URL File Access',
+      setting: 'Block direct url file access',
       wanted: 'off',
-      where:
-        "Library > Security. If it is not shown there, open the library's Pull Zone (Library > API > Pull Zone > Manage) > Security; Bunny shows it only while at least one allowed referrer exists.",
+      where: 'Library > Security > "Block direct url file access".',
+      note: 'While it is on, Bunny refuses every file request that has no referrer, so AssemblyAI cannot fetch a video and the Videos area shows blank thumbnails.',
       ok: bunnyLibraryStatus ? !bunnyLibraryStatus.blockNoneReferrer : null,
     },
     {
@@ -191,6 +198,10 @@ export default function APIConfigSection({
       ok: bunnyLibraryStatus ? !bunnyLibraryStatus.enableDRM : null,
     },
   ];
+
+  // Only the settings that still need changing are listed. Until the status has
+  // loaded (or when it cannot be read) nothing is known, so all are listed.
+  const bunnyDevPending = bunnyDevChecklist.filter((item) => item.ok !== true);
 
   const handleBunnyLibraryChange = (libraryId: string) => {
     // Empty means "keep the stored library", so that only a real change is sent.
@@ -439,6 +450,15 @@ export default function APIConfigSection({
                       {bunnyLibraryStatusError}
                     </p>
                   )}
+                  <p className="text-sm text-gray-500">
+                    Webhook URL for this library:{' '}
+                    <code className="break-all rounded bg-gray-100 px-1 py-0.5 text-xs">
+                      {goBackend}/api/v1/hooks/bunny?tenantId={bunnyTenantId}
+                    </code>
+                    . Bunny calls it when a video finishes encoding, so
+                    StoryKeep notices sooner. Without it, StoryKeep still checks
+                    every minute.
+                  </p>
                   {!bunnyLibraryStatus && !bunnyLibraryStatusError && (
                     <p className="text-sm text-gray-500">
                       Checking library settings...
@@ -509,68 +529,74 @@ export default function APIConfigSection({
                   )}
 
                   {isDevMode ? (
-                    <div className="rounded-md bg-blue-50 p-4">
-                      <div className="flex">
-                        <div className="flex-shrink-0">
-                          <span className="text-blue-400">ℹ️</span>
+                    !bunnyLibraryStatus &&
+                    !bunnyLibraryStatusError ? null : bunnyDevPending.length ===
+                      0 ? (
+                      bunnyLibraryStatus && (
+                        <div className="rounded-md bg-green-50 p-4 text-sm text-green-800">
+                          <span className="font-bold">
+                            ✓ This library is ready.
+                          </span>{' '}
+                          Nothing needs changing in Bunny.
                         </div>
-                        <div className="ml-3">
-                          <h3 className="text-sm font-bold text-blue-800">
-                            Development mode: change these settings in Bunny
-                            yourself
-                          </h3>
-                          <div className="mt-2 space-y-3 text-sm text-blue-700">
-                            <p>
-                              This site is running in development mode, so
-                              StoryKeep does not change your Bunny library. Sign
-                              in at{' '}
-                              <a
-                                href="https://dash.bunny.net"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="font-bold underline hover:text-blue-900"
-                              >
-                                dash.bunny.net
-                              </a>
-                              , open <strong>Stream</strong>, choose the library{' '}
-                              <strong>
-                                {bunnyStoredLibraryName || bunnyStoredLibraryId}
-                              </strong>{' '}
-                              and make each setting below match. Reload this
-                              page to check again.
-                            </p>
-                            <ul className="space-y-2">
-                              {bunnyDevChecklist.map((item) => (
-                                <li key={item.setting}>
-                                  <div className="font-bold text-blue-900">
-                                    {item.ok === null
-                                      ? ''
-                                      : item.ok
-                                        ? '✓ '
-                                        : '✗ '}
-                                    {item.setting}: {item.wanted}
-                                    {item.ok === false && (
-                                      <span className="ml-2 rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-bold text-yellow-800">
-                                        needs changing
-                                      </span>
+                      )
+                    ) : (
+                      <div className="rounded-md bg-blue-50 p-4">
+                        <div className="flex">
+                          <div className="flex-shrink-0">
+                            <span className="text-blue-400">ℹ️</span>
+                          </div>
+                          <div className="ml-3">
+                            <h3 className="text-sm font-bold text-blue-800">
+                              {bunnyLibraryStatus
+                                ? bunnyDevPending.length === 1
+                                  ? 'Development mode: change this setting in Bunny yourself'
+                                  : 'Development mode: change these settings in Bunny yourself'
+                                : 'Development mode: check these settings in Bunny yourself'}
+                            </h3>
+                            <div className="mt-2 space-y-3 text-sm text-blue-700">
+                              <p>
+                                This site is running in development mode, so
+                                StoryKeep does not change your Bunny library.
+                                Sign in at{' '}
+                                <a
+                                  href="https://dash.bunny.net"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-bold underline hover:text-blue-900"
+                                >
+                                  dash.bunny.net
+                                </a>
+                                , open <strong>Stream</strong>, choose the
+                                library{' '}
+                                <strong>
+                                  {bunnyStoredLibraryName ||
+                                    bunnyStoredLibraryId}
+                                </strong>{' '}
+                                and make{' '}
+                                {bunnyDevPending.length === 1
+                                  ? 'the setting below'
+                                  : 'each setting below'}{' '}
+                                match. Reload this page to check again.
+                              </p>
+                              <ul className="space-y-2">
+                                {bunnyDevPending.map((item) => (
+                                  <li key={item.setting}>
+                                    <div className="font-bold text-blue-900">
+                                      {item.setting}: {item.wanted}
+                                    </div>
+                                    <div className="text-xs">{item.where}</div>
+                                    {item.note && (
+                                      <div className="text-xs">{item.note}</div>
                                     )}
-                                  </div>
-                                  <div className="text-xs">{item.where}</div>
-                                </li>
-                              ))}
-                            </ul>
-                            <p className="text-xs">
-                              Keep original files and Serve original files only
-                              take effect for videos uploaded after you turn
-                              them on. While Block Direct URL File Access is on
-                              and the library has no allowed domains, Bunny also
-                              refuses thumbnails, so the Videos area shows blank
-                              thumbnails.
-                            </p>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
+                    )
                   ) : (
                     <div className="space-y-2">
                       <button

@@ -1598,6 +1598,12 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/storykeep/controls/content/VideoUploadForm.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/VideoUploadForm.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/storykeep/controls/content/KnownResourceTable.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/KnownResourceTable.tsx',
