@@ -3,6 +3,7 @@ import PencilIcon from '@heroicons/react/24/outline/PencilIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
 import DocumentTextIcon from '@heroicons/react/24/outline/DocumentTextIcon';
+import MicrophoneIcon from '@heroicons/react/24/outline/MicrophoneIcon';
 import { deleteResource } from '@/utils/api/resourceConfig';
 import {
   cancelBunnyUpload,
@@ -22,6 +23,8 @@ interface VideosTableProps {
   error: string | null;
   hasAAI: boolean;
   onEdit: (resourceId: string) => void;
+  // Opens the transcript workspace of a video whose transcript is ready.
+  onTranscript: (resourceId: string) => void;
   onRefresh: () => void;
   // Reloads the list quietly after a row action.
   onChanged: () => void;
@@ -43,6 +46,7 @@ export default function VideosTable({
   error,
   hasAAI,
   onEdit,
+  onTranscript,
   onRefresh,
   onChanged,
 }: VideosTableProps) {
@@ -100,7 +104,7 @@ export default function VideosTable({
     const confirmed = window.confirm(
       isUploading
         ? `Are you sure you want to remove "${title}"? Its upload has not finished, so it is also removed from your Bunny library. If it is still uploading in another tab, that upload will fail. This action cannot be undone.`
-        : `Are you sure you want to remove "${title}" from StoryKeep? Its transcript is removed with it. The video stays in your Bunny library. This action cannot be undone.`
+        : `Are you sure you want to remove "${title}" from StoryKeep? Its transcript and moments are removed with it. The video stays in your Bunny library. This action cannot be undone.`
     );
 
     if (!confirmed) {
@@ -323,9 +327,27 @@ export default function VideosTable({
                             {isTranscribing === video.id ? (
                               <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-cyan-600" />
                             ) : (
-                              <DocumentTextIcon className="h-5 w-5" />
+                              <MicrophoneIcon className="h-5 w-5" />
                             )}
                             Transcribe
+                          </button>
+                        )}
+                        {hasTranscript && pipelineStatus === 'ready' && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onTranscript(video.id);
+                            }}
+                            disabled={isRowBusy}
+                            title="Open the transcript: mark moments and correct words"
+                            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-bold shadow-sm ${
+                              !isRowBusy
+                                ? 'bg-cyan-600 text-white hover:bg-cyan-500'
+                                : 'cursor-not-allowed bg-gray-200 text-gray-400'
+                            }`}
+                          >
+                            <DocumentTextIcon className="h-4 w-4" />
+                            Open transcript
                           </button>
                         )}
                         <button

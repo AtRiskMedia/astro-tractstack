@@ -1147,6 +1147,10 @@ export async function injectTemplateFiles(
       src: resolve('../templates/src/hooks/useSearch.ts'),
       dest: 'src/hooks/useSearch.ts',
     },
+    {
+      src: resolve('../templates/src/hooks/useBunnyPlayer.ts'),
+      dest: 'src/hooks/useBunnyPlayer.ts',
+    },
     // Profile Components
     {
       src: resolve('../templates/src/components/profile/ProfileConsent.tsx'),
@@ -1509,6 +1513,42 @@ export async function injectTemplateFiles(
         '../templates/src/components/storykeep/recipe-builder/TestRunModal.tsx'
       ),
       dest: 'src/components/storykeep/recipe-builder/TestRunModal.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/TranscriptWorkspace.tsx'
+      ),
+      dest: 'src/components/storykeep/transcript/TranscriptWorkspace.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/TranscriptView.tsx'
+      ),
+      dest: 'src/components/storykeep/transcript/TranscriptView.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/TranscriptToolbar.tsx'
+      ),
+      dest: 'src/components/storykeep/transcript/TranscriptToolbar.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/MomentList.tsx'
+      ),
+      dest: 'src/components/storykeep/transcript/MomentList.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/TranscriptPlayer.tsx'
+      ),
+      dest: 'src/components/storykeep/transcript/TranscriptPlayer.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/transcriptUtils.ts'
+      ),
+      dest: 'src/components/storykeep/transcript/transcriptUtils.ts',
     },
     {
       src: resolve(
@@ -2562,6 +2602,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/utils/api/recipeHelpers.ts'),
       dest: 'src/utils/api/recipeHelpers.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/api/transcriptHelpers.ts'),
+      dest: 'src/utils/api/transcriptHelpers.ts',
     },
     {
       src: resolve(

@@ -4,7 +4,7 @@
 
 export type RecipeSectionKind = 'text' | 'moments' | 'player';
 
-export type RecipeInputSource = 'fullTranscript' | 'range' | 'moments';
+export type RecipeInputSource = 'fullTranscript' | 'moments';
 
 export interface RecipeLLM {
   model?: string;

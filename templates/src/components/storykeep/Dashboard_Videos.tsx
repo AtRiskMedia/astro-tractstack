@@ -6,6 +6,7 @@ import VideosTable from './controls/content/VideosTable';
 import BunnyLibraryTable from './controls/content/BunnyLibraryTable';
 import VideoUploadForm from './controls/content/VideoUploadForm';
 import RecipeList from './recipe-builder/RecipeList';
+import TranscriptWorkspace from './transcript/TranscriptWorkspace';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
 import {
   getBunnyVideoResources,
@@ -54,6 +55,10 @@ export default function StoryKeepDashboard_Videos({
     null
   );
   const [showResourceModal, setShowResourceModal] = useState(false);
+  // The video whose transcript workspace is open, full-screen.
+  const [transcriptResourceId, setTranscriptResourceId] = useState<
+    string | null
+  >(null);
 
   const hasAAI = Boolean(brandConfig?.HAS_AAI);
   // Chosen when the site is installed; it loads the player script on pages.
@@ -350,6 +355,7 @@ export default function StoryKeepDashboard_Videos({
               error={videosError}
               hasAAI={hasAAI}
               onEdit={handleEditResource}
+              onTranscript={setTranscriptResourceId}
               onRefresh={handleRefreshVideos}
               onChanged={handleVideosChanged}
             />
@@ -401,6 +407,14 @@ export default function StoryKeepDashboard_Videos({
           </div>
         )}
       </div>
+
+      {transcriptResourceId && (
+        <TranscriptWorkspace
+          resourceId={transcriptResourceId}
+          mode="edit"
+          onClose={() => setTranscriptResourceId(null)}
+        />
+      )}
 
       {showResourceModal && draftResource && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 backdrop-blur-sm">

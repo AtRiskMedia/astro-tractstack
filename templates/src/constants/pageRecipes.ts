@@ -25,7 +25,7 @@ export const RECIPE_SECTION_KINDS: {
     id: 'text',
     label: 'Intro',
     description: 'One pane of AI copy.',
-    sources: ['fullTranscript', 'range'],
+    sources: ['fullTranscript'],
   },
   {
     id: 'moments',
@@ -45,7 +45,6 @@ export const RECIPE_SECTION_KINDS: {
 export const RECIPE_INPUT_SOURCES: { id: RecipeInputSource; label: string }[] =
   [
     { id: 'fullTranscript', label: 'Full transcript' },
-    { id: 'range', label: 'A range of the transcript' },
     { id: 'moments', label: 'Moments' },
   ];
 
@@ -120,22 +119,18 @@ export function recipePlaceholders(
             'The corrected transcript, paragraphs separated by blank lines',
         },
       ];
-    case 'range':
+    case 'moments':
       return [
         SHELL_PLACEHOLDER,
         TITLE_PLACEHOLDER,
         {
           name: 'RANGE_TEXT',
-          description: "The corrected text of the section's range",
+          description:
+            'Everything said in the moment, from its start to its stop, corrected',
         },
-      ];
-    case 'moments':
-      return [
-        SHELL_PLACEHOLDER,
-        TITLE_PLACEHOLDER,
         ...SPAN_TYPES.map((spanType) => ({
           name: spanType.placeholder,
-          description: `The moment's ${spanType.label.toLowerCase()} spans, one per line`,
+          description: `The moment's ${spanType.label.toLowerCase()} selections, one per line`,
         })),
         {
           name: 'MOMENT_INDEX',

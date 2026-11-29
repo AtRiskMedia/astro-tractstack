@@ -532,9 +532,11 @@ export type ArtpacksStore = Record<string, string[]>;
 
 export interface BunnyPlayer {
   on(event: string, callback: (data: any) => void): void;
-  off(event: string): void;
+  // Without a callback, every listener of the event is removed.
+  off(event: string, callback?: (data: any) => void): void;
   getCurrentTime(callback: (time: number) => void): void;
   setCurrentTime(time: number): void;
+  play(): void;
   pause(): void;
   call(method: string, ...args: any[]): void;
 }
