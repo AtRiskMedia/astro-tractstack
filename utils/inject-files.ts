@@ -57,6 +57,18 @@ export async function injectTemplateFiles(
       dest: 'src/constants/bunnyVideo.ts',
     },
     {
+      src: resolve('../templates/src/constants/spanTypes.ts'),
+      dest: 'src/constants/spanTypes.ts',
+    },
+    {
+      src: resolve('../templates/src/constants/buttonStyles.ts'),
+      dest: 'src/constants/buttonStyles.ts',
+    },
+    {
+      src: resolve('../templates/src/constants/pageRecipes.ts'),
+      dest: 'src/constants/pageRecipes.ts',
+    },
+    {
       src: resolve('../templates/src/pages/media/[...slug].astro'),
       dest: 'src/pages/media/[...slug].astro',
     },
@@ -77,6 +89,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/types/tractstack.ts'),
       dest: 'src/types/tractstack.ts',
+    },
+    {
+      src: resolve('../templates/src/types/pageRecipe.ts'),
+      dest: 'src/types/pageRecipe.ts',
     },
 
     // Compositor types
@@ -1466,6 +1482,36 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/storykeep/recipe-builder/RecipeList.tsx'
+      ),
+      dest: 'src/components/storykeep/recipe-builder/RecipeList.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/recipe-builder/RecipeBuilder.tsx'
+      ),
+      dest: 'src/components/storykeep/recipe-builder/RecipeBuilder.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/recipe-builder/SectionPanel.tsx'
+      ),
+      dest: 'src/components/storykeep/recipe-builder/SectionPanel.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/recipe-builder/DesignPicker.tsx'
+      ),
+      dest: 'src/components/storykeep/recipe-builder/DesignPicker.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/recipe-builder/TestRunModal.tsx'
+      ),
+      dest: 'src/components/storykeep/recipe-builder/TestRunModal.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/storykeep/shopify/ShopifyDashboard_Search.tsx'
       ),
       dest: 'src/components/storykeep/shopify/ShopifyDashboard_Search.tsx',
@@ -2512,6 +2558,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/utils/api/emailHelpers.ts'),
       dest: 'src/utils/api/emailHelpers.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/api/recipeHelpers.ts'),
+      dest: 'src/utils/api/recipeHelpers.ts',
     },
     {
       src: resolve(

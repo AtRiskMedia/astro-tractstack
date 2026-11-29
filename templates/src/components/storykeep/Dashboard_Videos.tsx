@@ -5,6 +5,7 @@ import ResourceForm from './controls/content/ResourceForm';
 import VideosTable from './controls/content/VideosTable';
 import BunnyLibraryTable from './controls/content/BunnyLibraryTable';
 import VideoUploadForm from './controls/content/VideoUploadForm';
+import RecipeList from './recipe-builder/RecipeList';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
 import {
   getBunnyVideoResources,
@@ -55,13 +56,15 @@ export default function StoryKeepDashboard_Videos({
   const [showResourceModal, setShowResourceModal] = useState(false);
 
   const hasAAI = Boolean(brandConfig?.HAS_AAI);
+  // Chosen when the site is installed; it loads the player script on pages.
+  const bunnyPlayersEnabled = import.meta.env.PUBLIC_ENABLE_BUNNY === 'true';
 
-  // Tab definitions. The Page recipes tab is added here by the feature that
-  // provides it.
+  // Tab definitions.
   const tabs = [
     { id: 'imported', name: 'Imported' },
     { id: 'library', name: 'Library' },
     { id: 'upload', name: 'Upload' },
+    { id: 'recipes', name: 'Page recipes' },
   ];
 
   useEffect(() => {
@@ -291,13 +294,12 @@ export default function StoryKeepDashboard_Videos({
         <p className="mt-1 text-sm text-gray-500">
           Manage the videos of your connected Bunny Stream library.
         </p>
-        <p className="mt-1 text-xs text-gray-500">
-          Video players on your pages need{' '}
-          <code className="rounded bg-gray-100 px-1">
-            PUBLIC_ENABLE_BUNNY="true"
-          </code>{' '}
-          in this site's environment settings.
-        </p>
+        {!bunnyPlayersEnabled && (
+          <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+            Video players are turned off for this site, so videos will not play
+            on its pages. Ask whoever installed the site to turn on Bunny video.
+          </p>
+        )}
       </div>
 
       {/* Tab Navigation Shell */}
@@ -385,6 +387,19 @@ export default function StoryKeepDashboard_Videos({
           </div>
           <VideoUploadForm hasAAI={hasAAI} onChanged={handleVideosChanged} />
         </div>
+
+        {activeTab === 'recipes' && (
+          <div className="space-y-6">
+            <div className="border-b border-gray-200 pb-4">
+              <h2 className="text-2xl font-bold text-gray-900">Page recipes</h2>
+              <p className="mt-2 text-sm text-gray-600">
+                A recipe describes one type of page made from a video: its
+                sections, the prompts that write them and the designs they use.
+              </p>
+            </div>
+            <RecipeList designLibrary={brandConfig.DESIGN_LIBRARY || []} />
+          </div>
+        )}
       </div>
 
       {showResourceModal && draftResource && (

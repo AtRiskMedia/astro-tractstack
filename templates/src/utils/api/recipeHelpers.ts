@@ -1,0 +1,112 @@
+import { TractStackAPI } from '../api';
+import type {
+  PageRecipe,
+  RecipeLLM,
+  RecipeListEntry,
+  RecipePreviewResponse,
+  RecipeSection,
+  RecipeValidation,
+} from '@/types/pageRecipe';
+
+const getApi = () => {
+  return new TractStackAPI(
+    typeof window !== 'undefined'
+      ? (window as any).TRACTSTACK_CONFIG?.tenantId || 'default'
+      : 'default'
+  );
+};
+
+// Thrown by saveRecipe when the backend refuses the recipe: nothing was stored,
+// and `validation` says why.
+export class RecipeValidationError extends Error {
+  validation: RecipeValidation;
+
+  constructor(message: string, validation: RecipeValidation) {
+    super(message);
+    this.name = 'RecipeValidationError';
+    this.validation = validation;
+  }
+}
+
+export const recipeHelpers = {
+  getRecipes: async (): Promise<Record<string, RecipeListEntry[]>> => {
+    const api = getApi();
+    const response = await api.get<Record<string, RecipeListEntry[]>>(
+      '/api/v1/recipes/templates'
+    );
+    if (!response.success || !response.data) {
+      throw new Error(response.error || 'Failed to fetch recipes');
+    }
+    return response.data;
+  },
+
+  getRecipe: async (
+    category: string,
+    name: string
+  ): Promise<{ recipe: PageRecipe; validation: RecipeValidation }> => {
+    const api = getApi();
+    const response = await api.get<{
+      recipe: PageRecipe;
+      validation: RecipeValidation;
+    }>(`/api/v1/recipes/templates/${category}/${name}`);
+    if (!response.success || !response.data) {
+      throw new Error(response.error || 'Failed to fetch recipe');
+    }
+    return response.data;
+  },
+
+  // Validates, then saves. Returns the validation of the saved recipe (it can
+  // still carry warnings). A refused save throws RecipeValidationError.
+  saveRecipe: async (
+    category: string,
+    name: string,
+    recipe: PageRecipe
+  ): Promise<RecipeValidation> => {
+    const api = getApi();
+    const response = await api.post<{ validation: RecipeValidation }>(
+      `/api/v1/recipes/templates/${category}/${name}`,
+      recipe
+    );
+    if (!response.success) {
+      // A failed request keeps only the body's `error` and `data`.
+      const validation = response.data?.validation;
+      if (validation) {
+        throw new RecipeValidationError(
+          response.error || 'Validation failed',
+          validation
+        );
+      }
+      throw new Error(response.error || 'Failed to save recipe');
+    }
+    return response.data?.validation || { errors: [], warnings: [] };
+  },
+
+  deleteRecipe: async (category: string, name: string): Promise<void> => {
+    const api = getApi();
+    const response = await api.request(
+      `/api/v1/recipes/templates/${category}/${name}`,
+      { method: 'DELETE' }
+    );
+    if (!response.success) {
+      throw new Error(response.error || 'Failed to delete recipe');
+    }
+  },
+
+  // Test-runs one section's prompt against sample values. Nothing is saved.
+  previewSection: async (
+    section: RecipeSection,
+    llm: RecipeLLM | undefined,
+    values: Record<string, string>,
+    shellJson: string
+  ): Promise<RecipePreviewResponse> => {
+    const api = getApi();
+    const response = await api.post<RecipePreviewResponse>(
+      '/api/v1/recipes/preview',
+      { section, llm: llm || {}, values, shellJson }
+    );
+    if (!response.success || !response.data) {
+      throw new Error(response.error || 'Test-run failed');
+    }
+    return response.data;
+  },
+};
