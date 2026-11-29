@@ -1516,6 +1516,26 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/storykeep/video-page/VideoPageSetup.tsx'
+      ),
+      dest: 'src/components/storykeep/video-page/VideoPageSetup.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/video-page/VideoPageWizard.tsx'
+      ),
+      dest: 'src/components/storykeep/video-page/VideoPageWizard.tsx',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/videoPageAssembler.ts'),
+      dest: 'src/utils/compositor/videoPageAssembler.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/breakColours.ts'),
+      dest: 'src/utils/compositor/breakColours.ts',
+    },
+    {
+      src: resolve(
         '../templates/src/components/storykeep/transcript/TranscriptWorkspace.tsx'
       ),
       dest: 'src/components/storykeep/transcript/TranscriptWorkspace.tsx',

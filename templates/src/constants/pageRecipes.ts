@@ -203,7 +203,6 @@ export function createPageRecipe(id: string, title: string): PageRecipe {
       temperature: 0.4,
       timeoutSeconds: 90,
     },
-    page: { titleTemplate: '{{VIDEO_TITLE}}' },
     sections: [
       createRecipeSection('text', 'intro', 'player'),
       createRecipeSection('player', 'player', ''),

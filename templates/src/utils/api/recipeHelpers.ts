@@ -4,6 +4,8 @@ import type {
   RecipeLLM,
   RecipeListEntry,
   RecipePreviewResponse,
+  RecipeRunRequest,
+  RecipeRunResponse,
   RecipeSection,
   RecipeValidation,
 } from '@/types/pageRecipe';
@@ -108,5 +110,24 @@ export const recipeHelpers = {
       throw new Error(response.error || 'Test-run failed');
     }
     return response.data;
+  },
+
+  // Generates the copy of one instance of a stored recipe's section for a
+  // video: the whole of a text section, or one moment of a moments section.
+  // Only ids and the design shell are sent; the backend reads the transcript.
+  runSection: async (request: RecipeRunRequest): Promise<RecipeRunResponse> => {
+    const api = getApi();
+    const response = await api.post<RecipeRunResponse>(
+      '/api/v1/recipes/run-section',
+      request
+    );
+    if (!response.success || !response.data) {
+      throw new Error(response.error || 'Generation failed');
+    }
+    return {
+      html: response.data.html || '',
+      warnings: response.data.warnings || [],
+      requestId: response.data.requestId || '',
+    };
   },
 };

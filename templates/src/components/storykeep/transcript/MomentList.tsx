@@ -4,7 +4,7 @@ import ChevronDownIcon from '@heroicons/react/24/outline/ChevronDownIcon';
 import PencilIcon from '@heroicons/react/24/outline/PencilIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
-import { SPAN_TYPES, findSpanType } from '@/constants/spanTypes';
+import { SPAN_TYPES } from '@/constants/spanTypes';
 import { formatTimecode } from './transcriptUtils';
 import type { ResolvedMoment } from '@/utils/api/transcriptHelpers';
 
@@ -20,20 +20,6 @@ interface MomentListProps {
   onMove: (momentId: string, direction: 'up' | 'down') => void;
   onDelete: (momentId: string) => void;
   onHide: () => void;
-
-  // Select mode: the moments are ticked for use, and one that lacks a required
-  // selection can't be ticked.
-  selecting: boolean;
-  selectedIds: string[];
-  onToggleSelected: (momentId: string) => void;
-  onUseSelected: () => void;
-}
-
-function missingReason(moment: ResolvedMoment): string {
-  const labels = moment.missingSpanTypes.map((id) =>
-    (findSpanType(id)?.label || id).toLowerCase()
-  );
-  return `Needs a ${labels.join(' and a ')} selection`;
 }
 
 // Every moment of the transcript, with what it holds. The list can be
@@ -96,7 +82,7 @@ export default function MomentList(props: MomentListProps) {
           onClick={props.onHide}
           title="Back to the transcript"
           aria-label="Back to the transcript"
-          className="lg:hidden text-gray-500 hover:text-gray-800"
+          className="text-gray-500 hover:text-gray-800 xl:hidden"
         >
           <XMarkIcon className="h-5 w-5" />
         </button>
@@ -112,23 +98,12 @@ export default function MomentList(props: MomentListProps) {
           <ul className="divide-y divide-gray-200">
             {props.moments.map((moment, index) => {
               const isActive = moment.id === props.activeMomentId;
-              const isMissing = moment.missingSpanTypes.length > 0;
               return (
                 <li
                   key={moment.id}
                   className={`px-3 py-2 ${isActive ? 'bg-emerald-50' : 'bg-white'}`}
                 >
                   <div className="flex items-start gap-2">
-                    {props.selecting && (
-                      <input
-                        type="checkbox"
-                        checked={props.selectedIds.includes(moment.id)}
-                        disabled={isMissing}
-                        onChange={() => props.onToggleSelected(moment.id)}
-                        aria-label={`Use ${moment.label}`}
-                        className="mt-1 h-4 w-4 rounded border-gray-300 text-cyan-600 focus:ring-cyan-600 disabled:opacity-40"
-                      />
-                    )}
                     <div className="min-w-0 flex-1">
                       {renamingId === moment.id ? (
                         <input
@@ -176,11 +151,6 @@ export default function MomentList(props: MomentListProps) {
                           );
                         })}
                       </div>
-                      {isMissing && (
-                        <p className="mt-1 text-xs font-bold text-red-700">
-                          {missingReason(moment)}
-                        </p>
-                      )}
                     </div>
                     <div className="flex flex-shrink-0 items-center gap-1">
                       <button
@@ -189,7 +159,7 @@ export default function MomentList(props: MomentListProps) {
                         disabled={props.busy || index === 0}
                         title="Move up"
                         aria-label={`Move ${moment.label} up`}
-                        className="text-gray-500 hover:text-gray-900 disabled:opacity-30"
+                        className="text-gray-500 hover:text-gray-900 disabled:opacity-50"
                       >
                         <ChevronUpIcon className="h-5 w-5" />
                       </button>
@@ -201,7 +171,7 @@ export default function MomentList(props: MomentListProps) {
                         }
                         title="Move down"
                         aria-label={`Move ${moment.label} down`}
-                        className="text-gray-500 hover:text-gray-900 disabled:opacity-30"
+                        className="text-gray-500 hover:text-gray-900 disabled:opacity-50"
                       >
                         <ChevronDownIcon className="h-5 w-5" />
                       </button>
@@ -211,7 +181,7 @@ export default function MomentList(props: MomentListProps) {
                         disabled={props.busy}
                         title="Rename"
                         aria-label={`Rename ${moment.label}`}
-                        className="text-cyan-600 hover:text-cyan-900 disabled:opacity-30"
+                        className="text-cyan-600 hover:text-cyan-900 disabled:opacity-50"
                       >
                         <PencilIcon className="h-5 w-5" />
                       </button>
@@ -221,7 +191,7 @@ export default function MomentList(props: MomentListProps) {
                         disabled={props.busy}
                         title="Delete this moment and its selections"
                         aria-label={`Delete ${moment.label}`}
-                        className="text-red-600 hover:text-red-900 disabled:opacity-30"
+                        className="text-red-600 hover:text-red-900 disabled:opacity-50"
                       >
                         <TrashIcon className="h-5 w-5" />
                       </button>
@@ -233,20 +203,6 @@ export default function MomentList(props: MomentListProps) {
           </ul>
         )}
       </div>
-
-      {props.selecting && (
-        <div className="flex-shrink-0 border-t border-gray-200 p-3">
-          <button
-            type="button"
-            onClick={props.onUseSelected}
-            disabled={props.selectedIds.length === 0}
-            className="w-full rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-500 disabled:opacity-50"
-          >
-            Use {props.selectedIds.length}{' '}
-            {props.selectedIds.length === 1 ? 'moment' : 'moments'}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

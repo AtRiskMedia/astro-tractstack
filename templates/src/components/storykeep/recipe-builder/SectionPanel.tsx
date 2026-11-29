@@ -191,7 +191,7 @@ export default function SectionPanel({
                 ? 'Remove this block'
                 : 'The other blocks draw from this video. Remove them first.'
             }
-            className="hover:text-red-600 disabled:opacity-30 disabled:hover:text-gray-400"
+            className="hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             &times;
           </button>
@@ -415,7 +415,7 @@ export default function SectionPanel({
                         type="button"
                         onClick={() => moveVariant(index, -1)}
                         disabled={index === 0}
-                        className="hover:text-gray-900 disabled:opacity-30"
+                        className="hover:text-gray-900 disabled:opacity-50"
                         title="Move up"
                       >
                         &uarr;
@@ -424,7 +424,7 @@ export default function SectionPanel({
                         type="button"
                         onClick={() => moveVariant(index, 1)}
                         disabled={index === breaks.variants.length - 1}
-                        className="hover:text-gray-900 disabled:opacity-30"
+                        className="hover:text-gray-900 disabled:opacity-50"
                         title="Move down"
                       >
                         &darr;

@@ -15,9 +15,8 @@ import {
   type SnapshotData,
 } from '@/components/compositor/preview/PaneSnapshotGenerator';
 import { createEmptyStorykeep } from '@/utils/compositor/nodesHelper';
-import { tailwindToHex } from '@/utils/compositor/tailwindColors';
+import { computeBreakColours } from '@/utils/compositor/breakColours';
 import { getTemplateVisualBreakPane } from '@/utils/compositor/TemplatePanes';
-import { SvgBreaks } from '@/constants/shapes';
 import {
   PaneAddMode,
   type PaneNode,
@@ -247,16 +246,12 @@ const AddPaneBreakPanel = ({
       }
     }
 
-    const shapeName = `kCz${variant}`;
-    const isFlipped = SvgBreaks[shapeName]?.flipped || false;
-    template.bgColour = tailwindToHex(
-      isFlipped ? aboveColor : belowColor,
-      null
+    const { bgColour, svgFill } = computeBreakColours(
+      aboveColor,
+      belowColor,
+      variant
     );
-    const svgFill = tailwindToHex(
-      isFlipped ? belowColor : aboveColor === belowColor ? 'black' : aboveColor,
-      null
-    );
+    template.bgColour = bgColour;
 
     if (template.bgPane) {
       if (template.bgPane.type === 'visual-break') {
@@ -328,7 +323,7 @@ const AddPaneBreakPanel = ({
               composite={true}
             >
               <div className="relative">
-                <div className="relative w-full cursor-default overflow-hidden rounded-lg bg-white text-left shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:ring-offset-2 focus-visible:ring-offset-teal-300 md:text-sm">
+                <div className="relative w-full cursor-default overflow-hidden rounded-lg bg-white text-left shadow-md focus:outline-none focus:ring-2 focus:ring-white focus:ring-opacity-75 focus:ring-offset-2 focus:ring-offset-teal-300 md:text-sm">
                   <Combobox.Input
                     autoComplete="off"
                     className="w-full border-none py-2 pl-3 pr-10 text-sm leading-5 text-gray-900 focus:ring-0"
@@ -392,9 +387,7 @@ const AddPaneBreakPanel = ({
               handleVisualBreakInsert(preview.variant, nodeId, first)
             }
             className={`group relative w-full cursor-pointer rounded-sm bg-mywhite shadow-inner transition-all duration-200 ${
-              preview.snapshot
-                ? 'hover:outline-solid hover:outline hover:outline-4'
-                : ''
+              preview.snapshot ? 'hover:outline hover:outline-4' : ''
             }`}
             style={{
               ...(!preview.snapshot ? { minHeight: '75px' } : {}),

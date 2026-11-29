@@ -1962,12 +1962,15 @@ export class NodesContext {
     const storyFragmentNode = ownerNode as StoryFragmentNode;
     let specificIdx = -1;
     let elIdx = -1;
+    // Whether this call put the pane into the storyfragment's paneIds.
+    let insertedIntoPaneIds = false;
 
     if (
       insertPaneId &&
       location &&
       storyFragmentNode?.nodeType === 'StoryFragment'
     ) {
+      insertedIntoPaneIds = true;
       specificIdx = storyFragmentNode.paneIds.indexOf(insertPaneId);
       elIdx = specificIdx;
       if (elIdx === -1) {
@@ -2012,35 +2015,49 @@ export class NodesContext {
           // Delete all nodes created (pane + children)
           ctx.deleteNodes(nodesToHistory);
 
+          // Read the storyfragment as it is now: the object captured at
+          // insert time is stale once the storyfragment has been replaced
+          // in the map (a title change, a pane delete).
+          const storyFragment = ctx.allNodes.get().get(ownerId) as
+            | StoryFragmentNode
+            | undefined;
           if (
-            storyFragmentNode &&
-            storyFragmentNode.nodeType === 'StoryFragment' &&
-            Array.isArray(storyFragmentNode.paneIds)
+            storyFragment?.nodeType === 'StoryFragment' &&
+            Array.isArray(storyFragment.paneIds) &&
+            storyFragment.paneIds.includes(duplicatedPane.id)
           ) {
-            storyFragmentNode.paneIds = storyFragmentNode.paneIds.filter(
+            const updatedFragment = cloneDeep(storyFragment);
+            updatedFragment.paneIds = updatedFragment.paneIds.filter(
               (id: string) => id !== duplicatedPane.id
             );
+            ctx.modifyNodes([updatedFragment], { recordHistory: false });
           }
         },
         redo: (ctx) => {
-          if (storyFragmentNode?.nodeType === 'StoryFragment') {
-            if (elIdx === -1) {
-              storyFragmentNode.paneIds.push(duplicatedPane.id);
-            } else {
-              if (location === 'before') {
-                storyFragmentNode.paneIds.splice(elIdx, 0, duplicatedPane.id);
-              } else {
-                storyFragmentNode.paneIds.splice(
-                  elIdx + 1,
-                  0,
-                  duplicatedPane.id
-                );
-              }
-            }
-          }
-
           // Add all nodes back (pane + children)
           ctx.addNodes(nodesToHistory);
+
+          // As in undo: read the storyfragment as it is now.
+          const storyFragment = ctx.allNodes.get().get(ownerId) as
+            | StoryFragmentNode
+            | undefined;
+          if (
+            insertedIntoPaneIds &&
+            storyFragment?.nodeType === 'StoryFragment' &&
+            Array.isArray(storyFragment.paneIds) &&
+            !storyFragment.paneIds.includes(duplicatedPane.id)
+          ) {
+            const updatedFragment = cloneDeep(storyFragment);
+            if (elIdx === -1) {
+              updatedFragment.paneIds.push(duplicatedPane.id);
+            } else if (location === 'before') {
+              updatedFragment.paneIds.splice(elIdx, 0, duplicatedPane.id);
+            } else {
+              updatedFragment.paneIds.splice(elIdx + 1, 0, duplicatedPane.id);
+            }
+            ctx.modifyNodes([updatedFragment], { recordHistory: false });
+          }
+
           ctx.linkChildToParent(
             duplicatedPane.id,
             duplicatedPane.parentId,

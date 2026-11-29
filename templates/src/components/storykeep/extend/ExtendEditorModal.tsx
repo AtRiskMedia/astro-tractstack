@@ -76,7 +76,7 @@ export default function ExtendEditorModal({
     >
       <Portal>
         <Dialog.Backdrop
-          className="fixed inset-0 bg-black/80"
+          className="fixed inset-0 bg-black bg-opacity-80"
           style={{ zIndex: 9005 }}
         />
         <Dialog.Positioner
@@ -110,22 +110,24 @@ export default function ExtendEditorModal({
             </div>
             <div className="flex min-h-0 flex-1 flex-col p-3">
               {historyOpen && !showPreview && activeTab ? (
-                <div className="mb-3 max-h-40 shrink-0 overflow-auto border border-black/10 bg-black/[0.02] p-2 text-xs">
+                <div className="mb-3 max-h-40 shrink-0 overflow-auto border border-black/10 bg-black bg-opacity-5 p-2 text-xs">
                   <p className="mb-1 font-bold">File history</p>
                   {fileHistoryLoading ? (
-                    <p className="text-black/50">Loading…</p>
+                    <p className="text-black text-opacity-50">Loading…</p>
                   ) : fileHistorySlots.length === 0 ? (
-                    <p className="text-black/50">No slots for this file yet.</p>
+                    <p className="text-black text-opacity-50">
+                      No slots for this file yet.
+                    </p>
                   ) : (
                     <ul className="space-y-1">
                       {fileHistorySlots.map((s) => (
                         <li
                           key={s.jobId}
-                          className="flex flex-wrap items-center justify-between gap-2 border-b border-black/5 py-1 last:border-0"
+                          className="flex flex-wrap items-center justify-between gap-2 border-b border-black border-opacity-5 py-1"
                         >
-                          <span className="font-mono text-[11px]">
+                          <span className="font-mono text-xs">
                             {s.jobId}
-                            <span className="ml-2 text-black/50">
+                            <span className="ml-2 text-black text-opacity-50">
                               {s.existed
                                 ? `${s.size} B · ${s.capturedAt}`
                                 : `tombstone · ${s.capturedAt}`}
@@ -133,7 +135,7 @@ export default function ExtendEditorModal({
                           </span>
                           <button
                             type="button"
-                            className="border border-black/20 bg-white px-2 py-0.5 text-[11px] font-bold"
+                            className="border border-black border-opacity-20 bg-white px-2 py-0.5 text-xs font-bold"
                             onClick={() => onRestoreFileSlot(s.jobId)}
                           >
                             Restore
@@ -174,7 +176,6 @@ export default function ExtendEditorModal({
                 message="You have unsaved file changes"
                 saveLabel="Save"
                 cancelLabel="Discard"
-                className="!z-[9010]"
               />
             )}
           </Dialog.Content>

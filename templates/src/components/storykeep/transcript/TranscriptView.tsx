@@ -41,8 +41,6 @@ interface TranscriptViewProps {
   tool: TranscriptTool;
   // The selection type being marked, which wins when a word carries several.
   spanType: string | null;
-  // The span types shown. Null shows every type.
-  visibleSpanTypes: string[] | null;
   // Word indices covered by a search hit.
   hitWords: Set<number>;
   // The word a search result, a timecode or the list last jumped to.
@@ -184,7 +182,6 @@ const Paragraph = memo(function Paragraph({
     activeMomentId,
     tool,
     spanType,
-    visibleSpanTypes,
     hitWords,
     focusWord,
     pickStart,
@@ -212,10 +209,7 @@ const Paragraph = memo(function Paragraph({
     const isActiveMoment = Boolean(moment && moment.id === activeMomentId);
     const spans = moment
       ? moment.spans.filter(
-          (span) =>
-            span.startWord <= index &&
-            index <= span.endWord &&
-            (!visibleSpanTypes || visibleSpanTypes.includes(span.type))
+          (span) => span.startWord <= index && index <= span.endWord
         )
       : [];
     const shownSpan =
@@ -484,7 +478,6 @@ export default function TranscriptView(props: TranscriptViewProps) {
       rest.activeMomentId,
       rest.tool,
       rest.spanType,
-      rest.visibleSpanTypes,
       rest.hitWords,
       rest.focusWord,
       rest.pickStart,

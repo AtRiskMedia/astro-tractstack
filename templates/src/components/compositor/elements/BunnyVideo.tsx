@@ -21,7 +21,7 @@ const BunnyVideo = ({ videoId, title, className = '' }: BunnyVideoProps) => {
       >
         <div className="p-4 text-center">
           <div className="mb-2 text-mydarkgrey">Video ID not set</div>
-          <div className="text-mygrey text-sm">
+          <div className="text-sm text-mydarkgrey">
             Configure this widget with a valid Bunny Video ID
           </div>
         </div>

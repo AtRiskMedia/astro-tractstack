@@ -192,7 +192,7 @@ export default function BunnyLibraryTable({
                           </div>
                           {imported && (
                             <div className="mt-1">
-                              <span className="inline-flex items-center rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-bold text-cyan-700 ring-1 ring-inset ring-cyan-600/20">
+                              <span className="inline-flex items-center rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-bold text-cyan-700 ring-1 ring-inset ring-cyan-200">
                                 Imported
                               </span>
                             </div>
@@ -241,7 +241,7 @@ export default function BunnyLibraryTable({
           <button
             onClick={handlePrev}
             disabled={currentPage <= 1}
-            className="flex items-center gap-1 rounded px-3 py-2 text-sm font-bold text-gray-700 transition-colors hover:text-cyan-600 disabled:opacity-30 disabled:hover:text-gray-700"
+            className="flex items-center gap-1 rounded px-3 py-2 text-sm font-bold text-gray-700 transition-colors hover:text-cyan-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ChevronLeftIcon className="h-4 w-4" />
             Previous
@@ -254,7 +254,7 @@ export default function BunnyLibraryTable({
           <button
             onClick={handleNext}
             disabled={currentPage >= totalPages}
-            className="flex items-center gap-1 rounded px-3 py-2 text-sm font-bold text-gray-700 transition-colors hover:text-cyan-600 disabled:opacity-30 disabled:hover:text-gray-700"
+            className="flex items-center gap-1 rounded px-3 py-2 text-sm font-bold text-gray-700 transition-colors hover:text-cyan-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Next
             <ChevronRightIcon className="h-4 w-4" />

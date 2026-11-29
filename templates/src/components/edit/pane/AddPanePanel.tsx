@@ -164,7 +164,7 @@ const AddPanePanel = ({
             title="Insert Pane here"
             className="group w-full text-gray-500"
           >
-            <div className="rounded-md text-mydarkgrey transition-colors duration-150 ease-in-out hover:bg-myoffwhite hover:bg-opacity-50 hover:mix-blend-difference">
+            <div className="rounded-md text-mydarkgrey transition-colors duration-150 ease-in-out hover:bg-myoffwhite hover:bg-opacity-50">
               <PlusCircleIcon className="mx-auto h-8 w-8" />
             </div>
           </button>

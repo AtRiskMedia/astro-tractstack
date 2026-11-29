@@ -309,7 +309,7 @@ const CreativeImagePanel = ({
         modal={true}
       >
         <Portal>
-          <Dialog.Backdrop className="fixed inset-0 bg-black/30 backdrop-blur-sm" />
+          <Dialog.Backdrop className="fixed inset-0 bg-black bg-opacity-30 backdrop-blur-sm" />
           <Dialog.Positioner
             className="fixed inset-0 flex items-center justify-center p-4"
             style={{ zIndex: 10010 }}
@@ -402,10 +402,16 @@ const CreativeImagePanel = ({
                             <img
                               src={`/artpacks/${selectedCollection}/${image}_600px.webp`}
                               alt={image}
-                              className="aspect-video w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              className="aspect-video w-full object-cover transition-transform duration-300 hover:scale-105"
                               loading="lazy"
                             />
-                            <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity group-hover:opacity-100">
+                            <div
+                              style={{
+                                background:
+                                  'linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent)',
+                              }}
+                              className="absolute inset-0 flex items-end opacity-0 transition-opacity group-hover:opacity-100"
+                            >
                               <span className="w-full truncate p-2 text-center text-xs text-white">
                                 {image}
                               </span>

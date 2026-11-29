@@ -39,15 +39,6 @@ import {
 interface TranscriptWorkspaceProps {
   // The bunny-video resource whose transcript is opened.
   resourceId: string;
-  // 'edit' is the full workspace. 'select' also lets the caller's user tick
-  // the moments to use.
-  mode: 'edit' | 'select';
-  // Select mode: the selection types a moment may carry and must carry. The
-  // backend applies them; the workspace shows what it answers.
-  allowedSpanTypes?: string[];
-  requiredSpanTypes?: string[];
-  // Select mode: called with the ticked moments, in position order.
-  onSelect?: (moments: ResolvedMoment[]) => void;
   onClose?: () => void;
 }
 
@@ -97,14 +88,8 @@ function toInput(moment: ResolvedMoment, spans: MomentSpan[]): MomentInput {
 // them, correct words, and search or jump by time.
 export default function TranscriptWorkspace({
   resourceId,
-  mode,
-  allowedSpanTypes,
-  requiredSpanTypes,
-  onSelect,
   onClose,
 }: TranscriptWorkspaceProps) {
-  const selecting = mode === 'select';
-
   const [title, setTitle] = useState('');
   const [video, setVideo] = useState<{ guid: string; libraryId: string }>({
     guid: '',
@@ -126,10 +111,6 @@ export default function TranscriptWorkspace({
 
   // Every moment as stored, in position order. Writes are built from these.
   const [moments, setMoments] = useState<ResolvedMoment[]>([]);
-  // Select mode: the same moments as the backend resolves them for the
-  // caller's allowed and required selection types.
-  const [selectable, setSelectable] = useState<ResolvedMoment[]>([]);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeMomentId, setActiveMomentId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -162,17 +143,7 @@ export default function TranscriptWorkspace({
   });
 
   const transcriptId = transcript?.id || '';
-  // Keyed by content, so a caller passing a new array each render changes
-  // nothing.
-  const allowedKey = (allowedSpanTypes || []).join(',');
-  const requiredKey = (requiredSpanTypes || []).join(',');
-  const spanTypeIds = useMemo(
-    () =>
-      selecting && allowedKey !== ''
-        ? allowedKey.split(',')
-        : SPAN_TYPES.map((type) => type.id),
-    [selecting, allowedKey]
-  );
+  const spanTypeIds = useMemo(() => SPAN_TYPES.map((type) => type.id), []);
 
   // The workspace covers the page, so the page behind it must not scroll:
   // only the transcript does.
@@ -253,34 +224,6 @@ export default function TranscriptWorkspace({
       cancelled = true;
     };
   }, [resourceId]);
-
-  // Select mode: what the backend makes of the moments for the caller's
-  // allowed and required selection types.
-  const reloadSelectable = useCallback(async () => {
-    if (!selecting || !transcriptId) return;
-    try {
-      const resolved = await transcriptHelpers.getMoments(
-        transcriptId,
-        allowedKey === '' ? [] : allowedKey.split(','),
-        requiredKey === '' ? [] : requiredKey.split(',')
-      );
-      setSelectable(resolved);
-      // A moment that lost a required selection can't stay ticked.
-      setSelectedIds((ids) =>
-        ids.filter((id) =>
-          resolved.some(
-            (moment) => moment.id === id && moment.missingSpanTypes.length === 0
-          )
-        )
-      );
-    } catch (error) {
-      setActionError(errorMessage(error, 'Failed to load the moments.'));
-    }
-  }, [selecting, transcriptId, allowedKey, requiredKey]);
-
-  useEffect(() => {
-    void reloadSelectable();
-  }, [reloadSelectable]);
 
   // --- Corrections -------------------------------------------------------
 
@@ -385,7 +328,6 @@ export default function TranscriptWorkspace({
     setActionError(null);
     try {
       await action();
-      await reloadSelectable();
     } catch (error) {
       setActionError(errorMessage(error, 'The change could not be saved.'));
     } finally {
@@ -817,28 +759,12 @@ export default function TranscriptWorkspace({
     if (listening && follow) setFollow(false);
   });
 
-  // --- Select mode -------------------------------------------------------
-
-  const handleToggleSelected = (momentId: string) => {
-    setSelectedIds((ids) =>
-      ids.includes(momentId)
-        ? ids.filter((id) => id !== momentId)
-        : [...ids, momentId]
-    );
-  };
-
-  const handleUseSelected = () => {
-    if (!onSelect) return;
-    onSelect(selectable.filter((moment) => selectedIds.includes(moment.id)));
-  };
-
   // --- Render ------------------------------------------------------------
 
   const momentsByWord = useMemo(
     () => [...moments].sort((a, b) => a.startWord - b.startWord),
     [moments]
   );
-  const visibleSpanTypes = selecting ? spanTypeIds : null;
 
   const spanCounts: Record<string, number> = {};
   (activeMoment?.spans || []).forEach((span) => {
@@ -856,7 +782,7 @@ export default function TranscriptWorkspace({
 
   if (loadError) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-white p-6">
+      <div className="fixed inset-0 z-105 flex flex-col items-center justify-center gap-4 bg-white p-6">
         <div className="rounded-md bg-red-50 p-4 text-sm text-red-700">
           {loadError}
         </div>
@@ -876,7 +802,7 @@ export default function TranscriptWorkspace({
   const wordsLoading = !transcript || words.length < transcript.wordCount;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white">
+    <div className="fixed inset-0 z-105 flex flex-col bg-white">
       <TranscriptToolbar
         title={title}
         saveLabel={saveLabel}
@@ -929,19 +855,42 @@ export default function TranscriptWorkspace({
         </div>
       )}
 
-      <div className="lg:grid-cols-[minmax(0,1fr)_22rem] grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)]">
-        {listening && video.guid && video.libraryId && (
-          <div className="lg:col-start-2 row-start-1 border-b border-gray-200 bg-gray-900">
-            <TranscriptPlayer
-              libraryId={video.libraryId}
-              guid={video.guid}
-              title={title}
-              onControls={handlePlayerControls}
-            />
-          </div>
-        )}
+      {/* Narrow: the player strip, then the transcript; the moments list
+          opens over them. Wide (xl): the transcript beside a column holding
+          the player and the moments list. */}
+      <div className="flex min-h-0 flex-1 flex-col xl:flex-row-reverse">
+        <div className="flex flex-shrink-0 flex-col xl:min-h-0 xl:w-96 xl:border-l xl:border-gray-200">
+          {listening && video.guid && video.libraryId && (
+            <div className="flex-shrink-0 border-b border-gray-200 bg-gray-900">
+              <TranscriptPlayer
+                libraryId={video.libraryId}
+                guid={video.guid}
+                title={title}
+                onControls={handlePlayerControls}
+              />
+            </div>
+          )}
 
-        <div className="lg:col-start-1 lg:row-span-2 lg:row-start-1 relative row-start-2 min-h-0">
+          <aside
+            className={`min-h-0 bg-white xl:static xl:block xl:flex-1 ${
+              showMoments ? 'fixed inset-0 z-10' : 'hidden'
+            }`}
+          >
+            <MomentList
+              moments={moments}
+              activeMomentId={activeMomentId}
+              spanTypeIds={spanTypeIds}
+              busy={busy}
+              onActivate={handleActivateMoment}
+              onRename={handleRename}
+              onMove={handleMove}
+              onDelete={handleDelete}
+              onHide={() => setShowMoments(false)}
+            />
+          </aside>
+        </div>
+
+        <div className="relative min-h-0 flex-1">
           {transcript && (
             <TranscriptView
               words={words}
@@ -951,7 +900,6 @@ export default function TranscriptWorkspace({
               activeMomentId={activeMomentId}
               tool={tool}
               spanType={spanType}
-              visibleSpanTypes={visibleSpanTypes}
               hitWords={hitWords}
               focusWord={focusWord}
               pickStart={pickStart}
@@ -981,28 +929,6 @@ export default function TranscriptWorkspace({
             </div>
           )}
         </div>
-
-        <aside
-          className={`lg:static lg:col-start-2 lg:row-start-2 lg:block min-h-0 border-l border-gray-200 bg-white ${
-            showMoments ? 'fixed inset-0 z-10' : 'hidden'
-          }`}
-        >
-          <MomentList
-            moments={selecting ? selectable : moments}
-            activeMomentId={activeMomentId}
-            spanTypeIds={spanTypeIds}
-            busy={busy}
-            onActivate={handleActivateMoment}
-            onRename={handleRename}
-            onMove={handleMove}
-            onDelete={handleDelete}
-            onHide={() => setShowMoments(false)}
-            selecting={selecting}
-            selectedIds={selectedIds}
-            onToggleSelected={handleToggleSelected}
-            onUseSelected={handleUseSelected}
-          />
-        </aside>
       </div>
     </div>
   );

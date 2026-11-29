@@ -324,7 +324,7 @@ export default function RecipeBuilder({
                         type="button"
                         onClick={() => moveSection(index, 'up')}
                         disabled={index === 0}
-                        className="hover:text-gray-900 disabled:opacity-30"
+                        className="hover:text-gray-900 disabled:opacity-50"
                         title="Move up"
                       >
                         &uarr;
@@ -333,7 +333,7 @@ export default function RecipeBuilder({
                         type="button"
                         onClick={() => moveSection(index, 'down')}
                         disabled={index === sections.length - 1}
-                        className="hover:text-gray-900 disabled:opacity-30"
+                        className="hover:text-gray-900 disabled:opacity-50"
                         title="Move down"
                       >
                         &darr;
@@ -358,33 +358,6 @@ export default function RecipeBuilder({
                   + {kind.label}
                 </button>
               ))}
-            </div>
-          </div>
-
-          <div className="space-y-4 rounded-md border border-gray-200 bg-white p-4">
-            <h3 className="text-sm font-bold text-gray-900">Page</h3>
-            <div>
-              <label className={labelClass}>Page title</label>
-              <input
-                type="text"
-                value={recipe.page?.titleTemplate || ''}
-                onChange={(e) =>
-                  update({
-                    ...recipe,
-                    page: {
-                      ...(recipe.page || {}),
-                      titleTemplate: e.target.value,
-                    },
-                  })
-                }
-                className={inputClass}
-              />
-              <p className="mt-1 text-xs text-gray-500">
-                <code className="rounded bg-gray-100 px-1">
-                  {'{{VIDEO_TITLE}}'}
-                </code>{' '}
-                becomes the video's title.
-              </p>
             </div>
           </div>
         </div>

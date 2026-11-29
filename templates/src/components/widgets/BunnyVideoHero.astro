@@ -632,7 +632,12 @@ const serializedChapters = hasChapters ? JSON.stringify(chapters) : '';
         const timeLabel = document.createElement('span');
         timeLabel.className = 'text-sm text-gray-500 ml-auto';
         timeLabel.textContent = this.formatTime(chapter.startTime);
-        title.innerHTML = `<span class="w-6 h-6 flex items-center justify-center bg-gray-200 rounded-full text-xs mr-2">${index + 1}</span> ${chapter.title}`;
+        const badge = document.createElement('span');
+        badge.className =
+          'w-6 h-6 flex items-center justify-center bg-gray-200 rounded-full text-xs mr-2';
+        badge.textContent = String(index + 1);
+        title.appendChild(badge);
+        title.appendChild(document.createTextNode(` ${chapter.title}`));
         content.appendChild(title);
         content.appendChild(timeLabel);
         li.appendChild(content);

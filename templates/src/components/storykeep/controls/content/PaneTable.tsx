@@ -27,7 +27,7 @@ interface PanePreviewItem {
 const ITEMS_PER_PAGE = 6;
 
 const DeletingModal = ({ count }: { count: number }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
     <div className="flex flex-col items-center gap-4 rounded-lg bg-white p-8 shadow-xl">
       <div className="h-12 w-12 animate-spin rounded-full border-4 border-gray-200 border-t-red-600" />
       <div className="text-center">

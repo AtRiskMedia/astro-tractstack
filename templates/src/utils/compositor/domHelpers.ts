@@ -12,7 +12,7 @@ export function smoothScrollToPane(
       const PROXIMITY_THRESHOLD = viewportHeight;
 
       if (Math.abs(paneTop - viewportBottom) < PROXIMITY_THRESHOLD) {
-        thisPane.classList.add('motion-safe:animate-fadeInUp');
+        thisPane.classList.add('animate-fadeInUp');
 
         window.scrollTo({
           top: paneTop - offset,

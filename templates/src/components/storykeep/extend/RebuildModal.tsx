@@ -172,11 +172,14 @@ export default function RebuildModal({
   const ss = String(clock % 60).padStart(2, '0');
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-xl overflow-auto border border-black/20 bg-white p-4 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40 p-4">
+      <div
+        style={{ maxHeight: '90vh' }}
+        className="w-full max-w-xl overflow-auto border border-black border-opacity-20 bg-white p-4 shadow-xl"
+      >
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-action text-lg">Rebuild site</h2>
-          <span className="font-mono text-sm text-black/60">
+          <span className="font-mono text-sm text-black text-opacity-60">
             {mm}:{ss}
           </span>
         </div>
@@ -187,14 +190,14 @@ export default function RebuildModal({
             {phase === 'reload_error' ? 'error' : phase}
           </span>
           {jobId ? (
-            <span className="ml-2 font-mono text-xs text-black/50">
+            <span className="ml-2 font-mono text-xs text-black text-opacity-50">
               {jobId}
             </span>
           ) : null}
         </p>
 
         {(phase === 'building' || phase === 'failed') && job?.logTail ? (
-          <pre className="mb-3 max-h-64 overflow-auto bg-black/5 p-2 text-xs">
+          <pre className="mb-3 max-h-64 overflow-auto bg-black bg-opacity-5 p-2 text-xs">
             {job.logTail}
           </pre>
         ) : null}
@@ -232,7 +235,7 @@ export default function RebuildModal({
             <>
               <button
                 type="button"
-                className="border border-black/20 bg-white px-3 py-1.5 text-sm font-bold"
+                className="border border-black border-opacity-20 bg-white px-3 py-1.5 text-sm font-bold"
                 onClick={onClose}
               >
                 Dismiss

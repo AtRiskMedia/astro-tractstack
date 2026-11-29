@@ -183,3 +183,20 @@ export async function transcribeBunnyVideo(
     throw new Error(response.error || 'Failed to start transcription');
   }
 }
+
+/**
+ * Record the page that was built from a video on its resource.
+ */
+export async function linkBunnyVideoPage(
+  tenantId: string,
+  resourceId: string,
+  storyFragmentId: string
+): Promise<void> {
+  const api = new TractStackAPI(tenantId);
+  const response = await api.post(`/api/v1/bunny/videos/${resourceId}/page`, {
+    storyFragmentId,
+  });
+  if (!response.success) {
+    throw new Error(response.error || 'Failed to link the page to the video');
+  }
+}

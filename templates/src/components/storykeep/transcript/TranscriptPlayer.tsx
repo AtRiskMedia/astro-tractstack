@@ -49,7 +49,7 @@ export default function TranscriptPlayer({
       id={PLAYER_IFRAME_ID}
       src={`${BUNNY_EMBED_BASE_URL}${libraryId}/${guid}`}
       title={title}
-      className="lg:h-auto lg:w-full mx-auto aspect-video h-36 max-w-full bg-black"
+      className="mx-auto aspect-video h-36 max-w-full bg-black xl:h-auto xl:w-full"
       allow="autoplay"
     />
   );

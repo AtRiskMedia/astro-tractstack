@@ -232,7 +232,7 @@ export function UnsavedChangesBarMini<T>({
   };
 
   return (
-    <div className="animate-in slide-in-from-bottom-2 fixed bottom-4 right-4 z-50 duration-300">
+    <div className="fixed bottom-4 right-4 z-50 animate-fadeInUp duration-300">
       <div
         className={`flex items-center space-x-2 rounded-lg border px-3 py-2 shadow-lg ${
           saveState === 'success'

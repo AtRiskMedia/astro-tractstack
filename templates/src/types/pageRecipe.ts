@@ -72,7 +72,6 @@ export interface PageRecipe {
   version: number;
   source: { resourceCategory: string };
   llm?: RecipeLLM;
-  page?: { titleTemplate: string };
   sections: RecipeSection[];
 }
 
@@ -97,5 +96,27 @@ export interface RecipeListEntry {
 
 export interface RecipePreviewResponse {
   html: string;
+  requestId: string;
+}
+
+// The body of POST /api/v1/recipes/run-section.
+export interface RecipeRunRequest {
+  resourceId: string;
+  // "<category>/<name>"
+  recipe: string;
+  sectionId: string;
+  // A moments section: the moment, and its place among the chosen moments.
+  momentId?: string;
+  momentIndex?: number;
+  momentCount?: number;
+  shellJson: string;
+  // Replaces the section's user template for this run only.
+  userTemplateOverride?: string;
+}
+
+// `warnings` never block. `field` is the span type a warning is about.
+export interface RecipeRunResponse {
+  html: string;
+  warnings: RecipeValidationItem[];
   requestId: string;
 }

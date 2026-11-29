@@ -116,7 +116,7 @@ export default function TranscriptToolbar(props: TranscriptToolbarProps) {
         <button
           type="button"
           onClick={props.onShowMoments}
-          className={`${buttonClass} lg:hidden`}
+          className={`${buttonClass} xl:hidden`}
         >
           Moments ({props.momentCount})
         </button>
@@ -294,7 +294,7 @@ export default function TranscriptToolbar(props: TranscriptToolbarProps) {
             {props.activeMomentLabel !== null && (
               <>
                 <span
-                  className="max-w-[12rem] truncate text-sm text-gray-600"
+                  className="max-w-48 truncate text-sm text-gray-600"
                   title={props.activeMomentLabel}
                 >
                   Select in {props.activeMomentLabel}:

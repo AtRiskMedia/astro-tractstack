@@ -223,6 +223,16 @@ export default function VideoUploadForm({
           >
             Video file (MP4)
           </label>
+          <div className="mt-1">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isBusy}
+              className="rounded-md bg-gray-100 px-4 py-2 text-sm font-bold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Choose file
+            </button>
+          </div>
           <input
             id="video-upload-file"
             ref={fileInputRef}
@@ -230,7 +240,7 @@ export default function VideoUploadForm({
             accept="video/mp4"
             onChange={handleFileChange}
             disabled={isBusy}
-            className="mt-1 block w-full text-sm text-gray-700 file:mr-4 file:rounded-md file:border-0 file:bg-cyan-600 file:px-4 file:py-2 file:text-sm file:font-bold file:text-white hover:file:bg-cyan-500 disabled:opacity-50"
+            className="hidden"
           />
           {file && (
             <p className="mt-1 text-xs text-gray-500">

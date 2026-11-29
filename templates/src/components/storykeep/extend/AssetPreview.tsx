@@ -72,7 +72,7 @@ export default function AssetPreview({
   return (
     <div className="border border-black/10 p-4">
       <h3 className="font-action text-lg">/custom/{path}</h3>
-      <p className="mt-1 text-sm text-black/60">
+      <p className="mt-1 text-sm text-black text-opacity-60">
         {size != null ? `${size} bytes` : ''}
         {mtime ? ` · ${mtime}` : ''}
         <span className="ml-2 rounded bg-green-100 px-1.5 py-0.5 text-xs text-green-900">
@@ -85,7 +85,7 @@ export default function AssetPreview({
         )}
         {isAudio && <audio controls src={url} className="w-full" />}
         {!isImage && !isAudio && (
-          <p className="text-sm text-black/60">
+          <p className="text-sm text-black text-opacity-60">
             Preview not available for this type. Use Replace or Delete.
           </p>
         )}

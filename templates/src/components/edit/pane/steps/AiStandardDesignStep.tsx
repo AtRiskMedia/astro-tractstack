@@ -454,7 +454,7 @@ export const AiStandardDesignStep = ({
                 ? !copyValue.trim() && (!col1Copy.trim() || !col2Copy.trim())
                 : false
           }
-          className="rounded-md bg-cyan-600 px-6 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-700 disabled:cursor-not-allowed disabled:bg-gray-400"
+          className="rounded-md bg-cyan-600 px-6 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isAiStyling ? '✨ Generate Pane' : 'Create Pane'}
         </button>

@@ -4,6 +4,8 @@ import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
 import DocumentTextIcon from '@heroicons/react/24/outline/DocumentTextIcon';
 import MicrophoneIcon from '@heroicons/react/24/outline/MicrophoneIcon';
+import DocumentPlusIcon from '@heroicons/react/24/outline/DocumentPlusIcon';
+import ArrowTopRightOnSquareIcon from '@heroicons/react/24/outline/ArrowTopRightOnSquareIcon';
 import { deleteResource } from '@/utils/api/resourceConfig';
 import {
   cancelBunnyUpload,
@@ -25,6 +27,14 @@ interface VideosTableProps {
   onEdit: (resourceId: string) => void;
   // Opens the transcript workspace of a video whose transcript is ready.
   onTranscript: (resourceId: string) => void;
+  // The slug of each existing page, by storyfragment id. A video whose page
+  // is among them offers that page; any other can have one made.
+  pageSlugs: Record<string, string>;
+  // The videos a page can be made from now: they have at least one moment
+  // and no page yet, and a page recipe exists.
+  creatablePageIds: string[];
+  // Opens "Create Web Page" with the video selected.
+  onCreatePage: (resourceId: string) => void;
   onRefresh: () => void;
   // Reloads the list quietly after a row action.
   onChanged: () => void;
@@ -47,6 +57,9 @@ export default function VideosTable({
   hasAAI,
   onEdit,
   onTranscript,
+  pageSlugs,
+  creatablePageIds,
+  onCreatePage,
   onRefresh,
   onChanged,
 }: VideosTableProps) {
@@ -241,6 +254,10 @@ export default function VideosTable({
                   BUNNY_PIPELINE_CAN_TRANSCRIBE.includes(pipelineStatus);
                 const isRowBusy =
                   isDeleting === video.id || isTranscribing === video.id;
+                const pageSlug =
+                  typeof payload.pageStoryFragmentId === 'string'
+                    ? pageSlugs[payload.pageStoryFragmentId] || ''
+                    : '';
 
                 return (
                   <tr
@@ -348,6 +365,35 @@ export default function VideosTable({
                           >
                             <DocumentTextIcon className="h-4 w-4" />
                             Open transcript
+                          </button>
+                        )}
+                        {pageSlug && (
+                          <a
+                            href={`/${pageSlug}/edit`}
+                            onClick={(e) => e.stopPropagation()}
+                            title="Open this video's page in the editor"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-cyan-600 hover:text-cyan-900"
+                          >
+                            <ArrowTopRightOnSquareIcon className="h-5 w-5" />
+                            Open page
+                          </a>
+                        )}
+                        {!pageSlug && creatablePageIds.includes(video.id) && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onCreatePage(video.id);
+                            }}
+                            disabled={isRowBusy}
+                            title="Create a web page from this video"
+                            className={`inline-flex items-center gap-1 text-xs font-bold ${
+                              !isRowBusy
+                                ? 'text-cyan-600 hover:text-cyan-900'
+                                : 'cursor-not-allowed text-gray-300'
+                            }`}
+                          >
+                            <DocumentPlusIcon className="h-5 w-5" />
+                            Create page
                           </button>
                         )}
                         <button

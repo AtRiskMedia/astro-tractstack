@@ -7,6 +7,17 @@ import BunnyLibraryTable from './controls/content/BunnyLibraryTable';
 import VideoUploadForm from './controls/content/VideoUploadForm';
 import RecipeList from './recipe-builder/RecipeList';
 import TranscriptWorkspace from './transcript/TranscriptWorkspace';
+import VideoPageSetup, {
+  type VideoPageSetupResult,
+} from './video-page/VideoPageSetup';
+import VideoPageWizard, {
+  clearStoredVideoPageWizard,
+  readStoredVideoPageWizard,
+} from './video-page/VideoPageWizard';
+import { fullContentMapStore } from '@/stores/storykeep';
+import { recipeHelpers } from '@/utils/api/recipeHelpers';
+import { transcriptHelpers } from '@/utils/api/transcriptHelpers';
+import { RECIPE_RESOURCE_CATEGORY } from '@/constants/pageRecipes';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
 import {
   getBunnyVideoResources,
@@ -21,12 +32,26 @@ import {
 import type {
   BrandConfig,
   BrandConfigState,
+  FullContentMapItem,
   ResourceConfig,
 } from '@/types/tractstack';
+import type { RecipeListEntry } from '@/types/pageRecipe';
+import type { VideoPageInstances } from '@/utils/compositor/videoPageAssembler';
 
 interface DashboardVideosProps {
   brandConfig: BrandConfig;
+  fullContentMap: FullContentMapItem[];
 }
+
+// A video a page can be made from has a transcript that is ready.
+const hasReadyTranscript = (video: ResourceConfig): boolean => {
+  const payload = video.optionsPayload || {};
+  return (
+    typeof payload.transcriptId === 'string' &&
+    payload.transcriptId !== '' &&
+    payload.pipelineStatus === 'ready'
+  );
+};
 
 type MachineState = 'INIT' | 'CONFIG' | 'UPDATE' | 'READY';
 
@@ -35,6 +60,7 @@ const VIDEOS_POLL_INTERVAL_MS = 10000;
 
 export default function StoryKeepDashboard_Videos({
   brandConfig,
+  fullContentMap,
 }: DashboardVideosProps) {
   const activeTab = useStore(videosActiveTabStore);
 
@@ -60,16 +86,83 @@ export default function StoryKeepDashboard_Videos({
     string | null
   >(null);
 
+  // "Create Web Page": the page recipes, the video preselected from a row,
+  // and the wizard once it is started (or resumed after a refresh).
+  const [recipes, setRecipes] = useState<RecipeListEntry[]>([]);
+  const [createResourceId, setCreateResourceId] = useState<string | null>(null);
+  const [wizard, setWizard] = useState<{
+    setup: VideoPageSetupResult;
+    restored?: { instances: VideoPageInstances };
+  } | null>(null);
+  const [resumeChecked, setResumeChecked] = useState(false);
+  // Whether the Imported list and the recipes have been read at least once.
+  const [videosLoaded, setVideosLoaded] = useState(false);
+  const [recipesLoaded, setRecipesLoaded] = useState(false);
+  // How many moments each transcribed video has. A page is built from a
+  // video's moments, so a video without one can't have a page made.
+  const [momentCounts, setMomentCounts] = useState<Record<string, number>>({});
+  const [momentsLoaded, setMomentsLoaded] = useState(false);
+
   const hasAAI = Boolean(brandConfig?.HAS_AAI);
   // Chosen when the site is installed; it loads the player script on pages.
   const bunnyPlayersEnabled = import.meta.env.PUBLIC_ENABLE_BUNNY === 'true';
 
-  // Tab definitions.
+  // The slug of every existing page, by storyfragment id, and every slug in
+  // use.
+  const pageSlugs = useMemo(() => {
+    const slugs: Record<string, string> = {};
+    (fullContentMap || []).forEach((item) => {
+      if (item.type === 'StoryFragment') slugs[item.id] = item.slug;
+    });
+    return slugs;
+  }, [fullContentMap]);
+  const existingSlugs = useMemo(
+    () =>
+      (fullContentMap || [])
+        .filter((item) => ['Pane', 'StoryFragment'].includes(item.type))
+        .map((item) => item.slug),
+    [fullContentMap]
+  );
+
+  // The save pipeline finds the page's tractstack in the content map.
+  useEffect(() => {
+    fullContentMapStore.set(fullContentMap || []);
+  }, [fullContentMap]);
+
+  const transcribedVideos = useMemo(
+    () => videos.filter(hasReadyTranscript),
+    [videos]
+  );
+  const videosWithMoments = useMemo(
+    () =>
+      transcribedVideos.filter((video) => (momentCounts[video.id] || 0) > 0),
+    [transcribedVideos, momentCounts]
+  );
+  // One page per video: a video that has its page isn't offered again.
+  const pageableVideos = useMemo(
+    () =>
+      videosWithMoments.filter((video) => {
+        const pageId = video.optionsPayload?.pageStoryFragmentId;
+        return !(typeof pageId === 'string' && pageSlugs[pageId]);
+      }),
+    [videosWithMoments, pageSlugs]
+  );
+  const hasRecipe = recipes.length > 0;
+  const showCreateTab = videosWithMoments.length > 0 && hasRecipe;
+  // The videos whose row offers "Create page".
+  const creatablePageIds = useMemo(
+    () => (hasRecipe ? pageableVideos.map((video) => video.id) : []),
+    [hasRecipe, pageableVideos]
+  );
+
+  // Tab definitions. "Create Web Page" needs a recipe and a transcribed video
+  // with at least one moment.
   const tabs = [
     { id: 'imported', name: 'Imported' },
     { id: 'library', name: 'Library' },
     { id: 'upload', name: 'Upload' },
     { id: 'recipes', name: 'Page recipes' },
+    ...(showCreateTab ? [{ id: 'create', name: 'Create Web Page' }] : []),
   ];
 
   useEffect(() => {
@@ -97,6 +190,7 @@ export default function StoryKeepDashboard_Videos({
     try {
       const resources = await getBunnyVideoResources(tenantId);
       setVideos(resources);
+      setVideosLoaded(true);
     } catch (error) {
       console.error('Failed to load imported videos', error);
       if (!silent) {
@@ -195,6 +289,121 @@ export default function StoryKeepDashboard_Videos({
     } finally {
       setImportingGuid(null);
     }
+  };
+
+  // The recipes are read again on every tab change, so one made or deleted
+  // in the Page recipes tab shows at once.
+  useEffect(() => {
+    if (machineState !== 'READY') return;
+    let cancelled = false;
+    recipeHelpers
+      .getRecipes()
+      .then((all) => {
+        if (cancelled) return;
+        setRecipes(all[RECIPE_RESOURCE_CATEGORY] || []);
+        setRecipesLoaded(true);
+      })
+      .catch((error) => {
+        console.error('Failed to load page recipes', error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [machineState, activeTab]);
+
+  // Count the moments of every transcribed video. They are counted again
+  // when the transcript workspace closes: moments are made there.
+  const transcriptKey = transcribedVideos
+    .map((video) => `${video.id}:${video.optionsPayload?.transcriptId}`)
+    .join(',');
+  useEffect(() => {
+    if (machineState !== 'READY' || !videosLoaded) return;
+    if (transcriptResourceId) return;
+    let cancelled = false;
+
+    const count = async () => {
+      const counts: Record<string, number> = {};
+      await Promise.all(
+        transcribedVideos.map(async (video) => {
+          try {
+            const moments = await transcriptHelpers.getMoments(
+              String(video.optionsPayload?.transcriptId || '')
+            );
+            counts[video.id] = moments.length;
+          } catch (error) {
+            console.error('Failed to load the moments of a video', error);
+            counts[video.id] = 0;
+          }
+        })
+      );
+      if (cancelled) return;
+      setMomentCounts(counts);
+      setMomentsLoaded(true);
+    };
+
+    void count();
+    return () => {
+      cancelled = true;
+    };
+  }, [machineState, videosLoaded, transcriptKey, transcriptResourceId]);
+
+  // After a browser refresh, a wizard that was open comes back with its work.
+  // Anything that can't be resumed is dropped.
+  useEffect(() => {
+    if (resumeChecked || machineState !== 'READY' || !videosLoaded) return;
+    setResumeChecked(true);
+
+    const stored = readStoredVideoPageWizard();
+    if (!stored) return;
+    const resource = videos.find((video) => video.id === stored.resourceId);
+    const [category, name] = stored.recipe.split('/');
+    if (!resource || !hasReadyTranscript(resource) || !category || !name) {
+      clearStoredVideoPageWizard();
+      return;
+    }
+
+    recipeHelpers
+      .getRecipe(category, name)
+      .then(({ recipe, validation }) => {
+        if (validation.errors.length > 0) {
+          clearStoredVideoPageWizard();
+          return;
+        }
+        videosActiveTabStore.set('create');
+        setWizard({
+          setup: {
+            resource,
+            recipeRef: stored.recipe,
+            recipe,
+            title: stored.title,
+            slug: stored.slug,
+          },
+          restored: { instances: stored.instances },
+        });
+      })
+      .catch((error) => {
+        console.error('Failed to resume the video page wizard', error);
+        clearStoredVideoPageWizard();
+      });
+  }, [resumeChecked, machineState, videosLoaded, videos]);
+
+  // The tab goes away with the last recipe or transcribed video: fall back to
+  // Imported.
+  useEffect(() => {
+    if (
+      activeTab === 'create' &&
+      !showCreateTab &&
+      videosLoaded &&
+      recipesLoaded &&
+      momentsLoaded
+    ) {
+      videosActiveTabStore.set('imported');
+    }
+  }, [activeTab, showCreateTab, videosLoaded, recipesLoaded, momentsLoaded]);
+
+  const handleCreatePage = (resourceId: string) => {
+    setCreateResourceId(resourceId);
+    videosActiveTabStore.set('create');
   };
 
   const handleEditResource = (resourceId: string) => {
@@ -356,6 +565,9 @@ export default function StoryKeepDashboard_Videos({
               hasAAI={hasAAI}
               onEdit={handleEditResource}
               onTranscript={setTranscriptResourceId}
+              pageSlugs={pageSlugs}
+              creatablePageIds={creatablePageIds}
+              onCreatePage={handleCreatePage}
               onRefresh={handleRefreshVideos}
               onChanged={handleVideosChanged}
             />
@@ -406,12 +618,43 @@ export default function StoryKeepDashboard_Videos({
             <RecipeList designLibrary={brandConfig.DESIGN_LIBRARY || []} />
           </div>
         )}
+
+        {activeTab === 'create' && showCreateTab && (
+          <div className="space-y-6">
+            <div className="border-b border-gray-200 pb-4">
+              <h2 className="text-2xl font-bold text-gray-900">
+                Create Web Page
+              </h2>
+              <p className="mt-2 text-sm text-gray-600">
+                Turn a video into a page built from its moments: choose the
+                video, name the page, and pick the recipe that shapes it.
+                Nothing is saved until you accept the finished page.
+              </p>
+            </div>
+            <VideoPageSetup
+              videos={pageableVideos}
+              recipes={recipes}
+              existingSlugs={existingSlugs}
+              homeSlug={brandConfig.HOME_SLUG || 'hello'}
+              preselectedResourceId={createResourceId}
+              onStart={(setup) => setWizard({ setup })}
+            />
+          </div>
+        )}
       </div>
+
+      {wizard && (
+        <VideoPageWizard
+          setup={wizard.setup}
+          designLibrary={brandConfig.DESIGN_LIBRARY || []}
+          restored={wizard.restored}
+          onClose={() => setWizard(null)}
+        />
+      )}
 
       {transcriptResourceId && (
         <TranscriptWorkspace
           resourceId={transcriptResourceId}
-          mode="edit"
           onClose={() => setTranscriptResourceId(null)}
         />
       )}

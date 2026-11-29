@@ -107,7 +107,7 @@ function Folder({
     <div style={{ marginLeft: depth ? 12 : 0 }}>
       <button
         type="button"
-        className={`flex w-full items-center gap-1 py-0.5 text-left text-sm hover:bg-black/5 ${
+        className={`flex w-full items-center gap-1 py-0.5 text-left text-sm hover:bg-black hover:bg-opacity-5 ${
           isSelectedDir ? 'bg-black/10' : ''
         }`}
         onClick={() => {
@@ -124,7 +124,7 @@ function Folder({
         ) : (
           <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
         )}
-        <FolderIcon className="h-3.5 w-3.5 shrink-0 text-black/60" />
+        <FolderIcon className="h-3.5 w-3.5 shrink-0 text-black text-opacity-60" />
         <span className="font-bold">{label}</span>
       </button>
       {open &&
@@ -147,16 +147,18 @@ function Folder({
             <button
               key={n.path}
               type="button"
-              className={`flex w-full items-center gap-1 py-0.5 pl-4 text-left text-sm hover:bg-black/5 ${
+              className={`flex w-full items-center gap-1 py-0.5 pl-4 text-left text-sm hover:bg-black hover:bg-opacity-5 ${
                 selectedFile === n.path ? 'bg-black/10' : ''
               }`}
               style={{ marginLeft: 12 }}
               onClick={() => onOpenFile(n)}
             >
-              <DocumentIcon className="h-3.5 w-3.5 shrink-0 text-black/50" />
+              <DocumentIcon className="h-3.5 w-3.5 shrink-0 text-black text-opacity-50" />
               <span className="truncate">{n.name}</span>
               {n.flag ? (
-                <span className="shrink-0 text-xs text-black/40">{n.flag}</span>
+                <span className="shrink-0 text-xs text-black text-opacity-40">
+                  {n.flag}
+                </span>
               ) : null}
               {badge?.(n) ? (
                 <span className="shrink-0 text-xs text-amber-800">
@@ -187,7 +189,7 @@ function PairOpenButton({
       type="button"
       disabled={disabled}
       title={path || `${label} missing`}
-      className="inline-flex items-center gap-0.5 text-xs hover:underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-40"
+      className="inline-flex items-center gap-0.5 text-xs hover:underline disabled:cursor-not-allowed disabled:opacity-50"
       onClick={() => {
         if (path) onOpen(path);
       }}
@@ -316,7 +318,7 @@ export default function ExtendTree({
             )}{' '}
             Source
           </button>
-          <p className="mb-1 text-xs text-black/60">
+          <p className="mb-1 text-xs text-black text-opacity-60">
             Code for codehooks, routes, the custom header and state.
           </p>
           {sourceOpen && (
@@ -340,7 +342,7 @@ export default function ExtendTree({
                   )}{' '}
                   Hooks
                 </button>
-                <p className="mb-1 text-xs text-black/60">
+                <p className="mb-1 text-xs text-black text-opacity-60">
                   Codehook blades (pane) and HeaderWidget.astro (custom header).
                 </p>
                 {hooksOpen && (
@@ -348,13 +350,13 @@ export default function ExtendTree({
                     <div className="mb-2 space-y-1 border border-black/10 p-2 text-xs">
                       <div className="font-bold">Create hook</div>
                       <input
-                        className="w-full border border-black/20 px-1 py-0.5"
+                        className="w-full border border-black border-opacity-20 px-1 py-0.5"
                         placeholder="id (a-z…)"
                         value={hookId}
                         onChange={(e) => setHookId(e.target.value)}
                       />
                       <select
-                        className="w-full border border-black/20 px-1 py-0.5"
+                        className="w-full border border-black border-opacity-20 px-1 py-0.5"
                         value={hookKind}
                         onChange={(e) =>
                           setHookKind(e.target.value as 'astro' | 'astro+jsx')
@@ -378,7 +380,7 @@ export default function ExtendTree({
                     {registry?.manifest && (
                       <button
                         type="button"
-                        className="block w-full truncate py-0.5 text-left hover:bg-black/5"
+                        className="block w-full truncate py-0.5 text-left hover:bg-black hover:bg-opacity-5"
                         onClick={() =>
                           onSelect({
                             kind: 'source',
@@ -391,7 +393,7 @@ export default function ExtendTree({
                     )}
                     <button
                       type="button"
-                      className="block w-full truncate py-0.5 text-left hover:bg-black/5"
+                      className="block w-full truncate py-0.5 text-left hover:bg-black hover:bg-opacity-5"
                       onClick={() =>
                         onSelect({
                           kind: 'source',
@@ -465,7 +467,7 @@ export default function ExtendTree({
                   )}{' '}
                   Routes
                 </button>
-                <p className="mb-1 text-xs text-black/60">
+                <p className="mb-1 text-xs text-black text-opacity-60">
                   Collection routes: pages at /route/slug.
                 </p>
                 {routesOpen && (
@@ -473,7 +475,7 @@ export default function ExtendTree({
                     <div className="mb-2 space-y-1 border border-black/10 p-2 text-xs">
                       <div className="font-bold">Create route</div>
                       <input
-                        className="w-full border border-black/20 px-1 py-0.5"
+                        className="w-full border border-black border-opacity-20 px-1 py-0.5"
                         placeholder="name (a-z…)"
                         value={routeName}
                         onChange={(e) => setRouteName(e.target.value)}
@@ -542,13 +544,13 @@ export default function ExtendTree({
                   )}{' '}
                   Files
                 </button>
-                <p className="mb-1 text-xs text-black/60">
+                <p className="mb-1 text-xs text-black text-opacity-60">
                   src/custom: components and state used by hooks, routes and the
                   header.
                 </p>
                 {filesOpen && (
                   <div className="pl-2">
-                    <p className="mb-1 text-xs text-black/60">
+                    <p className="mb-1 text-xs text-black text-opacity-60">
                       Target:{' '}
                       <span className="font-mono font-bold">
                         {selectedSourceDir || 'src/custom'}
@@ -602,12 +604,12 @@ export default function ExtendTree({
           Assets
           <span className="ml-1 text-xs font-normal text-green-800">live</span>
         </button>
-        <p className="mb-1 text-xs text-black/60">
+        <p className="mb-1 text-xs text-black text-opacity-60">
           Custom files at /custom/, live on upload.
         </p>
         {assetsOpen && (
           <div className="pl-2">
-            <p className="mb-1 text-xs text-black/60">
+            <p className="mb-1 text-xs text-black text-opacity-60">
               Target: <span className="font-mono font-bold">{targetLabel}</span>
               {selectedZip ? (
                 <>
@@ -650,7 +652,7 @@ export default function ExtendTree({
               <button
                 type="button"
                 disabled={!selectedZip}
-                className="inline-flex items-center gap-1 bg-black/10 px-2 py-0.5 text-xs disabled:opacity-40"
+                className="inline-flex items-center gap-1 bg-black/10 px-2 py-0.5 text-xs disabled:opacity-50"
                 onClick={() => onExpandZip()}
               >
                 <ArchiveBoxIcon className="h-3.5 w-3.5" />
@@ -672,7 +674,7 @@ export default function ExtendTree({
                     ? 'Folder is not empty'
                     : undefined
                 }
-                className="inline-flex items-center gap-1 bg-red-800/10 px-2 py-0.5 text-xs text-red-900 disabled:opacity-40"
+                className="inline-flex items-center gap-1 bg-red-800 bg-opacity-10 px-2 py-0.5 text-xs text-red-900 disabled:opacity-50"
                 onClick={() => onDeleteAsset()}
               >
                 <TrashIcon className="h-3.5 w-3.5" />
@@ -710,7 +712,7 @@ export default function ExtendTree({
           <PaintBrushIcon className="h-4 w-4" /> Edit custom.css
           <span className="ml-1 text-xs font-normal text-green-800">live</span>
         </button>
-        <p className="mb-1 text-xs text-black/60">
+        <p className="mb-1 text-xs text-black text-opacity-60">
           Custom CSS when Tailwind is not enough. Live on save.
         </p>
       </div>
@@ -734,20 +736,22 @@ export default function ExtendTree({
               </span>
             ) : null}
           </button>
-          <p className="mb-1 text-xs text-black/60">Publish source changes.</p>
+          <p className="mb-1 text-xs text-black text-opacity-60">
+            Publish source changes.
+          </p>
           {buildOpen && (
-            <div className="space-y-2 pl-4 text-xs text-black/70">
+            <div className="space-y-2 pl-4 text-xs text-black text-opacity-70">
               {latestJob?.status ? (
                 <p>
                   Last job:{' '}
                   <span className="font-bold">{latestJob.status}</span>
                   {latestJob.jobId ? (
-                    <span className="ml-1 font-mono text-black/50">
+                    <span className="ml-1 font-mono text-black text-opacity-50">
                       {latestJob.jobId}
                     </span>
                   ) : null}
                   {latestJob.builtAt || latestJob.reloadedAt ? (
-                    <span className="ml-1 text-black/50">
+                    <span className="ml-1 text-black text-opacity-50">
                       · {latestJob.builtAt || latestJob.reloadedAt}
                     </span>
                   ) : null}
@@ -759,16 +763,20 @@ export default function ExtendTree({
                 <button
                   type="button"
                   disabled={!hasSavedSource}
-                  className="bg-black px-2 py-1 text-xs font-bold text-white disabled:opacity-40"
+                  className="bg-black px-2 py-1 text-xs font-bold text-white disabled:opacity-50"
                   onClick={onRebuild}
                 >
                   Rebuild site
                 </button>
               ) : null}
               <div className="mt-3 border-t border-black/10 pt-2">
-                <p className="mb-1 font-bold text-black/80">History</p>
+                <p className="mb-1 font-bold text-black text-opacity-80">
+                  History
+                </p>
                 {siteHistoryPoints.length === 0 ? (
-                  <p className="text-black/50">No sealed site points yet.</p>
+                  <p className="text-black text-opacity-50">
+                    No sealed site points yet.
+                  </p>
                 ) : (
                   <ul className="space-y-2">
                     {siteHistoryPoints.map((p) => {
@@ -776,9 +784,9 @@ export default function ExtendTree({
                       return (
                         <li
                           key={p.jobId}
-                          className="rounded border border-black/10 bg-black/[0.02] p-2"
+                          className="rounded border border-black/10 bg-black bg-opacity-5 p-2"
                         >
-                          <div className="flex flex-wrap items-center gap-1 font-mono text-[11px]">
+                          <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
                             <span>{p.jobId}</span>
                             {isCurrent ? (
                               <span className="rounded bg-green-100 px-1 font-bold text-green-900">
@@ -786,17 +794,19 @@ export default function ExtendTree({
                               </span>
                             ) : null}
                             {p.status ? (
-                              <span className="text-black/50">{p.status}</span>
+                              <span className="text-black text-opacity-50">
+                                {p.status}
+                              </span>
                             ) : null}
                           </div>
-                          <p className="mt-0.5 text-[11px] text-black/60">
+                          <p className="mt-0.5 text-xs text-black text-opacity-60">
                             sealed {p.sealedAt}
                             {p.builtAt ? ` · built ${p.builtAt}` : ''}
                             {` · ${p.fileCount} files`}
                           </p>
                           <button
                             type="button"
-                            className="mt-1 border border-black/20 bg-white px-2 py-0.5 text-[11px] font-bold disabled:opacity-40"
+                            className="mt-1 border border-black border-opacity-20 bg-white px-2 py-0.5 text-xs font-bold disabled:opacity-50"
                             disabled={isCurrent}
                             onClick={() => onRestoreSite(p.jobId)}
                           >

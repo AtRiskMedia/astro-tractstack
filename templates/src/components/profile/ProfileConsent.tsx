@@ -48,7 +48,7 @@ export const ProfileConsent = () => {
         </Switch.Root>
         <span className="text-sm text-gray-700">Remember my preferences</span>
       </div>
-      <p className="text-md pt-12">
+      <p className="pt-12 text-base">
         Already connected?
         <button
           className="ml-3 text-blue-600 underline hover:text-black"

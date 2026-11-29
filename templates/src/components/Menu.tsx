@@ -285,7 +285,7 @@ const MenuComponent = (props: MenuProps) => {
 
           <Portal>
             <Dialog.Backdrop
-              className="fixed inset-0 bg-black/40"
+              className="fixed inset-0 bg-black bg-opacity-40"
               style={{ zIndex: 10050 }}
             />
             <Dialog.Positioner

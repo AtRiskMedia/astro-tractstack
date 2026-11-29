@@ -117,14 +117,14 @@ const KnownResourceTable = ({
             onClick={() => setShowBulkIngest(true)}
             className="inline-flex items-center rounded-md bg-orange-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-orange-500"
           >
-            <PlusIcon className="-ml-0.5 mr-1.5 h-5 w-5" aria-hidden="true" />
+            <PlusIcon className="-ml-px mr-1.5 h-5 w-5" aria-hidden="true" />
             Bulk Import
           </button>
           <button
             onClick={handleCreateNew}
             className="inline-flex items-center gap-x-2 rounded-md bg-cyan-600 px-3.5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-cyan-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600"
           >
-            <PlusIcon className="-ml-0.5 h-5 w-5" />
+            <PlusIcon className="-ml-px h-5 w-5" />
             New Category
           </button>
         </div>

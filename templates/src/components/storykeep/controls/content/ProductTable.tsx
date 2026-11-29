@@ -222,7 +222,7 @@ export default function ProductTable({
                       </div>
                       {canonicalProduct && (
                         <div className="mt-1 flex flex-wrap items-center gap-1">
-                          <span className="inline-flex items-center rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-bold text-cyan-700 ring-1 ring-inset ring-cyan-600/20">
+                          <span className="inline-flex items-center rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-bold text-cyan-700 ring-1 ring-inset ring-cyan-200">
                             Synced canonical:{' '}
                             <span
                               className="ml-1 max-w-xs truncate"
@@ -232,7 +232,7 @@ export default function ProductTable({
                             </span>
                           </span>
                           {linkedServiceCount > 0 && (
-                            <span className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                            <span className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-700 ring-1 ring-inset ring-indigo-200">
                               {linkedServiceCount} service
                               {linkedServiceCount === 1 ? '' : 's'}
                             </span>
@@ -326,7 +326,7 @@ export default function ProductTable({
             <button
               onClick={handlePrev}
               disabled={cursorStack.length === 0}
-              className="flex items-center gap-1 rounded px-3 py-2 text-sm font-bold text-gray-700 transition-colors hover:text-cyan-600 disabled:opacity-30 disabled:hover:text-gray-700"
+              className="flex items-center gap-1 rounded px-3 py-2 text-sm font-bold text-gray-700 transition-colors hover:text-cyan-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ChevronLeftIcon className="h-4 w-4" />
               Previous
@@ -335,7 +335,7 @@ export default function ProductTable({
             <button
               onClick={handleNext}
               disabled={!data.pageInfo?.hasNextPage}
-              className="flex items-center gap-1 rounded px-3 py-2 text-sm font-bold text-gray-700 transition-colors hover:text-cyan-600 disabled:opacity-30 disabled:hover:text-gray-700"
+              className="flex items-center gap-1 rounded px-3 py-2 text-sm font-bold text-gray-700 transition-colors hover:text-cyan-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Next
               <ChevronRightIcon className="h-4 w-4" />

@@ -128,7 +128,7 @@ const TemplatePreviewItem = ({
             className="block h-auto w-full object-contain"
           />
         )}
-        <div className="absolute inset-0 bg-cyan-600/80 opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="absolute inset-0 bg-cyan-600 bg-opacity-80 opacity-0 transition-opacity group-hover:opacity-100">
           <div className="flex h-full items-center justify-center">
             <span className="font-action text-xl font-bold text-white">
               Select Design
