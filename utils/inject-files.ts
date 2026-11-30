@@ -263,6 +263,12 @@ export async function injectTemplateFiles(
       dest: 'src/components/edit/widgets/BunnyWidget.tsx',
     },
     {
+      src: resolve(
+        '../templates/src/components/edit/widgets/BunnyImportModal.tsx'
+      ),
+      dest: 'src/components/edit/widgets/BunnyImportModal.tsx',
+    },
+    {
       src: resolve('../templates/src/components/edit/widgets/SignupWidget.tsx'),
       dest: 'src/components/edit/widgets/SignupWidget.tsx',
     },

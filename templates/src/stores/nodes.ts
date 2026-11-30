@@ -58,6 +58,7 @@ import type {
   ToolModeVal,
   ToolAddMode,
   TractStackNode,
+  VideoMoment,
   ViewportKey,
   OgImageParams,
   VisualBreakNode,
@@ -2915,8 +2916,20 @@ export class NodesContext {
     return null;
   }
 
-  getAllBunnyVideoInfo(): { url: string; title: string; videoId: string }[] {
-    const results: { url: string; title: string; videoId: string }[] = [];
+  // Every inline Bunny video of the page, once per video id, with the
+  // chapters set on its widget (the first widget's, when a video is repeated).
+  getAllBunnyVideoInfo(): {
+    url: string;
+    title: string;
+    videoId: string;
+    chapters: VideoMoment[];
+  }[] {
+    const results: {
+      url: string;
+      title: string;
+      videoId: string;
+      chapters: VideoMoment[];
+    }[] = [];
     const processedVideoIds = new Set<string>();
     const allNodes = Array.from(this.allNodes.get().values());
     const BUNNY_EMBED_BASE_URL = 'https://iframe.mediadelivery.net/embed/';
@@ -2943,10 +2956,29 @@ export class NodesContext {
 
         if (videoId && /^\d+\/[a-f0-9\-]{36}$/.test(videoId)) {
           if (!processedVideoIds.has(videoId)) {
+            let chapters: VideoMoment[] = [];
+            try {
+              const parsed = JSON.parse(
+                String(codeNode.codeHookParams[2] || '[]')
+              );
+              if (Array.isArray(parsed)) {
+                chapters = parsed.filter(
+                  (chapter): chapter is VideoMoment =>
+                    !!chapter &&
+                    typeof chapter.title === 'string' &&
+                    typeof chapter.startTime === 'number' &&
+                    Number.isFinite(chapter.startTime) &&
+                    chapter.startTime >= 0
+                );
+              }
+            } catch {
+              chapters = [];
+            }
             results.push({
               url: `${BUNNY_EMBED_BASE_URL}${videoId}`,
               title,
               videoId,
+              chapters,
             });
             processedVideoIds.add(videoId);
           }

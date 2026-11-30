@@ -1,7 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useStore } from '@nanostores/react';
+import { Combobox } from '@ark-ui/react';
+import { createListCollection } from '@ark-ui/react/collection';
 import { getCtx } from '@/stores/nodes';
 import SingleParam from '@/components/fields/SingleParam';
+import BooleanParam from '@/components/fields/BooleanParam';
+import BunnyImportModal from '@/components/edit/widgets/BunnyImportModal';
 import { widgetMeta } from '@/constants';
+import {
+  BUNNY_VIDEO_CATEGORY,
+  formatVideoLength,
+} from '@/constants/bunnyVideo';
+import { getBunnyVideoResources } from '@/utils/api/bunnyConfig';
+import { bunnyVideoId } from '@/utils/compositor/videoPageAssembler';
 import type {
   FlatNode,
   VideoMoment,
@@ -15,9 +26,15 @@ import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import ActionBuilderSlugSelector from '@/components/form/ActionBuilderSlugSelector';
 import ChevronDownIcon from '@heroicons/react/24/outline/ChevronDownIcon';
+import ChevronUpDownIcon from '@heroicons/react/24/outline/ChevronUpDownIcon';
 import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
-import { canonicalURLStore } from '@/stores/storykeep';
+import {
+  brandConfigStore,
+  canonicalURLStore,
+  sandboxTokenStore,
+} from '@/stores/storykeep';
+import type { ResourceConfig } from '@/types/tractstack';
 
 interface BunnyWidgetProps {
   node: FlatNode;
@@ -45,9 +62,22 @@ interface SelectorItem {
   isContext?: boolean;
 }
 
+// One imported video, as the picker lists it.
+interface ImportedVideoOption {
+  videoId: string;
+  title: string;
+  lengthSeconds: unknown;
+  encodeStatus: string;
+}
+
+const VIDEO_ID_PATTERN = /^\d+\/[a-f0-9\-]{36}$/;
+
 const generateId = (): string => {
   return Math.random().toString(36).substring(2, 9);
 };
+
+// A widget parameter can hold neither a line break nor the separator.
+const sanitizeParam = (value: string): string => value.replace(/[\n\r|]/g, '');
 
 function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
   const [videoId, setVideoId] = useState(
@@ -60,6 +90,29 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
   const [isDuplicate, setIsDuplicate] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
+
+  // With Bunny connected, the video is picked from the imported videos. The
+  // sandbox editor is anonymous, so it keeps the plain Video ID field.
+  const brandConfig = useStore(brandConfigStore);
+  const sandboxToken = useStore(sandboxTokenStore);
+  const hasBunny = brandConfig?.HAS_BUNNY === true && !sandboxToken;
+  const canImport =
+    hasBunny && !!brandConfig?.KNOWN_RESOURCES?.[BUNNY_VIDEO_CATEGORY];
+  const [importedVideos, setImportedVideos] = useState<ResourceConfig[]>([]);
+  const [importedLoaded, setImportedLoaded] = useState(false);
+  const [importedError, setImportedError] = useState<string | null>(null);
+  // Entering the Video ID by hand instead of picking. Not stored: it is worked
+  // out from the widget's video each time the editor opens.
+  const [manualMode, setManualMode] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState('');
+  const [showImportModal, setShowImportModal] = useState(false);
+  // Bumped to redraw the video inputs after a change of video is cancelled.
+  const [inputResetKey, setInputResetKey] = useState(0);
+  // The last valid video the widget pointed at: its chapters belong to it.
+  const chaptersVideoRef = useRef<{ nodeId: string; videoId: string }>({
+    nodeId: '',
+    videoId: '',
+  });
 
   const widgetInfo = widgetMeta.bunny;
   const ctx = getCtx();
@@ -113,6 +166,13 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
     const newTitle = String(node.codeHookParams?.[1] || '');
     const chaptersJson = String(node.codeHookParams?.[2] || '');
 
+    if (chaptersVideoRef.current.nodeId !== node.id) {
+      chaptersVideoRef.current = { nodeId: node.id, videoId: '' };
+    }
+    if (VIDEO_ID_PATTERN.test(newVideoId)) {
+      chaptersVideoRef.current.videoId = newVideoId;
+    }
+
     setVideoId(newVideoId);
     setTitle(newTitle);
     validateVideoId(newVideoId);
@@ -163,7 +223,7 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
 
   const isValidVideoIdFormat = (id: string): boolean => {
     if (!id) return true;
-    return /^\d+\/[a-f0-9\-]{36}$/.test(id);
+    return VIDEO_ID_PATTERN.test(id);
   };
 
   const validateVideoId = (id: string) => {
@@ -186,10 +246,126 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
     );
   };
 
+  const loadImportedVideos = async () => {
+    const tenantId =
+      window.TRACTSTACK_CONFIG?.tenantId ||
+      import.meta.env.PUBLIC_TENANTID ||
+      'default';
+    try {
+      const resources = await getBunnyVideoResources(tenantId);
+      setImportedVideos(resources);
+      setImportedError(null);
+      return resources;
+    } catch (error) {
+      console.error('Failed to load imported videos', error);
+      setImportedError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to load imported videos'
+      );
+      return null;
+    }
+  };
+
+  const importedOptions: ImportedVideoOption[] = useMemo(
+    () =>
+      importedVideos
+        .map((resource) => ({
+          videoId: bunnyVideoId(resource),
+          title: resource.title,
+          lengthSeconds: resource.optionsPayload?.lengthSeconds,
+          encodeStatus: String(resource.optionsPayload?.encodeStatus || ''),
+        }))
+        .filter((option) => VIDEO_ID_PATTERN.test(option.videoId)),
+    [importedVideos]
+  );
+
+  // Loaded once per widget. A video typed by hand that is not an imported one
+  // opens on the Video ID field, and so does a failed load.
+  useEffect(() => {
+    if (!hasBunny) return;
+    let cancelled = false;
+    setImportedLoaded(false);
+    loadImportedVideos().then((resources) => {
+      if (cancelled) return;
+      const storedVideoId = String(node.codeHookParams?.[0] || '');
+      if (resources === null) {
+        setManualMode(true);
+      } else {
+        setManualMode(
+          storedVideoId !== '' &&
+            !resources.some(
+              (resource) => bunnyVideoId(resource) === storedVideoId
+            )
+        );
+      }
+      setImportedLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasBunny, node.id]);
+
+  const pickerCollection = useMemo(() => {
+    const filtered =
+      pickerQuery === ''
+        ? importedOptions
+        : importedOptions.filter((option) =>
+            option.title.toLowerCase().includes(pickerQuery.toLowerCase())
+          );
+    return createListCollection({
+      items: filtered,
+      itemToValue: (item) => item.videoId,
+      itemToString: (item) => item.title,
+    });
+  }, [importedOptions, pickerQuery]);
+
+  // Points the widget at a video. Chapters belong to one video, so pointing it
+  // at a different one removes them, after a warning. `newTitle` is given when
+  // the video was picked; a Video ID typed by hand keeps the title.
+  const changeVideo = (newVideoId: string, newTitle: string | null) => {
+    const chaptersVideoId = chaptersVideoRef.current.videoId;
+    const isDifferentVideo =
+      VIDEO_ID_PATTERN.test(newVideoId) &&
+      chaptersVideoId !== '' &&
+      newVideoId !== chaptersVideoId;
+
+    let nextChapters = chapters;
+    if (isDifferentVideo && chapters.length > 0) {
+      const confirmed = window.confirm(
+        `This video has ${chapters.length} chapter${chapters.length === 1 ? '' : 's'}. Chapters belong to the current video, so changing the video removes them. Change the video?`
+      );
+      if (!confirmed) {
+        setInputResetKey((key) => key + 1);
+        return;
+      }
+      nextChapters = [];
+      setChapters([]);
+      setFormErrors({});
+    }
+
+    if (VIDEO_ID_PATTERN.test(newVideoId)) {
+      chaptersVideoRef.current.videoId = newVideoId;
+    }
+    const nextTitle = newTitle === null ? title : newTitle;
+    setVideoId(newVideoId);
+    setTitle(nextTitle);
+    validateVideoId(newVideoId);
+    handleUpdate(newVideoId, nextTitle, nextChapters);
+  };
+
   const handleVideoIdChange = (value: string) => {
-    setVideoId(value);
-    validateVideoId(value);
-    handleUpdate(value, title, chapters);
+    if (value === videoId) return;
+    changeVideo(value, null);
+  };
+
+  const handleVideoPick = (pickedVideoId: string) => {
+    if (!pickedVideoId || pickedVideoId === videoId) return;
+    const option = importedOptions.find(
+      (candidate) => candidate.videoId === pickedVideoId
+    );
+    if (!option) return;
+    changeVideo(pickedVideoId, sanitizeParam(option.title));
   };
 
   const handleTitleChange = (value: string) => {
@@ -323,14 +499,143 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
     }
   };
 
+  const pickedOption = importedOptions.find(
+    (option) => option.videoId === videoId
+  );
+  const showPicker = hasBunny && !manualMode;
+  const videoPickerStyles = `
+    .bunny-video-item .bunny-video-indicator { display: none; }
+    .bunny-video-item[data-state="checked"] .bunny-video-indicator { display: flex; }
+    .bunny-video-item[data-highlighted] { background-color: #0891b2; color: #fff; }
+    .bunny-video-item[data-highlighted] .bunny-video-indicator { color: #fff; }
+    .bunny-video-item[data-highlighted] .bunny-video-detail { color: #fff; }
+  `;
+
   return (
     <div className="space-y-4">
-      <SingleParam
-        label="Video ID"
-        value={videoId}
-        onChange={handleVideoIdChange}
-        placeholder="e.g., 12345/abcde-12345-fghij-67890"
-      />
+      {hasBunny && (
+        <BooleanParam
+          label="Enter the Video ID by hand"
+          value={manualMode}
+          onChange={setManualMode}
+        />
+      )}
+      {hasBunny && importedError && (
+        <div className="mt-1 text-xs text-red-500">
+          Could not load the imported videos: {importedError}
+        </div>
+      )}
+      {showPicker ? (
+        <div className="space-y-1">
+          <label className="block text-sm text-gray-600">Video</label>
+          {!importedLoaded ? (
+            <div className="text-sm text-gray-500">
+              Loading imported videos...
+            </div>
+          ) : (
+            <>
+              <style>{videoPickerStyles}</style>
+              <Combobox.Root
+                key={`video-picker-${inputResetKey}`}
+                collection={pickerCollection}
+                value={pickedOption ? [pickedOption.videoId] : []}
+                onValueChange={(details) =>
+                  handleVideoPick(details.value[0] || '')
+                }
+                onInputValueChange={(details) =>
+                  setPickerQuery(details.inputValue)
+                }
+                onOpenChange={(details) => {
+                  if (details.open) setPickerQuery('');
+                }}
+              >
+                <Combobox.Control className="relative mt-1">
+                  <Combobox.Input
+                    className="w-full rounded-md border-gray-300 py-1.5 pl-3 pr-10 shadow-sm"
+                    placeholder="Select an imported video"
+                    autoComplete="off"
+                  />
+                  <Combobox.Trigger className="absolute inset-y-0 right-0 flex items-center pr-2">
+                    <ChevronUpDownIcon className="h-5 w-5 text-gray-400" />
+                  </Combobox.Trigger>
+                </Combobox.Control>
+                <Portal>
+                  <Combobox.Positioner
+                    style={{ zIndex: 9010, minWidth: '250px' }}
+                  >
+                    <Combobox.Content className="max-h-60 w-full overflow-y-auto rounded-md bg-white shadow-lg">
+                      {importedOptions.length === 0 ? (
+                        <div className="px-4 py-2 text-sm italic text-gray-500">
+                          No videos have been imported yet.
+                        </div>
+                      ) : pickerCollection.items.length === 0 ? (
+                        <div className="px-4 py-2 text-sm italic text-gray-500">
+                          No videos found matching your search.
+                        </div>
+                      ) : (
+                        pickerCollection.items.map((option) => (
+                          <Combobox.Item
+                            key={option.videoId}
+                            item={option}
+                            className="bunny-video-item relative cursor-pointer select-none py-2 pl-10 pr-4 text-gray-900"
+                          >
+                            <Combobox.ItemText>
+                              <span className="block truncate">
+                                {option.title}
+                              </span>
+                              <span className="bunny-video-detail block text-xs text-gray-500">
+                                {formatVideoLength(option.lengthSeconds)}
+                                {option.encodeStatus &&
+                                option.encodeStatus !== 'finished'
+                                  ? ` · ${option.encodeStatus}`
+                                  : ''}
+                              </span>
+                            </Combobox.ItemText>
+                            <Combobox.ItemIndicator className="bunny-video-indicator absolute inset-y-0 left-0 flex items-center pl-3 text-cyan-600">
+                              <CheckIcon className="h-5 w-5" />
+                            </Combobox.ItemIndicator>
+                          </Combobox.Item>
+                        ))
+                      )}
+                    </Combobox.Content>
+                  </Combobox.Positioner>
+                </Portal>
+              </Combobox.Root>
+              {pickedOption &&
+                pickedOption.encodeStatus &&
+                pickedOption.encodeStatus !== 'finished' && (
+                  <div className="rounded border border-yellow-200 bg-yellow-50 p-2 text-xs text-yellow-800">
+                    Bunny reports this video as {pickedOption.encodeStatus}. It
+                    plays once Bunny has finished it.
+                  </div>
+                )}
+              {canImport ? (
+                <button
+                  type="button"
+                  onClick={() => setShowImportModal(true)}
+                  className="flex w-full items-center justify-center rounded-md bg-gray-100 px-3 py-2 text-sm font-bold text-gray-700 hover:bg-gray-200"
+                >
+                  <PlusIcon className="mr-2 h-5 w-5" />
+                  Import a Video
+                </button>
+              ) : (
+                <div className="text-xs text-gray-500">
+                  To import a video from here, first open the Videos area of
+                  StoryKeep once and complete its setup.
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
+        <SingleParam
+          key={`video-id-${inputResetKey}`}
+          label="Video ID"
+          value={videoId}
+          onChange={handleVideoIdChange}
+          placeholder="e.g., 12345/abcde-12345-fghij-67890"
+        />
+      )}
       {validationError && videoId && (
         <div className="mt-1 text-xs text-red-500">{validationError}</div>
       )}
@@ -606,6 +911,16 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
           </Dialog.Positioner>
         </Portal>
       </Dialog.Root>
+      {hasBunny && (
+        <BunnyImportModal
+          open={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          imported={importedVideos}
+          onImported={async () => {
+            await loadImportedVideos();
+          }}
+        />
+      )}
     </div>
   );
 }
