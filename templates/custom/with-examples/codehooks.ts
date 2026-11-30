@@ -6,7 +6,6 @@ export const availableCodeHookIds: string[] = [
   'featured-article',
   'list-content',
   'search-widget',
-  'bunny-video',
   'epinet',
   'shopify-product-grid',
   'shopify-service-list',

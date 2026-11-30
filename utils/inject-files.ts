@@ -1780,16 +1780,6 @@ export async function injectTemplateFiles(
       ),
       dest: 'src/components/codehooks/ListContentSetup.tsx',
     },
-    {
-      src: resolve(
-        '../templates/src/components/codehooks/BunnyVideoWrapper.astro'
-      ),
-      dest: 'src/components/codehooks/BunnyVideoWrapper.astro',
-    },
-    {
-      src: resolve('../templates/src/components/codehooks/BunnyVideoSetup.tsx'),
-      dest: 'src/components/codehooks/BunnyVideoSetup.tsx',
-    },
 
     // CodeHook Blades (partial routes; core hooks overwritable)
     {
@@ -1803,10 +1793,6 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/pages/codehooks/search-widget.astro'),
       dest: 'src/pages/codehooks/search-widget.astro',
-    },
-    {
-      src: resolve('../templates/src/pages/codehooks/bunny-video.astro'),
-      dest: 'src/pages/codehooks/bunny-video.astro',
     },
     {
       src: resolve('../templates/src/pages/codehooks/epinet.astro'),
@@ -1825,10 +1811,6 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/components/widgets/ImpressionWrapper.tsx'),
       dest: 'src/components/widgets/ImpressionWrapper.tsx',
-    },
-    {
-      src: resolve('../templates/src/components/widgets/BunnyVideoHero.astro'),
-      dest: 'src/components/widgets/BunnyVideoHero.astro',
     },
 
     // Server Scripts

@@ -44,7 +44,7 @@ You are writing code for a TractStack site (Astro SSR + Go backend). The site ow
 - src/layouts, src/lib, src/components, src/utils, src/stores
 - src/pages/api, src/pages/context, src/pages/media, src/pages/custom, src/pages/[...slug]*, src/pages/storykeep*
 - public/
-- Core codehook blades: featured-article, list-content, search-widget, bunny-video, epinet, [...hookId]
+- Core codehook blades: featured-article, list-content, search-widget, epinet, [...hookId]
 You may import from @/lib, @/utils, @/stores, @/types and @/components; you may not edit them.
 
 ## Ids and names

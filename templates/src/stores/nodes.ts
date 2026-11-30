@@ -2885,9 +2885,6 @@ export class NodesContext {
   }
 
   isBunnyVideoNode(node: BaseNode): boolean {
-    if (node.nodeType === 'Pane' && 'codeHookTarget' in node) {
-      return (node as PaneNode).codeHookTarget === 'bunny-video';
-    }
     if (node.nodeType === 'TagElement' && 'tagName' in node) {
       const flatNode = node as FlatNode;
       return (
@@ -2904,21 +2901,6 @@ export class NodesContext {
   getBunnyVideoUrl(nodeId: string): string | string[] | null {
     const node = this.allNodes.get().get(nodeId);
     if (!node) return null;
-
-    if (node.nodeType === 'Pane' && 'codeHookPayload' in node) {
-      const paneNode = node as PaneNode;
-      try {
-        if (
-          paneNode.codeHookPayload &&
-          typeof paneNode.codeHookPayload.options === 'string'
-        ) {
-          const options = JSON.parse(paneNode.codeHookPayload.options);
-          return options.videoUrl || null;
-        }
-      } catch (error) {
-        console.error('Error parsing Bunny video options:', error);
-      }
-    }
 
     if (node.nodeType === 'TagElement' && 'codeHookParams' in node) {
       const flatNode = node as FlatNode;
@@ -2938,56 +2920,6 @@ export class NodesContext {
     const processedVideoIds = new Set<string>();
     const allNodes = Array.from(this.allNodes.get().values());
     const BUNNY_EMBED_BASE_URL = 'https://iframe.mediadelivery.net/embed/';
-
-    // Process pane-level bunny videos (which use full URLs)
-    const paneNodes = allNodes.filter(
-      (node) =>
-        node.nodeType === 'Pane' &&
-        'codeHookTarget' in node &&
-        node.codeHookTarget === 'bunny-video'
-    ) as PaneNode[];
-
-    for (const paneNode of paneNodes) {
-      try {
-        if (
-          paneNode.codeHookPayload &&
-          typeof paneNode.codeHookPayload.options === 'string'
-        ) {
-          const options = JSON.parse(paneNode.codeHookPayload.options);
-          const url = options.videoUrl || '';
-          const title = options.title || 'Untitled Video';
-
-          if (url && typeof url === 'string') {
-            let videoId = '';
-            try {
-              const urlObj = new URL(url);
-              if (
-                urlObj.hostname === 'iframe.mediadelivery.net' &&
-                urlObj.pathname.startsWith('/embed/')
-              ) {
-                const pathParts = urlObj.pathname.split('/');
-                if (pathParts.length >= 4) {
-                  videoId = `${pathParts[2]}/${pathParts[3]}`;
-                }
-              }
-            } catch (error) {
-              console.error('Error extracting video ID from URL:', error);
-            }
-
-            if (videoId && !processedVideoIds.has(videoId)) {
-              results.push({
-                url: url,
-                title: typeof title === 'string' ? title : 'Untitled Video',
-                videoId,
-              });
-              processedVideoIds.add(videoId);
-            }
-          }
-        }
-      } catch (error) {
-        console.error('Error parsing Bunny video options:', error);
-      }
-    }
 
     // Process inline bunny widgets (which use ID/GUID fragments)
     const codeNodes = allNodes.filter(

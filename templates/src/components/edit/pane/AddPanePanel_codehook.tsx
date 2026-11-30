@@ -89,12 +89,6 @@ const AddPaneCodeHookPanel = ({
     ) {
       return false;
     }
-    if (
-      hookName === 'bunny-video' &&
-      import.meta.env.PUBLIC_ENABLE_BUNNY !== 'true'
-    ) {
-      return false;
-    }
     return true;
   };
 
