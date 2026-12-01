@@ -15,7 +15,7 @@ interface BunnyImportModalProps {
   onImported: () => Promise<void>;
 }
 
-// The Videos area's library table, full screen, so a video can be imported
+// The Transcripts area's library table, full screen, so a video can be imported
 // without leaving the page being edited.
 export default function BunnyImportModal({
   open,

@@ -620,8 +620,8 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
                 </button>
               ) : (
                 <div className="text-xs text-gray-500">
-                  To import a video from here, first open the Videos area of
-                  StoryKeep once and complete its setup.
+                  To import a video from here, first open the Transcripts area
+                  of StoryKeep once and complete its setup.
                 </div>
               )}
             </>

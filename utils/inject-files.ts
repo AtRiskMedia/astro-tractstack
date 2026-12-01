@@ -939,8 +939,8 @@ export async function injectTemplateFiles(
       dest: 'src/pages/storykeep/shopify.astro',
     },
     {
-      src: resolve('../templates/src/pages/storykeep/videos.astro'),
-      dest: 'src/pages/storykeep/videos.astro',
+      src: resolve('../templates/src/pages/storykeep/transcripts.astro'),
+      dest: 'src/pages/storykeep/transcripts.astro',
     },
     {
       src: resolve('../templates/src/pages/maint.astro'),
@@ -1420,9 +1420,9 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/Dashboard_Videos.tsx'
+        '../templates/src/components/storykeep/Dashboard_Transcripts.tsx'
       ),
-      dest: 'src/components/storykeep/Dashboard_Videos.tsx',
+      dest: 'src/components/storykeep/Dashboard_Transcripts.tsx',
     },
     {
       src: resolve(
@@ -1698,9 +1698,9 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/controls/content/VideosTable.tsx'
+        '../templates/src/components/storykeep/controls/content/TranscriptsTable.tsx'
       ),
-      dest: 'src/components/storykeep/controls/content/VideosTable.tsx',
+      dest: 'src/components/storykeep/controls/content/TranscriptsTable.tsx',
     },
     {
       src: resolve(

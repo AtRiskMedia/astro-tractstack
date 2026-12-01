@@ -96,9 +96,9 @@ export default function StoryKeepDashboard({
         ...(currentBrandConfig?.HAS_BUNNY
           ? [
               {
-                id: 'videos',
-                name: 'Videos',
-                current: activeTab === 'videos',
+                id: 'transcripts',
+                name: 'Transcripts',
+                current: activeTab === 'transcripts',
               },
             ]
           : []),

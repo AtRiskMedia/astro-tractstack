@@ -175,7 +175,7 @@ export default function APIConfigSection({
       setting: 'Block direct url file access',
       wanted: 'off',
       where: 'Library > Security > "Block direct url file access".',
-      note: 'While it is on, Bunny refuses every file request that has no referrer, so AssemblyAI cannot fetch a video and the Videos area shows blank thumbnails.',
+      note: 'While it is on, Bunny refuses every file request that has no referrer, so AssemblyAI cannot fetch a video and the Transcripts area shows blank thumbnails.',
       ok: bunnyLibraryStatus ? !bunnyLibraryStatus.blockNoneReferrer : null,
     },
     {

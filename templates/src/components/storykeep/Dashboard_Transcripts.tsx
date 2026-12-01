@@ -1,8 +1,11 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useStore } from '@nanostores/react';
-import { videosActiveTabStore, type BunnyLibraryVideo } from '@/stores/bunny';
+import {
+  transcriptsActiveTabStore,
+  type BunnyLibraryVideo,
+} from '@/stores/bunny';
 import ResourceForm from './controls/content/ResourceForm';
-import VideosTable from './controls/content/VideosTable';
+import TranscriptsTable from './controls/content/TranscriptsTable';
 import BunnyLibraryTable from './controls/content/BunnyLibraryTable';
 import VideoUploadForm from './controls/content/VideoUploadForm';
 import RecipeList from './recipe-builder/RecipeList';
@@ -38,7 +41,7 @@ import type {
 import type { RecipeListEntry } from '@/types/pageRecipe';
 import type { VideoPageInstances } from '@/utils/compositor/videoPageAssembler';
 
-interface DashboardVideosProps {
+interface DashboardTranscriptsProps {
   brandConfig: BrandConfig;
   fullContentMap: FullContentMapItem[];
 }
@@ -58,11 +61,11 @@ type MachineState = 'INIT' | 'CONFIG' | 'UPDATE' | 'READY';
 // How often the Imported list is reloaded while a video is still in progress.
 const VIDEOS_POLL_INTERVAL_MS = 10000;
 
-export default function StoryKeepDashboard_Videos({
+export default function StoryKeepDashboard_Transcripts({
   brandConfig,
   fullContentMap,
-}: DashboardVideosProps) {
-  const activeTab = useStore(videosActiveTabStore);
+}: DashboardTranscriptsProps) {
+  const activeTab = useStore(transcriptsActiveTabStore);
 
   const [machineState, setMachineState] = useState<MachineState>('INIT');
   const [internalBrandConfig, setInternalBrandConfig] =
@@ -369,7 +372,7 @@ export default function StoryKeepDashboard_Videos({
           clearStoredVideoPageWizard();
           return;
         }
-        videosActiveTabStore.set('create');
+        transcriptsActiveTabStore.set('create');
         setWizard({
           setup: {
             resource,
@@ -397,13 +400,13 @@ export default function StoryKeepDashboard_Videos({
       recipesLoaded &&
       momentsLoaded
     ) {
-      videosActiveTabStore.set('imported');
+      transcriptsActiveTabStore.set('imported');
     }
   }, [activeTab, showCreateTab, videosLoaded, recipesLoaded, momentsLoaded]);
 
   const handleCreatePage = (resourceId: string) => {
     setCreateResourceId(resourceId);
-    videosActiveTabStore.set('create');
+    transcriptsActiveTabStore.set('create');
   };
 
   const handleEditResource = (resourceId: string) => {
@@ -454,7 +457,7 @@ export default function StoryKeepDashboard_Videos({
     return (
       <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="mb-6 border-b border-gray-100 pb-4">
-          <h2 className="text-xl font-bold text-gray-900">Videos Setup</h2>
+          <h2 className="text-xl font-bold text-gray-900">Transcripts Setup</h2>
           <p className="mt-1 text-sm text-gray-500">
             Configure how your Bunny Stream videos are kept in StoryKeep.
           </p>
@@ -504,7 +507,7 @@ export default function StoryKeepDashboard_Videos({
   return (
     <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
       <div className="mb-6 border-b border-gray-100 pb-4">
-        <h2 className="text-xl font-bold text-gray-900">Videos</h2>
+        <h2 className="text-xl font-bold text-gray-900">Transcripts</h2>
         <p className="mt-1 text-sm text-gray-500">
           Manage the videos of your connected Bunny Stream library.
         </p>
@@ -522,7 +525,7 @@ export default function StoryKeepDashboard_Videos({
           {tabs.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => videosActiveTabStore.set(tab.id)}
+              onClick={() => transcriptsActiveTabStore.set(tab.id)}
               className={`whitespace-nowrap border-b-2 px-1 py-4 text-sm font-bold ${
                 activeTab === tab.id
                   ? 'border-cyan-500 text-cyan-600'
@@ -558,7 +561,7 @@ export default function StoryKeepDashboard_Videos({
                 title and one-liner; everything else is kept in step with Bunny.
               </p>
             </div>
-            <VideosTable
+            <TranscriptsTable
               videos={videos}
               isLoading={isLoadingVideos}
               error={videosError}
