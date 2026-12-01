@@ -4,7 +4,7 @@ interface BunnyVideoProps {
   className?: string;
 }
 
-const BUNNY_EMBED_BASE_URL = 'https://iframe.mediadelivery.net/embed/';
+const BUNNY_EMBED_BASE_URL = 'https://player.mediadelivery.net/embed/';
 
 const isValidBunnyVideoId = (id: string): boolean => {
   if (!id) return false;
@@ -36,7 +36,6 @@ const BunnyVideo = ({ videoId, title, className = '' }: BunnyVideoProps) => {
     const videoUrl = new URL(baseURL);
     videoUrl.searchParams.set('autoplay', '0');
     videoUrl.searchParams.set('preload', 'false');
-    videoUrl.searchParams.set('responsive', 'true');
     finalVideoUrl = videoUrl.toString();
   } catch (e) {
     // This handles cases where a malformed videoId might be passed.

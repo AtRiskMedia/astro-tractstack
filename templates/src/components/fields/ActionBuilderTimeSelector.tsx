@@ -104,7 +104,7 @@ function TimeSelectModal({
 
         <iframe
           id="bunny-stream-embed"
-          src={videoUrl}
+          src={`${videoUrl}?autoplay=false`}
           className="mb-4 aspect-video w-full"
           allow="autoplay"
         />

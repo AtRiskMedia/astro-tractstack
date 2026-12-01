@@ -2932,7 +2932,7 @@ export class NodesContext {
     }[] = [];
     const processedVideoIds = new Set<string>();
     const allNodes = Array.from(this.allNodes.get().values());
-    const BUNNY_EMBED_BASE_URL = 'https://iframe.mediadelivery.net/embed/';
+    const BUNNY_EMBED_BASE_URL = 'https://player.mediadelivery.net/embed/';
 
     // Process inline bunny widgets (which use ID/GUID fragments)
     const codeNodes = allNodes.filter(

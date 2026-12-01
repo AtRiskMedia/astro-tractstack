@@ -4,7 +4,7 @@ import {
   type BunnyPlayerControls,
 } from '@/hooks/useBunnyPlayer';
 
-const BUNNY_EMBED_BASE_URL = 'https://iframe.mediadelivery.net/embed/';
+const BUNNY_EMBED_BASE_URL = 'https://player.mediadelivery.net/embed/';
 const PLAYER_IFRAME_ID = 'transcript-bunny-embed';
 
 interface TranscriptPlayerProps {
@@ -47,7 +47,7 @@ export default function TranscriptPlayer({
   return (
     <iframe
       id={PLAYER_IFRAME_ID}
-      src={`${BUNNY_EMBED_BASE_URL}${libraryId}/${guid}`}
+      src={`${BUNNY_EMBED_BASE_URL}${libraryId}/${guid}?autoplay=false`}
       title={title}
       className="mx-auto aspect-video h-36 max-w-full bg-black xl:h-auto xl:w-full"
       allow="autoplay"
