@@ -70,22 +70,30 @@ export default function CodeEditor({
 
   if (!active) {
     return (
-      <div className="flex h-full min-h-[24rem] items-center justify-center border border-black/10 text-sm text-black/50">
+      <div
+        style={{ minHeight: '24rem' }}
+        className="flex h-full items-center justify-center border border-black/10 text-sm text-black text-opacity-50"
+      >
         Select a file to edit
       </div>
     );
   }
 
   return (
-    <div className="flex h-full min-h-[24rem] flex-col border border-black/10">
-      <div className="flex flex-wrap items-center gap-1 border-b border-black/10 bg-black/5 px-1 py-1">
+    <div
+      style={{ minHeight: '24rem' }}
+      className="flex h-full flex-col border border-black/10"
+    >
+      <div className="flex flex-wrap items-center gap-1 border-b border-black/10 bg-black bg-opacity-5 px-1 py-1">
         {tabs.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => onSelect(t.key)}
             className={`flex items-center gap-1 px-2 py-1 text-sm ${
-              t.key === activeKey ? 'bg-white' : 'hover:bg-white/60'
+              t.key === activeKey
+                ? 'bg-white'
+                : 'hover:bg-white hover:bg-opacity-60'
             }`}
           >
             <span>
@@ -95,7 +103,7 @@ export default function CodeEditor({
             <span
               role="button"
               tabIndex={0}
-              className="text-black/40 hover:text-black"
+              className="text-black text-opacity-40 hover:text-black"
               onClick={(e) => {
                 e.stopPropagation();
                 onClose(t.key);
@@ -115,7 +123,8 @@ export default function CodeEditor({
       <CodeMirror
         value={active.content}
         height="100%"
-        className="min-h-[22rem] flex-1 text-sm"
+        style={{ minHeight: '22rem' }}
+        className="flex-1 text-sm"
         extensions={exts}
         onChange={(v) => onChange(active.key, v)}
       />

@@ -58,6 +58,7 @@ import type {
   ToolModeVal,
   ToolAddMode,
   TractStackNode,
+  VideoMoment,
   ViewportKey,
   OgImageParams,
   VisualBreakNode,
@@ -1962,12 +1963,15 @@ export class NodesContext {
     const storyFragmentNode = ownerNode as StoryFragmentNode;
     let specificIdx = -1;
     let elIdx = -1;
+    // Whether this call put the pane into the storyfragment's paneIds.
+    let insertedIntoPaneIds = false;
 
     if (
       insertPaneId &&
       location &&
       storyFragmentNode?.nodeType === 'StoryFragment'
     ) {
+      insertedIntoPaneIds = true;
       specificIdx = storyFragmentNode.paneIds.indexOf(insertPaneId);
       elIdx = specificIdx;
       if (elIdx === -1) {
@@ -2012,35 +2016,49 @@ export class NodesContext {
           // Delete all nodes created (pane + children)
           ctx.deleteNodes(nodesToHistory);
 
+          // Read the storyfragment as it is now: the object captured at
+          // insert time is stale once the storyfragment has been replaced
+          // in the map (a title change, a pane delete).
+          const storyFragment = ctx.allNodes.get().get(ownerId) as
+            | StoryFragmentNode
+            | undefined;
           if (
-            storyFragmentNode &&
-            storyFragmentNode.nodeType === 'StoryFragment' &&
-            Array.isArray(storyFragmentNode.paneIds)
+            storyFragment?.nodeType === 'StoryFragment' &&
+            Array.isArray(storyFragment.paneIds) &&
+            storyFragment.paneIds.includes(duplicatedPane.id)
           ) {
-            storyFragmentNode.paneIds = storyFragmentNode.paneIds.filter(
+            const updatedFragment = cloneDeep(storyFragment);
+            updatedFragment.paneIds = updatedFragment.paneIds.filter(
               (id: string) => id !== duplicatedPane.id
             );
+            ctx.modifyNodes([updatedFragment], { recordHistory: false });
           }
         },
         redo: (ctx) => {
-          if (storyFragmentNode?.nodeType === 'StoryFragment') {
-            if (elIdx === -1) {
-              storyFragmentNode.paneIds.push(duplicatedPane.id);
-            } else {
-              if (location === 'before') {
-                storyFragmentNode.paneIds.splice(elIdx, 0, duplicatedPane.id);
-              } else {
-                storyFragmentNode.paneIds.splice(
-                  elIdx + 1,
-                  0,
-                  duplicatedPane.id
-                );
-              }
-            }
-          }
-
           // Add all nodes back (pane + children)
           ctx.addNodes(nodesToHistory);
+
+          // As in undo: read the storyfragment as it is now.
+          const storyFragment = ctx.allNodes.get().get(ownerId) as
+            | StoryFragmentNode
+            | undefined;
+          if (
+            insertedIntoPaneIds &&
+            storyFragment?.nodeType === 'StoryFragment' &&
+            Array.isArray(storyFragment.paneIds) &&
+            !storyFragment.paneIds.includes(duplicatedPane.id)
+          ) {
+            const updatedFragment = cloneDeep(storyFragment);
+            if (elIdx === -1) {
+              updatedFragment.paneIds.push(duplicatedPane.id);
+            } else if (location === 'before') {
+              updatedFragment.paneIds.splice(elIdx, 0, duplicatedPane.id);
+            } else {
+              updatedFragment.paneIds.splice(elIdx + 1, 0, duplicatedPane.id);
+            }
+            ctx.modifyNodes([updatedFragment], { recordHistory: false });
+          }
+
           ctx.linkChildToParent(
             duplicatedPane.id,
             duplicatedPane.parentId,
@@ -2868,9 +2886,6 @@ export class NodesContext {
   }
 
   isBunnyVideoNode(node: BaseNode): boolean {
-    if (node.nodeType === 'Pane' && 'codeHookTarget' in node) {
-      return (node as PaneNode).codeHookTarget === 'bunny-video';
-    }
     if (node.nodeType === 'TagElement' && 'tagName' in node) {
       const flatNode = node as FlatNode;
       return (
@@ -2888,21 +2903,6 @@ export class NodesContext {
     const node = this.allNodes.get().get(nodeId);
     if (!node) return null;
 
-    if (node.nodeType === 'Pane' && 'codeHookPayload' in node) {
-      const paneNode = node as PaneNode;
-      try {
-        if (
-          paneNode.codeHookPayload &&
-          typeof paneNode.codeHookPayload.options === 'string'
-        ) {
-          const options = JSON.parse(paneNode.codeHookPayload.options);
-          return options.videoUrl || null;
-        }
-      } catch (error) {
-        console.error('Error parsing Bunny video options:', error);
-      }
-    }
-
     if (node.nodeType === 'TagElement' && 'codeHookParams' in node) {
       const flatNode = node as FlatNode;
       if (
@@ -2916,61 +2916,23 @@ export class NodesContext {
     return null;
   }
 
-  getAllBunnyVideoInfo(): { url: string; title: string; videoId: string }[] {
-    const results: { url: string; title: string; videoId: string }[] = [];
+  // Every inline Bunny video of the page, once per video id, with the
+  // chapters set on its widget (the first widget's, when a video is repeated).
+  getAllBunnyVideoInfo(): {
+    url: string;
+    title: string;
+    videoId: string;
+    chapters: VideoMoment[];
+  }[] {
+    const results: {
+      url: string;
+      title: string;
+      videoId: string;
+      chapters: VideoMoment[];
+    }[] = [];
     const processedVideoIds = new Set<string>();
     const allNodes = Array.from(this.allNodes.get().values());
-    const BUNNY_EMBED_BASE_URL = 'https://iframe.mediadelivery.net/embed/';
-
-    // Process pane-level bunny videos (which use full URLs)
-    const paneNodes = allNodes.filter(
-      (node) =>
-        node.nodeType === 'Pane' &&
-        'codeHookTarget' in node &&
-        node.codeHookTarget === 'bunny-video'
-    ) as PaneNode[];
-
-    for (const paneNode of paneNodes) {
-      try {
-        if (
-          paneNode.codeHookPayload &&
-          typeof paneNode.codeHookPayload.options === 'string'
-        ) {
-          const options = JSON.parse(paneNode.codeHookPayload.options);
-          const url = options.videoUrl || '';
-          const title = options.title || 'Untitled Video';
-
-          if (url && typeof url === 'string') {
-            let videoId = '';
-            try {
-              const urlObj = new URL(url);
-              if (
-                urlObj.hostname === 'iframe.mediadelivery.net' &&
-                urlObj.pathname.startsWith('/embed/')
-              ) {
-                const pathParts = urlObj.pathname.split('/');
-                if (pathParts.length >= 4) {
-                  videoId = `${pathParts[2]}/${pathParts[3]}`;
-                }
-              }
-            } catch (error) {
-              console.error('Error extracting video ID from URL:', error);
-            }
-
-            if (videoId && !processedVideoIds.has(videoId)) {
-              results.push({
-                url: url,
-                title: typeof title === 'string' ? title : 'Untitled Video',
-                videoId,
-              });
-              processedVideoIds.add(videoId);
-            }
-          }
-        }
-      } catch (error) {
-        console.error('Error parsing Bunny video options:', error);
-      }
-    }
+    const BUNNY_EMBED_BASE_URL = 'https://player.mediadelivery.net/embed/';
 
     // Process inline bunny widgets (which use ID/GUID fragments)
     const codeNodes = allNodes.filter(
@@ -2994,10 +2956,29 @@ export class NodesContext {
 
         if (videoId && /^\d+\/[a-f0-9\-]{36}$/.test(videoId)) {
           if (!processedVideoIds.has(videoId)) {
+            let chapters: VideoMoment[] = [];
+            try {
+              const parsed = JSON.parse(
+                String(codeNode.codeHookParams[2] || '[]')
+              );
+              if (Array.isArray(parsed)) {
+                chapters = parsed.filter(
+                  (chapter): chapter is VideoMoment =>
+                    !!chapter &&
+                    typeof chapter.title === 'string' &&
+                    typeof chapter.startTime === 'number' &&
+                    Number.isFinite(chapter.startTime) &&
+                    chapter.startTime >= 0
+                );
+              }
+            } catch {
+              chapters = [];
+            }
             results.push({
               url: `${BUNNY_EMBED_BASE_URL}${videoId}`,
               title,
               videoId,
+              chapters,
             });
             processedVideoIds.add(videoId);
           }

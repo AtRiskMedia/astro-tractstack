@@ -149,7 +149,7 @@ const FeaturedArticleSetup = ({
       return (
         <div className="flex flex-col gap-8 pt-4">
           <div className="w-full">
-            <p className="text-md mb-4 font-action font-bold uppercase text-gray-500">
+            <p className="mb-4 font-action text-base font-bold uppercase text-gray-500">
               Featured Article
             </p>
             <div className="space-y-6">
@@ -179,7 +179,7 @@ const FeaturedArticleSetup = ({
     return (
       <div className="flex flex-row items-center gap-12 pt-4">
         <div className="w-3/5">
-          <p className="text-md mb-4 font-action font-bold uppercase text-gray-500">
+          <p className="mb-4 font-action text-base font-bold uppercase text-gray-500">
             Featured Article
           </p>
           <div className="space-y-6">

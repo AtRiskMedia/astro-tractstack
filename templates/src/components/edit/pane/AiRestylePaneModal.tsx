@@ -197,11 +197,17 @@ export const AiRestylePaneModal = ({
                   type="button"
                   onClick={handleGenerate}
                   disabled={loading}
-                  className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 px-6 py-2 font-bold text-white shadow transition-all hover:from-purple-500 hover:to-indigo-500 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-75"
+                  className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 px-6 py-2 font-bold text-white shadow transition-all hover:from-purple-500 hover:to-indigo-500 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {loading ? (
                     <>
-                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                      <div
+                        className="h-5 w-5 animate-spin rounded-full border-2"
+                        style={{
+                          borderColor: 'rgba(255, 255, 255, 0.3)',
+                          borderTopColor: '#ffffff',
+                        }}
+                      />
                       Generating...
                     </>
                   ) : (

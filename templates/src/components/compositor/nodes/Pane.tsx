@@ -4,7 +4,6 @@ import { viewportKeyStore } from '@/stores/storykeep';
 import { RenderChildren } from './RenderChildren';
 import FeaturedArticleSetup from '@/components/codehooks/FeaturedArticleSetup';
 import ListContentSetup from '@/components/codehooks/ListContentSetup';
-import BunnyVideoSetup from '@/components/codehooks/BunnyVideoSetup';
 import { PaneOverlay } from '@/components/compositor/tools/PaneOverlay';
 import type {
   PaneNode,
@@ -13,7 +12,7 @@ import type {
 } from '@/types/compositorTypes';
 import type { NodeProps } from '@/types/nodeProps';
 
-const TARGETS = ['list-content', 'featured-article', 'bunny-video'];
+const TARGETS = ['list-content', 'featured-article'];
 
 const CodeHookContainer = ({
   payload,
@@ -170,8 +169,6 @@ const Pane = memo(
             />
           ) : codeHookPayload && codeHookTarget === 'list-content' ? (
             <ListContentSetup nodeId={props.nodeId} params={codeHookParams} />
-          ) : codeHookPayload && codeHookTarget === 'bunny-video' ? (
-            <BunnyVideoSetup nodeId={props.nodeId} params={codeHookParams} />
           ) : codeHookPayload && codeHookTarget ? (
             <CodeHookContainer
               payload={{ target: codeHookTarget, params: codeHookParams }}

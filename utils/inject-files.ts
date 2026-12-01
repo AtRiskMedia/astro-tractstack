@@ -53,6 +53,22 @@ export async function injectTemplateFiles(
       dest: 'src/constants/stopWords.ts',
     },
     {
+      src: resolve('../templates/src/constants/bunnyVideo.ts'),
+      dest: 'src/constants/bunnyVideo.ts',
+    },
+    {
+      src: resolve('../templates/src/constants/spanTypes.ts'),
+      dest: 'src/constants/spanTypes.ts',
+    },
+    {
+      src: resolve('../templates/src/constants/buttonStyles.ts'),
+      dest: 'src/constants/buttonStyles.ts',
+    },
+    {
+      src: resolve('../templates/src/constants/pageRecipes.ts'),
+      dest: 'src/constants/pageRecipes.ts',
+    },
+    {
       src: resolve('../templates/src/pages/media/[...slug].astro'),
       dest: 'src/pages/media/[...slug].astro',
     },
@@ -73,6 +89,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/types/tractstack.ts'),
       dest: 'src/types/tractstack.ts',
+    },
+    {
+      src: resolve('../templates/src/types/pageRecipe.ts'),
+      dest: 'src/types/pageRecipe.ts',
     },
 
     // Compositor types
@@ -241,6 +261,12 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/components/edit/widgets/BunnyWidget.tsx'),
       dest: 'src/components/edit/widgets/BunnyWidget.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/edit/widgets/BunnyImportModal.tsx'
+      ),
+      dest: 'src/components/edit/widgets/BunnyImportModal.tsx',
     },
     {
       src: resolve('../templates/src/components/edit/widgets/SignupWidget.tsx'),
@@ -596,6 +622,10 @@ export async function injectTemplateFiles(
       src: resolve('../templates/src/stores/shopify.ts'),
       dest: 'src/stores/shopify.ts',
     },
+    {
+      src: resolve('../templates/src/stores/bunny.ts'),
+      dest: 'src/stores/bunny.ts',
+    },
 
     // Compositor stores
     {
@@ -811,6 +841,10 @@ export async function injectTemplateFiles(
       dest: 'src/utils/api/advancedConfig.ts',
     },
     {
+      src: resolve('../templates/src/utils/api/bunnyConfig.ts'),
+      dest: 'src/utils/api/bunnyConfig.ts',
+    },
+    {
       src: resolve('../templates/src/utils/api/advancedHelpers.ts'),
       dest: 'src/utils/api/advancedHelpers.ts',
     },
@@ -905,6 +939,10 @@ export async function injectTemplateFiles(
       dest: 'src/pages/storykeep/shopify.astro',
     },
     {
+      src: resolve('../templates/src/pages/storykeep/videos.astro'),
+      dest: 'src/pages/storykeep/videos.astro',
+    },
+    {
       src: resolve('../templates/src/pages/maint.astro'),
       dest: 'src/pages/maint.astro',
     },
@@ -947,6 +985,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/pages/api/shopify/getProducts.ts'),
       dest: 'src/pages/api/shopify/getProducts.ts',
+    },
+    {
+      src: resolve('../templates/src/pages/api/bunny/getVideos.ts'),
+      dest: 'src/pages/api/bunny/getVideos.ts',
     },
     {
       src: resolve('../templates/src/pages/api/shopify/createCart.ts'),
@@ -1110,6 +1152,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/hooks/useSearch.ts'),
       dest: 'src/hooks/useSearch.ts',
+    },
+    {
+      src: resolve('../templates/src/hooks/useBunnyPlayer.ts'),
+      dest: 'src/hooks/useBunnyPlayer.ts',
     },
     // Profile Components
     {
@@ -1374,6 +1420,12 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/storykeep/Dashboard_Videos.tsx'
+      ),
+      dest: 'src/components/storykeep/Dashboard_Videos.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/storykeep/shopify/ShopifyDashboard.tsx'
       ),
       dest: 'src/components/storykeep/shopify/ShopifyDashboard.tsx',
@@ -1437,6 +1489,92 @@ export async function injectTemplateFiles(
         '../templates/src/components/storykeep/email-builder/PreviewModal.tsx'
       ),
       dest: 'src/components/storykeep/email-builder/PreviewModal.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/recipe-builder/RecipeList.tsx'
+      ),
+      dest: 'src/components/storykeep/recipe-builder/RecipeList.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/recipe-builder/RecipeBuilder.tsx'
+      ),
+      dest: 'src/components/storykeep/recipe-builder/RecipeBuilder.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/recipe-builder/SectionPanel.tsx'
+      ),
+      dest: 'src/components/storykeep/recipe-builder/SectionPanel.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/recipe-builder/DesignPicker.tsx'
+      ),
+      dest: 'src/components/storykeep/recipe-builder/DesignPicker.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/recipe-builder/TestRunModal.tsx'
+      ),
+      dest: 'src/components/storykeep/recipe-builder/TestRunModal.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/video-page/VideoPageSetup.tsx'
+      ),
+      dest: 'src/components/storykeep/video-page/VideoPageSetup.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/video-page/VideoPageWizard.tsx'
+      ),
+      dest: 'src/components/storykeep/video-page/VideoPageWizard.tsx',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/videoPageAssembler.ts'),
+      dest: 'src/utils/compositor/videoPageAssembler.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/breakColours.ts'),
+      dest: 'src/utils/compositor/breakColours.ts',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/TranscriptWorkspace.tsx'
+      ),
+      dest: 'src/components/storykeep/transcript/TranscriptWorkspace.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/TranscriptView.tsx'
+      ),
+      dest: 'src/components/storykeep/transcript/TranscriptView.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/TranscriptToolbar.tsx'
+      ),
+      dest: 'src/components/storykeep/transcript/TranscriptToolbar.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/MomentList.tsx'
+      ),
+      dest: 'src/components/storykeep/transcript/MomentList.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/TranscriptPlayer.tsx'
+      ),
+      dest: 'src/components/storykeep/transcript/TranscriptPlayer.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/transcript/transcriptUtils.ts'
+      ),
+      dest: 'src/components/storykeep/transcript/transcriptUtils.ts',
     },
     {
       src: resolve(
@@ -1560,6 +1698,24 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/storykeep/controls/content/VideosTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/VideosTable.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/BunnyLibraryTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/BunnyLibraryTable.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/VideoUploadForm.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/VideoUploadForm.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/storykeep/controls/content/KnownResourceTable.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/KnownResourceTable.tsx',
@@ -1630,16 +1786,6 @@ export async function injectTemplateFiles(
       ),
       dest: 'src/components/codehooks/ListContentSetup.tsx',
     },
-    {
-      src: resolve(
-        '../templates/src/components/codehooks/BunnyVideoWrapper.astro'
-      ),
-      dest: 'src/components/codehooks/BunnyVideoWrapper.astro',
-    },
-    {
-      src: resolve('../templates/src/components/codehooks/BunnyVideoSetup.tsx'),
-      dest: 'src/components/codehooks/BunnyVideoSetup.tsx',
-    },
 
     // CodeHook Blades (partial routes; core hooks overwritable)
     {
@@ -1653,10 +1799,6 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/pages/codehooks/search-widget.astro'),
       dest: 'src/pages/codehooks/search-widget.astro',
-    },
-    {
-      src: resolve('../templates/src/pages/codehooks/bunny-video.astro'),
-      dest: 'src/pages/codehooks/bunny-video.astro',
     },
     {
       src: resolve('../templates/src/pages/codehooks/epinet.astro'),
@@ -1675,10 +1817,6 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/components/widgets/ImpressionWrapper.tsx'),
       dest: 'src/components/widgets/ImpressionWrapper.tsx',
-    },
-    {
-      src: resolve('../templates/src/components/widgets/BunnyVideoHero.astro'),
-      dest: 'src/components/widgets/BunnyVideoHero.astro',
     },
 
     // Server Scripts
@@ -2468,6 +2606,14 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/utils/api/emailHelpers.ts'),
       dest: 'src/utils/api/emailHelpers.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/api/recipeHelpers.ts'),
+      dest: 'src/utils/api/recipeHelpers.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/api/transcriptHelpers.ts'),
+      dest: 'src/utils/api/transcriptHelpers.ts',
     },
     {
       src: resolve(

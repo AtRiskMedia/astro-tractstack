@@ -79,7 +79,7 @@ const Impression = ({ payload, currentPage, config }: ImpressionProps) => {
   // Legacy styling: simple container with inline text and link
   return (
     <div className="p-3">
-      <h3 className="text-md font-action leading-6 text-black">
+      <h3 className="font-action text-base leading-6 text-black">
         {payload.title}
       </h3>
       <div className="mt-2 xs:flex xs:items-start xs:justify-between">

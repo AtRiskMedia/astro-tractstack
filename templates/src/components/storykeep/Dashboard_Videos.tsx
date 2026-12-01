@@ -1,0 +1,686 @@
+import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useStore } from '@nanostores/react';
+import { videosActiveTabStore, type BunnyLibraryVideo } from '@/stores/bunny';
+import ResourceForm from './controls/content/ResourceForm';
+import VideosTable from './controls/content/VideosTable';
+import BunnyLibraryTable from './controls/content/BunnyLibraryTable';
+import VideoUploadForm from './controls/content/VideoUploadForm';
+import RecipeList from './recipe-builder/RecipeList';
+import TranscriptWorkspace from './transcript/TranscriptWorkspace';
+import VideoPageSetup, {
+  type VideoPageSetupResult,
+} from './video-page/VideoPageSetup';
+import VideoPageWizard, {
+  clearStoredVideoPageWizard,
+  readStoredVideoPageWizard,
+} from './video-page/VideoPageWizard';
+import { fullContentMapStore } from '@/stores/storykeep';
+import { recipeHelpers } from '@/utils/api/recipeHelpers';
+import { transcriptHelpers } from '@/utils/api/transcriptHelpers';
+import { RECIPE_RESOURCE_CATEGORY } from '@/constants/pageRecipes';
+import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
+import {
+  getBunnyVideoResources,
+  importBunnyVideo,
+} from '@/utils/api/bunnyConfig';
+import { convertToLocalState } from '@/utils/api/brandHelpers';
+import {
+  BUNNY_PIPELINE_IN_PROGRESS,
+  BUNNY_VIDEO_CATEGORY,
+  BUNNY_VIDEO_SCHEMA,
+} from '@/constants/bunnyVideo';
+import type {
+  BrandConfig,
+  BrandConfigState,
+  FullContentMapItem,
+  ResourceConfig,
+} from '@/types/tractstack';
+import type { RecipeListEntry } from '@/types/pageRecipe';
+import type { VideoPageInstances } from '@/utils/compositor/videoPageAssembler';
+
+interface DashboardVideosProps {
+  brandConfig: BrandConfig;
+  fullContentMap: FullContentMapItem[];
+}
+
+// A video a page can be made from has a transcript that is ready.
+const hasReadyTranscript = (video: ResourceConfig): boolean => {
+  const payload = video.optionsPayload || {};
+  return (
+    typeof payload.transcriptId === 'string' &&
+    payload.transcriptId !== '' &&
+    payload.pipelineStatus === 'ready'
+  );
+};
+
+type MachineState = 'INIT' | 'CONFIG' | 'UPDATE' | 'READY';
+
+// How often the Imported list is reloaded while a video is still in progress.
+const VIDEOS_POLL_INTERVAL_MS = 10000;
+
+export default function StoryKeepDashboard_Videos({
+  brandConfig,
+  fullContentMap,
+}: DashboardVideosProps) {
+  const activeTab = useStore(videosActiveTabStore);
+
+  const [machineState, setMachineState] = useState<MachineState>('INIT');
+  const [internalBrandConfig, setInternalBrandConfig] =
+    useState<BrandConfigState | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
+
+  const [videos, setVideos] = useState<ResourceConfig[]>([]);
+  const [isLoadingVideos, setIsLoadingVideos] = useState(false);
+  const [videosError, setVideosError] = useState<string | null>(null);
+
+  const [importingGuid, setImportingGuid] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  const [draftResource, setDraftResource] = useState<ResourceConfig | null>(
+    null
+  );
+  const [showResourceModal, setShowResourceModal] = useState(false);
+  // The video whose transcript workspace is open, full-screen.
+  const [transcriptResourceId, setTranscriptResourceId] = useState<
+    string | null
+  >(null);
+
+  // "Create Web Page": the page recipes, the video preselected from a row,
+  // and the wizard once it is started (or resumed after a refresh).
+  const [recipes, setRecipes] = useState<RecipeListEntry[]>([]);
+  const [createResourceId, setCreateResourceId] = useState<string | null>(null);
+  const [wizard, setWizard] = useState<{
+    setup: VideoPageSetupResult;
+    restored?: { instances: VideoPageInstances };
+  } | null>(null);
+  const [resumeChecked, setResumeChecked] = useState(false);
+  // Whether the Imported list and the recipes have been read at least once.
+  const [videosLoaded, setVideosLoaded] = useState(false);
+  const [recipesLoaded, setRecipesLoaded] = useState(false);
+  // How many moments each transcribed video has. A page is built from a
+  // video's moments, so a video without one can't have a page made.
+  const [momentCounts, setMomentCounts] = useState<Record<string, number>>({});
+  const [momentsLoaded, setMomentsLoaded] = useState(false);
+
+  const hasAAI = Boolean(brandConfig?.HAS_AAI);
+  // Chosen when the site is installed; it loads the player script on pages.
+  const bunnyPlayersEnabled = import.meta.env.PUBLIC_ENABLE_BUNNY === 'true';
+
+  // The slug of every existing page, by storyfragment id, and every slug in
+  // use.
+  const pageSlugs = useMemo(() => {
+    const slugs: Record<string, string> = {};
+    (fullContentMap || []).forEach((item) => {
+      if (item.type === 'StoryFragment') slugs[item.id] = item.slug;
+    });
+    return slugs;
+  }, [fullContentMap]);
+  const existingSlugs = useMemo(
+    () =>
+      (fullContentMap || [])
+        .filter((item) => ['Pane', 'StoryFragment'].includes(item.type))
+        .map((item) => item.slug),
+    [fullContentMap]
+  );
+
+  // The save pipeline finds the page's tractstack in the content map.
+  useEffect(() => {
+    fullContentMapStore.set(fullContentMap || []);
+  }, [fullContentMap]);
+
+  const transcribedVideos = useMemo(
+    () => videos.filter(hasReadyTranscript),
+    [videos]
+  );
+  const videosWithMoments = useMemo(
+    () =>
+      transcribedVideos.filter((video) => (momentCounts[video.id] || 0) > 0),
+    [transcribedVideos, momentCounts]
+  );
+  // One page per video: a video that has its page isn't offered again.
+  const pageableVideos = useMemo(
+    () =>
+      videosWithMoments.filter((video) => {
+        const pageId = video.optionsPayload?.pageStoryFragmentId;
+        return !(typeof pageId === 'string' && pageSlugs[pageId]);
+      }),
+    [videosWithMoments, pageSlugs]
+  );
+  const hasRecipe = recipes.length > 0;
+  const showCreateTab = videosWithMoments.length > 0 && hasRecipe;
+  // The videos whose row offers "Create page".
+  const creatablePageIds = useMemo(
+    () => (hasRecipe ? pageableVideos.map((video) => video.id) : []),
+    [hasRecipe, pageableVideos]
+  );
+
+  // Tab definitions. "Create Web Page" needs a recipe and a transcribed video
+  // with at least one moment.
+  const tabs = [
+    { id: 'imported', name: 'Imported' },
+    { id: 'library', name: 'Library' },
+    { id: 'upload', name: 'Upload' },
+    { id: 'recipes', name: 'Page recipes' },
+    ...(showCreateTab ? [{ id: 'create', name: 'Create Web Page' }] : []),
+  ];
+
+  useEffect(() => {
+    if (brandConfig) {
+      const localState = convertToLocalState(brandConfig);
+      setInternalBrandConfig(localState);
+
+      const hasVideoSchema = !!localState.knownResources[BUNNY_VIDEO_CATEGORY];
+      if (hasVideoSchema) {
+        setMachineState('READY');
+      } else {
+        setMachineState('CONFIG');
+      }
+    }
+  }, [brandConfig]);
+
+  // A silent refresh (the progress poll) shows no spinner and keeps the list
+  // on screen if one reload fails.
+  const refreshVideos = useCallback(async (silent: boolean = false) => {
+    const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
+    if (!silent) {
+      setIsLoadingVideos(true);
+      setVideosError(null);
+    }
+    try {
+      const resources = await getBunnyVideoResources(tenantId);
+      setVideos(resources);
+      setVideosLoaded(true);
+    } catch (error) {
+      console.error('Failed to load imported videos', error);
+      if (!silent) {
+        setVideosError(
+          error instanceof Error
+            ? error.message
+            : 'Failed to load imported videos'
+        );
+      }
+    } finally {
+      if (!silent) setIsLoadingVideos(false);
+    }
+  }, []);
+
+  const handleRefreshVideos = useCallback(() => {
+    void refreshVideos();
+  }, [refreshVideos]);
+
+  const handleVideosChanged = useCallback(() => {
+    void refreshVideos(true);
+  }, [refreshVideos]);
+
+  // While any video is uploading, encoding or transcribing, keep its status
+  // current.
+  const hasVideoInProgress = useMemo(
+    () =>
+      videos.some((video) => {
+        const status = video.optionsPayload?.pipelineStatus;
+        return (
+          typeof status === 'string' &&
+          BUNNY_PIPELINE_IN_PROGRESS.includes(status)
+        );
+      }),
+    [videos]
+  );
+
+  useEffect(() => {
+    if (machineState !== 'READY' || !hasVideoInProgress) return;
+
+    const interval = window.setInterval(() => {
+      void refreshVideos(true);
+    }, VIDEOS_POLL_INTERVAL_MS);
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [machineState, hasVideoInProgress, refreshVideos]);
+
+  useEffect(() => {
+    if (machineState === 'READY') {
+      void refreshVideos();
+    }
+  }, [machineState, refreshVideos]);
+
+  useEffect(() => {
+    if (!showResourceModal) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setShowResourceModal(false);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showResourceModal]);
+
+  // The "Imported" state of a library video is derived from the imported
+  // resources, so a cached library search can never show it stale.
+  const importedByGuid = useMemo(() => {
+    const map = new Map<string, ResourceConfig>();
+    videos.forEach((video) => {
+      const guid =
+        typeof video.optionsPayload?.guid === 'string'
+          ? video.optionsPayload.guid
+          : '';
+      if (guid) map.set(guid, video);
+    });
+    return map;
+  }, [videos]);
+
+  const handleImport = async (video: BunnyLibraryVideo) => {
+    const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
+    setImportingGuid(video.guid);
+    setImportError(null);
+    try {
+      await importBunnyVideo(tenantId, video.guid);
+      await refreshVideos();
+    } catch (error) {
+      console.error('Failed to import video', error);
+      setImportError(
+        error instanceof Error
+          ? `Could not import "${video.title}": ${error.message}`
+          : `Could not import "${video.title}".`
+      );
+    } finally {
+      setImportingGuid(null);
+    }
+  };
+
+  // The recipes are read again on every tab change, so one made or deleted
+  // in the Page recipes tab shows at once.
+  useEffect(() => {
+    if (machineState !== 'READY') return;
+    let cancelled = false;
+    recipeHelpers
+      .getRecipes()
+      .then((all) => {
+        if (cancelled) return;
+        setRecipes(all[RECIPE_RESOURCE_CATEGORY] || []);
+        setRecipesLoaded(true);
+      })
+      .catch((error) => {
+        console.error('Failed to load page recipes', error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [machineState, activeTab]);
+
+  // Count the moments of every transcribed video. They are counted again
+  // when the transcript workspace closes: moments are made there.
+  const transcriptKey = transcribedVideos
+    .map((video) => `${video.id}:${video.optionsPayload?.transcriptId}`)
+    .join(',');
+  useEffect(() => {
+    if (machineState !== 'READY' || !videosLoaded) return;
+    if (transcriptResourceId) return;
+    let cancelled = false;
+
+    const count = async () => {
+      const counts: Record<string, number> = {};
+      await Promise.all(
+        transcribedVideos.map(async (video) => {
+          try {
+            const moments = await transcriptHelpers.getMoments(
+              String(video.optionsPayload?.transcriptId || '')
+            );
+            counts[video.id] = moments.length;
+          } catch (error) {
+            console.error('Failed to load the moments of a video', error);
+            counts[video.id] = 0;
+          }
+        })
+      );
+      if (cancelled) return;
+      setMomentCounts(counts);
+      setMomentsLoaded(true);
+    };
+
+    void count();
+    return () => {
+      cancelled = true;
+    };
+  }, [machineState, videosLoaded, transcriptKey, transcriptResourceId]);
+
+  // After a browser refresh, a wizard that was open comes back with its work.
+  // Anything that can't be resumed is dropped.
+  useEffect(() => {
+    if (resumeChecked || machineState !== 'READY' || !videosLoaded) return;
+    setResumeChecked(true);
+
+    const stored = readStoredVideoPageWizard();
+    if (!stored) return;
+    const resource = videos.find((video) => video.id === stored.resourceId);
+    const [category, name] = stored.recipe.split('/');
+    if (!resource || !hasReadyTranscript(resource) || !category || !name) {
+      clearStoredVideoPageWizard();
+      return;
+    }
+
+    recipeHelpers
+      .getRecipe(category, name)
+      .then(({ recipe, validation }) => {
+        if (validation.errors.length > 0) {
+          clearStoredVideoPageWizard();
+          return;
+        }
+        videosActiveTabStore.set('create');
+        setWizard({
+          setup: {
+            resource,
+            recipeRef: stored.recipe,
+            recipe,
+            title: stored.title,
+            slug: stored.slug,
+          },
+          restored: { instances: stored.instances },
+        });
+      })
+      .catch((error) => {
+        console.error('Failed to resume the video page wizard', error);
+        clearStoredVideoPageWizard();
+      });
+  }, [resumeChecked, machineState, videosLoaded, videos]);
+
+  // The tab goes away with the last recipe or transcribed video: fall back to
+  // Imported.
+  useEffect(() => {
+    if (
+      activeTab === 'create' &&
+      !showCreateTab &&
+      videosLoaded &&
+      recipesLoaded &&
+      momentsLoaded
+    ) {
+      videosActiveTabStore.set('imported');
+    }
+  }, [activeTab, showCreateTab, videosLoaded, recipesLoaded, momentsLoaded]);
+
+  const handleCreatePage = (resourceId: string) => {
+    setCreateResourceId(resourceId);
+    videosActiveTabStore.set('create');
+  };
+
+  const handleEditResource = (resourceId: string) => {
+    const resource = videos.find((video) => video.id === resourceId);
+    if (!resource) return;
+    setDraftResource(resource);
+    setShowResourceModal(true);
+  };
+
+  const handleConfigContinue = async () => {
+    if (!internalBrandConfig) return;
+    setIsSaving(true);
+    setConfigError(null);
+    setMachineState('UPDATE');
+
+    try {
+      const updatedKnownResources = { ...internalBrandConfig.knownResources };
+      updatedKnownResources[BUNNY_VIDEO_CATEGORY] = { ...BUNNY_VIDEO_SCHEMA };
+
+      const updatedState = {
+        ...internalBrandConfig,
+        knownResources: updatedKnownResources,
+      };
+
+      const freshConfig = await saveBrandConfigWithStateUpdate(
+        window.TRACTSTACK_CONFIG?.tenantId || 'default',
+        updatedState
+      );
+
+      setInternalBrandConfig(freshConfig);
+      setMachineState('READY');
+    } catch (error) {
+      console.error('Failed to configure video resources:', error);
+      setConfigError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to configure video resources'
+      );
+      setMachineState('CONFIG');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (machineState === 'INIT') return null;
+
+  if (machineState === 'CONFIG' || machineState === 'UPDATE') {
+    return (
+      <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="mb-6 border-b border-gray-100 pb-4">
+          <h2 className="text-xl font-bold text-gray-900">Videos Setup</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Configure how your Bunny Stream videos are kept in StoryKeep.
+          </p>
+        </div>
+
+        <div className="space-y-6">
+          <div className="rounded-md bg-blue-50 p-4">
+            <div className="flex">
+              <div className="flex-shrink-0">
+                <span className="text-blue-400">ℹ️</span>
+              </div>
+              <div className="ml-3">
+                <h3 className="text-sm font-bold text-blue-800">
+                  Resource Configuration
+                </h3>
+                <div className="mt-2 text-sm text-blue-700">
+                  <p>
+                    We need to create a content definition for your videos. This
+                    adds a '{BUNNY_VIDEO_CATEGORY}' resource type; each imported
+                    video becomes one resource of that type.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {configError && (
+            <div className="rounded-md bg-red-50 p-4 text-sm text-red-700">
+              {configError}
+            </div>
+          )}
+
+          <div className="pt-4">
+            <button
+              onClick={handleConfigContinue}
+              disabled={isSaving}
+              className="inline-flex items-center rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 disabled:opacity-50"
+            >
+              {isSaving ? 'Configuring...' : 'Continue'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+      <div className="mb-6 border-b border-gray-100 pb-4">
+        <h2 className="text-xl font-bold text-gray-900">Videos</h2>
+        <p className="mt-1 text-sm text-gray-500">
+          Manage the videos of your connected Bunny Stream library.
+        </p>
+        {!bunnyPlayersEnabled && (
+          <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+            Video players are turned off for this site, so videos will not play
+            on its pages. Ask whoever installed the site to turn on Bunny video.
+          </p>
+        )}
+      </div>
+
+      {/* Tab Navigation Shell */}
+      <div className="mb-8 border-b border-gray-200">
+        <nav className="-mb-px flex flex-wrap gap-x-8" aria-label="Tabs">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => videosActiveTabStore.set(tab.id)}
+              className={`whitespace-nowrap border-b-2 px-1 py-4 text-sm font-bold ${
+                activeTab === tab.id
+                  ? 'border-cyan-500 text-cyan-600'
+                  : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
+              } `}
+            >
+              {tab.name}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      <div className="space-y-6">
+        {importError && (
+          <div className="mb-6 rounded-md bg-red-50 p-4">
+            <div className="ml-3">
+              <h3 className="text-sm font-bold text-red-800">Error</h3>
+              <div className="mt-2 text-sm text-red-700">
+                <p>{importError}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'imported' && (
+          <div className="space-y-6">
+            <div className="border-b border-gray-200 pb-4">
+              <h2 className="text-2xl font-bold text-gray-900">
+                Imported Videos
+              </h2>
+              <p className="mt-2 text-sm text-gray-600">
+                Videos you have imported into StoryKeep. You can edit a video's
+                title and one-liner; everything else is kept in step with Bunny.
+              </p>
+            </div>
+            <VideosTable
+              videos={videos}
+              isLoading={isLoadingVideos}
+              error={videosError}
+              hasAAI={hasAAI}
+              onEdit={handleEditResource}
+              onTranscript={setTranscriptResourceId}
+              pageSlugs={pageSlugs}
+              creatablePageIds={creatablePageIds}
+              onCreatePage={handleCreatePage}
+              onRefresh={handleRefreshVideos}
+              onChanged={handleVideosChanged}
+            />
+          </div>
+        )}
+
+        {activeTab === 'library' && (
+          <div className="space-y-6">
+            <div className="border-b border-gray-200 pb-4">
+              <h2 className="text-2xl font-bold text-gray-900">
+                Library Search
+              </h2>
+              <p className="mt-2 text-sm text-gray-600">
+                Search your Bunny Stream library to import videos into your
+                StoryKeep. Importing a video again updates it from Bunny.
+              </p>
+            </div>
+            <BunnyLibraryTable
+              importedByGuid={importedByGuid}
+              importingGuid={importingGuid}
+              onImport={handleImport}
+            />
+          </div>
+        )}
+
+        {/* Kept mounted while hidden, so switching tabs never loses an upload. */}
+        <div className={activeTab === 'upload' ? 'space-y-6' : 'hidden'}>
+          <div className="border-b border-gray-200 pb-4">
+            <h2 className="text-2xl font-bold text-gray-900">Upload a Video</h2>
+            <p className="mt-2 text-sm text-gray-600">
+              Upload an MP4 to your Bunny Stream library. The file goes straight
+              from this browser to Bunny, and the video appears in the Imported
+              tab.
+            </p>
+          </div>
+          <VideoUploadForm hasAAI={hasAAI} onChanged={handleVideosChanged} />
+        </div>
+
+        {activeTab === 'recipes' && (
+          <div className="space-y-6">
+            <div className="border-b border-gray-200 pb-4">
+              <h2 className="text-2xl font-bold text-gray-900">Page recipes</h2>
+              <p className="mt-2 text-sm text-gray-600">
+                A recipe describes one type of page made from a video: its
+                sections, the prompts that write them and the designs they use.
+              </p>
+            </div>
+            <RecipeList designLibrary={brandConfig.DESIGN_LIBRARY || []} />
+          </div>
+        )}
+
+        {activeTab === 'create' && showCreateTab && (
+          <div className="space-y-6">
+            <div className="border-b border-gray-200 pb-4">
+              <h2 className="text-2xl font-bold text-gray-900">
+                Create Web Page
+              </h2>
+              <p className="mt-2 text-sm text-gray-600">
+                Turn a video into a page built from its moments: choose the
+                video, name the page, and pick the recipe that shapes it.
+                Nothing is saved until you accept the finished page.
+              </p>
+            </div>
+            <VideoPageSetup
+              videos={pageableVideos}
+              recipes={recipes}
+              existingSlugs={existingSlugs}
+              homeSlug={brandConfig.HOME_SLUG || 'hello'}
+              preselectedResourceId={createResourceId}
+              onStart={(setup) => setWizard({ setup })}
+            />
+          </div>
+        )}
+      </div>
+
+      {wizard && (
+        <VideoPageWizard
+          setup={wizard.setup}
+          designLibrary={brandConfig.DESIGN_LIBRARY || []}
+          restored={wizard.restored}
+          onClose={() => setWizard(null)}
+        />
+      )}
+
+      {transcriptResourceId && (
+        <TranscriptWorkspace
+          resourceId={transcriptResourceId}
+          onClose={() => setTranscriptResourceId(null)}
+        />
+      )}
+
+      {showResourceModal && draftResource && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-gray-900 bg-opacity-50 backdrop-blur-sm">
+          <div className="flex min-h-full items-center justify-center p-4">
+            <div className="w-full max-w-2xl rounded-lg bg-white p-6 shadow-xl">
+              <ResourceForm
+                resourceData={draftResource}
+                fullContentMap={videos as any}
+                categorySlug={BUNNY_VIDEO_CATEGORY}
+                categorySchema={
+                  internalBrandConfig?.knownResources[BUNNY_VIDEO_CATEGORY] ||
+                  {}
+                }
+                isCreate={false}
+                onClose={(saved) => {
+                  setShowResourceModal(false);
+                  if (saved) void refreshVideos();
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

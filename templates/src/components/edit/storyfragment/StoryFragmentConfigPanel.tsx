@@ -194,14 +194,14 @@ const StoryFragmentConfigPanel = ({
             <>
               <button
                 onClick={() => setMode(StoryFragmentMode.OG)}
-                className="text-md min-h-9 rounded border border-cyan-200 bg-white px-3 text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
+                className="min-h-9 rounded border border-cyan-200 bg-white px-3 text-base text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
               >
                 Title:{' '}
                 <span className="font-bold">{storyfragmentNode.title}</span>
               </button>
               <button
                 onClick={() => setMode(StoryFragmentMode.SLUG)}
-                className="text-md h-9 rounded border border-cyan-200 bg-white px-3 text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
+                className="h-9 rounded border border-cyan-200 bg-white px-3 text-base text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
               >
                 Slug:{' '}
                 <span className="font-bold">{storyfragmentNode.slug}</span>
@@ -213,7 +213,7 @@ const StoryFragmentConfigPanel = ({
             <>
               <button
                 onClick={() => setMode(StoryFragmentMode.MENU)}
-                className="text-md flex h-9 items-center gap-1 rounded border border-cyan-200 bg-white px-3 text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
+                className="flex h-9 items-center gap-1 rounded border border-cyan-200 bg-white px-3 text-base text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
               >
                 {storyfragmentNode.menuId ? (
                   <>
@@ -230,7 +230,7 @@ const StoryFragmentConfigPanel = ({
 
               <button
                 onClick={() => setMode(StoryFragmentMode.OG)}
-                className="text-md flex h-9 items-center gap-1 rounded border border-cyan-200 bg-white px-3 text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
+                className="flex h-9 items-center gap-1 rounded border border-cyan-200 bg-white px-3 text-base text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
               >
                 {isSEOReady ? (
                   <>
@@ -249,7 +249,7 @@ const StoryFragmentConfigPanel = ({
 
           {brandColors && (
             <div className="flex items-center gap-2">
-              <div className="text-md">Background Colour:</div>
+              <div className="text-base">Background Colour:</div>
               <ColorPickerCombo
                 title=""
                 defaultColor={
@@ -266,7 +266,7 @@ const StoryFragmentConfigPanel = ({
               {tempBgColor !== null && (
                 <button
                   onClick={applyBgColorChange}
-                  className="text-md h-9 rounded bg-cyan-700 px-3 text-white shadow-sm transition-colors hover:bg-cyan-800 focus:bg-cyan-800"
+                  className="h-9 rounded bg-cyan-700 px-3 text-base text-white shadow-sm transition-colors hover:bg-cyan-800 focus:bg-cyan-800"
                 >
                   Apply
                 </button>

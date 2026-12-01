@@ -340,7 +340,10 @@ export const CreativePane = ({
         className="creative-pane-wrapper relative h-full w-full"
       >
         {isProtected && (
-          <div className="absolute inset-0 z-50 cursor-crosshair bg-transparent" />
+          <div
+            className="absolute inset-0 z-50 bg-transparent"
+            style={{ cursor: 'crosshair' }}
+          />
         )}
         <div ref={previewRef} />
       </div>

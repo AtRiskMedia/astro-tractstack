@@ -200,6 +200,7 @@ export interface BrandConfig {
   DESIGN_LIBRARY?: DesignLibraryConfig;
   HAS_AAI?: boolean;
   HAS_SHOPIFY?: boolean;
+  HAS_BUNNY?: boolean;
   SHOW_SHOPIFY_HELPER?: boolean;
   SHOPIFY_ADMIN_SLUG?: string;
   USER_SETUP_WEBHOOKS?: boolean;
@@ -310,6 +311,10 @@ export interface AdvancedConfigStatus {
   googleTokenExpirySet: boolean;
   hasGoogleSync: boolean;
   hasResend: boolean;
+  bunnyApiKeySet: boolean;
+  bunnyLibraryId: string;
+  bunnyLibraryName: string;
+  bunnyReadOnlyKeySet: boolean;
 }
 
 export interface AdvancedConfigState {
@@ -330,6 +335,9 @@ export interface AdvancedConfigState {
   googleOauthClientId: string;
   googleOauthClientSecret: string;
   googleCalendarId: string;
+  bunnyApiKey: string;
+  // Holds a library id only when the admin changed the picker; empty keeps the stored one.
+  bunnyLibraryId: string;
 }
 
 export interface AdvancedConfigUpdateRequest {
@@ -349,6 +357,8 @@ export interface AdvancedConfigUpdateRequest {
   GOOGLE_OAUTH_CLIENT_ID?: string;
   GOOGLE_OAUTH_CLIENT_SECRET?: string;
   GOOGLE_CALENDAR_ID?: string;
+  BUNNY_API_KEY?: string;
+  BUNNY_LIBRARY_ID?: string;
 }
 
 export interface MenuNodeState {
@@ -522,9 +532,11 @@ export type ArtpacksStore = Record<string, string[]>;
 
 export interface BunnyPlayer {
   on(event: string, callback: (data: any) => void): void;
-  off(event: string): void;
+  // Without a callback, every listener of the event is removed.
+  off(event: string, callback?: (data: any) => void): void;
   getCurrentTime(callback: (time: number) => void): void;
   setCurrentTime(time: number): void;
+  play(): void;
   pause(): void;
   call(method: string, ...args: any[]): void;
 }

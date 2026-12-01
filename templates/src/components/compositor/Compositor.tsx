@@ -506,7 +506,7 @@ export const Compositor = (props: CompositorProps) => {
       {/* Selection drag box */}
       {selectionRect && (
         <div
-          className="fixed z-50 border border-blue-600 bg-mygreen/20"
+          className="fixed z-50 border border-blue-600 bg-mygreen bg-opacity-20"
           style={{
             left: `${selectionRect.left}px`,
             top: `${selectionRect.top}px`,

@@ -36,7 +36,7 @@ export default function SysopLoginCard({
   return (
     <div className="mb-4 border border-black/10 p-4">
       <h2 className="font-action text-lg">SysOp login</h2>
-      <p className="mt-1 text-sm text-black/70">
+      <p className="mt-1 text-sm text-black text-opacity-70">
         Multi-tenant source editing requires a SysOp token. This does not use
         the Storykeep admin cookie or tenant-token JWT.
       </p>
@@ -47,7 +47,7 @@ export default function SysopLoginCard({
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="border border-black/20 px-2 py-1"
+            className="border border-black border-opacity-20 px-2 py-1"
             autoComplete="current-password"
           />
         </label>

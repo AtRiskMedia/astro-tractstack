@@ -1,7 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dialog, Portal } from '@ark-ui/react';
 import StringInput from '../StringInput';
 import BooleanToggle from '../BooleanToggle';
+import EnumSelect from '../EnumSelect';
+import {
+  getBunnyLibraries,
+  getBunnyLibraryStatus,
+  applyBunnyRecommendedSettings,
+  type BunnyLibrarySummary,
+  type BunnyLibraryStatus,
+  type BunnyApplyResult,
+} from '@/utils/api/bunnyConfig';
 import type { FormStateReturn } from '@/hooks/useFormState';
 import type {
   AdvancedConfigState,
@@ -37,6 +46,190 @@ export default function APIConfigSection({
   const [isGoogleDisconnecting, setIsGoogleDisconnecting] = useState(false);
   const goBackend =
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+
+  // Bunny Stream
+  const isDevMode = import.meta.env.DEV;
+  const bunnyTenantId =
+    (typeof window !== 'undefined' && window.TRACTSTACK_CONFIG?.tenantId) ||
+    'default';
+  const bunnyKeyConfigured = status?.bunnyApiKeySet;
+  const bunnyStoredLibraryId = status?.bunnyLibraryId || '';
+  const bunnyStoredLibraryName = status?.bunnyLibraryName || '';
+  const bunnyLibraryConfigured = Boolean(bunnyStoredLibraryId);
+  const [bunnyLibraries, setBunnyLibraries] = useState<BunnyLibrarySummary[]>(
+    []
+  );
+  const [bunnyLibrariesError, setBunnyLibrariesError] = useState('');
+  const [isLoadingBunnyLibraries, setIsLoadingBunnyLibraries] = useState(false);
+  const [bunnyLibraryStatus, setBunnyLibraryStatus] =
+    useState<BunnyLibraryStatus | null>(null);
+  const [bunnyLibraryStatusError, setBunnyLibraryStatusError] = useState('');
+  const [isApplyingBunny, setIsApplyingBunny] = useState(false);
+  const [bunnyApplyResult, setBunnyApplyResult] =
+    useState<BunnyApplyResult | null>(null);
+  const [bunnyApplyError, setBunnyApplyError] = useState('');
+
+  // The library list needs only the saved account key, so it loads before a
+  // library is selected.
+  useEffect(() => {
+    if (!bunnyKeyConfigured) return;
+    let cancelled = false;
+    const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
+    setIsLoadingBunnyLibraries(true);
+    setBunnyLibrariesError('');
+    getBunnyLibraries(tenantId)
+      .then((libraries) => {
+        if (!cancelled) setBunnyLibraries(libraries);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setBunnyLibrariesError(
+            error instanceof Error
+              ? error.message
+              : 'Failed to list Bunny libraries'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingBunnyLibraries(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bunnyKeyConfigured]);
+
+  useEffect(() => {
+    if (!bunnyKeyConfigured || !bunnyStoredLibraryId) return;
+    let cancelled = false;
+    const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
+    setBunnyLibraryStatusError('');
+    getBunnyLibraryStatus(tenantId)
+      .then((libraryStatus) => {
+        if (!cancelled) setBunnyLibraryStatus(libraryStatus);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setBunnyLibraryStatusError(
+            error instanceof Error
+              ? error.message
+              : 'Failed to read Bunny library status'
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bunnyKeyConfigured, bunnyStoredLibraryId]);
+
+  const bunnyLibraryOptions = [
+    ...bunnyLibraries.map((library) => ({
+      value: library.id,
+      label: `${library.name} (${library.id})`,
+    })),
+    // Keep the stored library selectable even when the account no longer lists it.
+    ...(bunnyStoredLibraryId &&
+    !bunnyLibraries.some((library) => library.id === bunnyStoredLibraryId)
+      ? [
+          {
+            value: bunnyStoredLibraryId,
+            label: `${bunnyStoredLibraryName || 'Current library'} (${bunnyStoredLibraryId})`,
+          },
+        ]
+      : []),
+  ];
+  const bunnyLibraryPendingChange = Boolean(state.bunnyLibraryId);
+
+  // What the library needs, where to change it in the Bunny dashboard, and
+  // whether it is already right (null until the status has loaded). Shown in
+  // development mode, where StoryKeep never changes the library itself.
+  const bunnyDevChecklist: {
+    setting: string;
+    wanted: string;
+    where: string;
+    note?: string;
+    ok: boolean | null;
+  }[] = [
+    {
+      setting: 'MP4 fallback',
+      wanted: 'on',
+      where: 'Library > Encoding > "MP4 fallback".',
+      note: 'It only takes effect for videos uploaded after you turn it on.',
+      ok: bunnyLibraryStatus ? bunnyLibraryStatus.enableMP4Fallback : null,
+    },
+    {
+      setting: 'Keep original files',
+      wanted: 'on',
+      where: 'Library > Encoding > "Keep original files".',
+      note: 'It only takes effect for videos uploaded after you turn it on.',
+      ok: bunnyLibraryStatus ? bunnyLibraryStatus.keepOriginalFiles : null,
+    },
+    {
+      setting: 'Serve original files',
+      wanted: 'on',
+      where:
+        'Library > Encoding > "Serve original files". It cannot be on while DRM is on.',
+      note: 'It only takes effect for videos uploaded after you turn it on.',
+      ok: bunnyLibraryStatus ? bunnyLibraryStatus.exposeOriginals : null,
+    },
+    {
+      setting: 'Block direct url file access',
+      wanted: 'off',
+      where: 'Library > Security > "Block direct url file access".',
+      note: 'While it is on, Bunny refuses every file request that has no referrer, so AssemblyAI cannot fetch a video and the Videos area shows blank thumbnails.',
+      ok: bunnyLibraryStatus ? !bunnyLibraryStatus.blockNoneReferrer : null,
+    },
+    {
+      setting: 'Allowed and blocked domains (referrers)',
+      wanted: 'none',
+      where: 'Library > Security > Domains, and the Pull Zone > Security page.',
+      ok: bunnyLibraryStatus ? !bunnyLibraryStatus.hasReferrerRules : null,
+    },
+    {
+      setting: 'CDN token authentication',
+      wanted: 'off',
+      where:
+        'Library > Security, and the Pull Zone (Library > API > Pull Zone > Manage).',
+      ok: bunnyLibraryStatus ? !bunnyLibraryStatus.zoneSecurityEnabled : null,
+    },
+    {
+      setting: 'DRM',
+      wanted: 'off',
+      where: 'Library > Security > the DRM toggle.',
+      ok: bunnyLibraryStatus ? !bunnyLibraryStatus.enableDRM : null,
+    },
+  ];
+
+  // Only the settings that still need changing are listed. Until the status has
+  // loaded (or when it cannot be read) nothing is known, so all are listed.
+  const bunnyDevPending = bunnyDevChecklist.filter((item) => item.ok !== true);
+
+  const handleBunnyLibraryChange = (libraryId: string) => {
+    // Empty means "keep the stored library", so that only a real change is sent.
+    updateField(
+      'bunnyLibraryId',
+      libraryId === bunnyStoredLibraryId ? '' : libraryId
+    );
+  };
+
+  const handleBunnyApplyRecommended = async () => {
+    setIsApplyingBunny(true);
+    setBunnyApplyError('');
+    setBunnyApplyResult(null);
+    try {
+      const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
+      const result = await applyBunnyRecommendedSettings(tenantId, goBackend);
+      setBunnyApplyResult(result);
+      setBunnyLibraryStatus(result.status);
+    } catch (error) {
+      setBunnyApplyError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to apply recommended Bunny settings'
+      );
+    } finally {
+      setIsApplyingBunny(false);
+    }
+  };
 
   // Status flags
   const aaiConfigured = status?.aaiAPIKeySet;
@@ -79,6 +272,18 @@ export default function APIConfigSection({
       </span>
     );
   };
+
+  // A readiness badge: `ok` is the state the video pipeline needs.
+  const renderBunnyReadinessBadge = (label: string, ok: boolean) => (
+    <span
+      key={label}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold ${
+        ok ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
+      }`}
+    >
+      {ok ? '✓' : '!'} {label}
+    </span>
+  );
 
   const handleGoogleConnect = async () => {
     setIsGoogleConnecting(true);
@@ -154,6 +359,283 @@ export default function APIConfigSection({
               Required for audio transcription and analysis.
               {aaiConfigured && ' Leave blank to keep existing key.'}
             </p>
+          </div>
+
+          {/* Bunny Stream Section */}
+          <div className="border-t border-gray-100 pt-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h4 className="text-sm font-bold text-gray-900">
+                Bunny Stream (Video)
+              </h4>
+              {renderStatusBadge(bunnyKeyConfigured && bunnyLibraryConfigured)}
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <StringInput
+                  label="Account API Key"
+                  value={state.bunnyApiKey}
+                  onChange={(value) => updateField('bunnyApiKey', value)}
+                  type="password"
+                  placeholder={
+                    bunnyKeyConfigured
+                      ? '••••••••••••••••'
+                      : 'Enter Bunny account API key'
+                  }
+                  error={errors.bunnyApiKey}
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  To get it, sign in to Bunny, open your{' '}
+                  <a
+                    href="https://dash.bunny.net/account/settings"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-bold text-cyan-700 underline hover:text-cyan-900"
+                  >
+                    account settings
+                  </a>{' '}
+                  and copy the key under <strong>API Keys</strong>. This is the
+                  account API key, not a video library's API key or a storage
+                  password. It stays on the server and is used to list your
+                  video libraries.
+                  {bunnyKeyConfigured && ' Leave blank to keep existing key.'}
+                </p>
+              </div>
+
+              {!bunnyKeyConfigured ? (
+                <p className="text-xs text-gray-500">
+                  Save the account API key first. Your video libraries are then
+                  listed here to choose from.
+                </p>
+              ) : (
+                <div>
+                  {isLoadingBunnyLibraries ? (
+                    <p className="text-sm text-gray-500">
+                      Loading video libraries...
+                    </p>
+                  ) : (
+                    <EnumSelect
+                      id="bunny-library-select"
+                      label="Video Library"
+                      value={state.bunnyLibraryId || bunnyStoredLibraryId}
+                      onChange={handleBunnyLibraryChange}
+                      options={bunnyLibraryOptions}
+                      placeholder="Select a video library"
+                      error={errors.bunnyLibraryId}
+                    />
+                  )}
+                  {bunnyLibrariesError && (
+                    <p className="mt-1 text-xs text-red-600">
+                      {bunnyLibrariesError}
+                    </p>
+                  )}
+                  <p className="mt-1 text-xs text-gray-500">
+                    One library per site.
+                    {bunnyLibraryConfigured
+                      ? ` Connected to ${bunnyStoredLibraryName || bunnyStoredLibraryId}.`
+                      : ' Choose a library, then save.'}
+                    {bunnyLibraryPendingChange &&
+                      ' Save to connect the selected library.'}
+                  </p>
+                </div>
+              )}
+
+              {bunnyKeyConfigured && bunnyLibraryConfigured && (
+                <div className="space-y-3">
+                  <h5 className="text-sm font-bold text-gray-900">
+                    Library readiness
+                  </h5>
+                  {bunnyLibraryStatusError && (
+                    <p className="text-xs text-red-600">
+                      {bunnyLibraryStatusError}
+                    </p>
+                  )}
+                  <p className="text-sm text-gray-500">
+                    Webhook URL for this library:{' '}
+                    <code className="break-all rounded bg-gray-100 px-1 py-0.5 text-xs">
+                      {goBackend}/api/v1/hooks/bunny?tenantId={bunnyTenantId}
+                    </code>
+                    . Bunny calls it when a video finishes encoding, so
+                    StoryKeep notices sooner. Without it, StoryKeep still checks
+                    every minute.
+                  </p>
+                  {!bunnyLibraryStatus && !bunnyLibraryStatusError && (
+                    <p className="text-sm text-gray-500">
+                      Checking library settings...
+                    </p>
+                  )}
+                  {bunnyLibraryStatus && (
+                    <>
+                      <div className="flex flex-wrap gap-2">
+                        {renderBunnyReadinessBadge(
+                          'MP4 fallback',
+                          bunnyLibraryStatus.enableMP4Fallback
+                        )}
+                        {renderBunnyReadinessBadge(
+                          'Keep original files',
+                          bunnyLibraryStatus.keepOriginalFiles
+                        )}
+                        {renderBunnyReadinessBadge(
+                          'Serve original files',
+                          bunnyLibraryStatus.exposeOriginals
+                        )}
+                        {renderBunnyReadinessBadge(
+                          bunnyLibraryStatus.enableDRM ? 'DRM on' : 'DRM off',
+                          !bunnyLibraryStatus.enableDRM
+                        )}
+                        {renderBunnyReadinessBadge(
+                          bunnyLibraryStatus.zoneSecurityEnabled
+                            ? 'CDN token authentication on'
+                            : 'CDN token authentication off',
+                          !bunnyLibraryStatus.zoneSecurityEnabled
+                        )}
+                        {renderBunnyReadinessBadge(
+                          bunnyLibraryStatus.playerTokenAuthenticationEnabled
+                            ? 'Player token authentication on'
+                            : 'Player token authentication off',
+                          !bunnyLibraryStatus.playerTokenAuthenticationEnabled
+                        )}
+                        {renderBunnyReadinessBadge(
+                          bunnyLibraryStatus.blockNoneReferrer
+                            ? 'Direct file access blocked'
+                            : 'Direct file access allowed',
+                          !bunnyLibraryStatus.blockNoneReferrer
+                        )}
+                        {renderBunnyReadinessBadge(
+                          bunnyLibraryStatus.hasReferrerRules
+                            ? 'Referrer rules set'
+                            : 'No referrer rules',
+                          !bunnyLibraryStatus.hasReferrerRules
+                        )}
+                        <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-800">
+                          {bunnyLibraryStatus.webhookUrl
+                            ? 'Webhook URL set'
+                            : 'Webhook URL not set'}
+                        </span>
+                      </div>
+                      {(bunnyLibraryStatus.enableDRM ||
+                        bunnyLibraryStatus.zoneSecurityEnabled ||
+                        bunnyLibraryStatus.blockNoneReferrer ||
+                        bunnyLibraryStatus.hasReferrerRules) && (
+                        <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                          DRM, CDN token authentication, blocked direct access
+                          and referrer rules stop AssemblyAI from fetching a
+                          video file for transcription. They are reported here
+                          and never changed by StoryKeep; turn them off in the
+                          Bunny dashboard to transcribe videos.
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {isDevMode ? (
+                    !bunnyLibraryStatus &&
+                    !bunnyLibraryStatusError ? null : bunnyDevPending.length ===
+                      0 ? (
+                      bunnyLibraryStatus && (
+                        <div className="rounded-md bg-green-50 p-4 text-sm text-green-800">
+                          <span className="font-bold">
+                            ✓ This library is ready.
+                          </span>{' '}
+                          Nothing needs changing in Bunny.
+                        </div>
+                      )
+                    ) : (
+                      <div className="rounded-md bg-blue-50 p-4">
+                        <div className="flex">
+                          <div className="flex-shrink-0">
+                            <span className="text-blue-400">ℹ️</span>
+                          </div>
+                          <div className="ml-3">
+                            <h3 className="text-sm font-bold text-blue-800">
+                              {bunnyLibraryStatus
+                                ? bunnyDevPending.length === 1
+                                  ? 'Development mode: change this setting in Bunny yourself'
+                                  : 'Development mode: change these settings in Bunny yourself'
+                                : 'Development mode: check these settings in Bunny yourself'}
+                            </h3>
+                            <div className="mt-2 space-y-3 text-sm text-blue-700">
+                              <p>
+                                This site is running in development mode, so
+                                StoryKeep does not change your Bunny library.
+                                Sign in at{' '}
+                                <a
+                                  href="https://dash.bunny.net"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-bold underline hover:text-blue-900"
+                                >
+                                  dash.bunny.net
+                                </a>
+                                , open <strong>Stream</strong>, choose the
+                                library{' '}
+                                <strong>
+                                  {bunnyStoredLibraryName ||
+                                    bunnyStoredLibraryId}
+                                </strong>{' '}
+                                and make{' '}
+                                {bunnyDevPending.length === 1
+                                  ? 'the setting below'
+                                  : 'each setting below'}{' '}
+                                match. Reload this page to check again.
+                              </p>
+                              <ul className="space-y-2">
+                                {bunnyDevPending.map((item) => (
+                                  <li key={item.setting}>
+                                    <div className="font-bold text-blue-900">
+                                      {item.setting}: {item.wanted}
+                                    </div>
+                                    <div className="text-xs">{item.where}</div>
+                                    {item.note && (
+                                      <div className="text-xs">{item.note}</div>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  ) : (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={handleBunnyApplyRecommended}
+                        disabled={isApplyingBunny}
+                        className="inline-flex items-center rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 disabled:opacity-50"
+                      >
+                        {isApplyingBunny
+                          ? 'Applying...'
+                          : 'Apply recommended settings'}
+                      </button>
+                      <p className="text-xs text-gray-500">
+                        Turns on MP4 fallback, Keep original files and Serve
+                        original files. Bunny produces those files only for
+                        videos uploaded afterwards.
+                      </p>
+                      {bunnyApplyError && (
+                        <p className="text-xs text-red-600">
+                          {bunnyApplyError}
+                        </p>
+                      )}
+                      {bunnyApplyResult && (
+                        <div className="text-xs text-gray-700">
+                          <p className="font-bold text-green-700">
+                            Recommended settings applied.
+                          </p>
+                          {bunnyApplyResult.skipped.map((skipped) => (
+                            <p key={skipped.setting} className="text-amber-700">
+                              {skipped.reason}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Shopify Section */}

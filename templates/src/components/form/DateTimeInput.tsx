@@ -46,6 +46,22 @@ const datetimeSelectItemHighlightStyles = `
   }
 `;
 
+// The date picker marks its cells with data attributes, which no utility
+// class can target.
+const datetimeCellStyles = `
+  .datetime-cell[data-selected] {
+    background-color: #2563eb;
+    color: #ffffff;
+  }
+  .datetime-cell[data-disabled] {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+  .datetime-cell[data-outside-range] {
+    color: #9ca3af;
+  }
+`;
+
 const DateTimeInput = ({
   value,
   onChange,
@@ -300,6 +316,7 @@ const DateTimeInput = ({
           <Portal>
             <DatePicker.Positioner>
               <DatePicker.Content className="z-50 rounded-lg border border-gray-200 bg-white p-4 shadow-lg">
+                <style>{datetimeCellStyles}</style>
                 <DatePicker.View view="day">
                   <DatePicker.Context>
                     {(api) => (
@@ -338,9 +355,7 @@ const DateTimeInput = ({
                                       className={classNames(
                                         'h-8 w-8 rounded p-0 text-sm transition-colors',
                                         'hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500',
-                                        'data-[selected]:bg-blue-600 data-[selected]:text-white',
-                                        'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40',
-                                        'data-[outside-range]:text-gray-400'
+                                        'datetime-cell'
                                       )}
                                     >
                                       {day.day}
@@ -386,7 +401,7 @@ const DateTimeInput = ({
                                       <DatePicker.TableCellTrigger
                                         className={classNames(
                                           'w-full rounded p-2 text-sm transition-colors hover:bg-blue-50',
-                                          'data-[selected]:bg-blue-600 data-[selected]:text-white'
+                                          'datetime-cell'
                                         )}
                                       >
                                         {month.label}
@@ -432,7 +447,7 @@ const DateTimeInput = ({
                                       <DatePicker.TableCellTrigger
                                         className={classNames(
                                           'w-full rounded p-2 text-sm transition-colors hover:bg-blue-50',
-                                          'data-[selected]:bg-blue-600 data-[selected]:text-white'
+                                          'datetime-cell'
                                         )}
                                       >
                                         {year.label}

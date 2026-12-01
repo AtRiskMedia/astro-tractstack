@@ -229,7 +229,7 @@ export const ProfileCreate = ({ onSuccess, onError }: ProfileCreateProps) => {
       <h3 className="py-6 font-action text-xl text-blue-600">
         Feel free to introduce yourself
       </h3>
-      <p className="text-md pb-6">
+      <p className="pb-6 text-base">
         Already connected?
         <button
           className="ml-3 text-blue-600 underline hover:text-black"
@@ -262,7 +262,7 @@ export const ProfileCreate = ({ onSuccess, onError }: ProfileCreateProps) => {
                   onChange={(e) => setFirstname(e.target.value)}
                   disabled={isLoading}
                   className={classNames(
-                    `text-md mt-2 block w-full rounded-md bg-white p-3 shadow-sm focus:border-cyan-600 focus:ring-cyan-600`,
+                    `mt-2 block w-full rounded-md bg-white p-3 text-base shadow-sm focus:border-cyan-600 focus:ring-cyan-600`,
                     submitted && firstname === ``
                       ? `border-red-500`
                       : `border-gray-300`
@@ -288,7 +288,7 @@ export const ProfileCreate = ({ onSuccess, onError }: ProfileCreateProps) => {
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={isLoading}
                   className={classNames(
-                    `text-md mt-2 block w-full rounded-md bg-white p-3 shadow-sm focus:border-cyan-600 focus:ring-cyan-600`,
+                    `mt-2 block w-full rounded-md bg-white p-3 text-base shadow-sm focus:border-cyan-600 focus:ring-cyan-600`,
                     submitted && email === ``
                       ? `border-red-500`
                       : `border-gray-300`
@@ -317,7 +317,7 @@ export const ProfileCreate = ({ onSuccess, onError }: ProfileCreateProps) => {
                   </Select.Label>
 
                   <Select.Control className="relative mt-2">
-                    <Select.Trigger className="text-md relative w-full cursor-default rounded-md bg-white py-1.5 pl-3 pr-10 text-left leading-6 text-black shadow-sm ring-1 ring-inset ring-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600">
+                    <Select.Trigger className="relative w-full cursor-default rounded-md bg-white py-1.5 pl-3 pr-10 text-left text-base leading-6 text-black shadow-sm ring-1 ring-inset ring-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600">
                       <Select.ValueText className="block truncate p-2">
                         {personaSelected.title}
                       </Select.ValueText>
@@ -391,7 +391,7 @@ export const ProfileCreate = ({ onSuccess, onError }: ProfileCreateProps) => {
                     name="bio"
                     rows={3}
                     maxLength={280}
-                    className="text-md block w-full rounded-md border-gray-300 bg-white p-3 shadow-sm focus:border-cyan-600 focus:ring-cyan-600"
+                    className="block w-full rounded-md border-gray-300 bg-white p-3 text-base shadow-sm focus:border-cyan-600 focus:ring-cyan-600"
                     placeholder="Your one-liner bio"
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
@@ -416,7 +416,7 @@ export const ProfileCreate = ({ onSuccess, onError }: ProfileCreateProps) => {
                   onChange={(e) => setCodeword(e.target.value)}
                   disabled={isLoading}
                   className={classNames(
-                    `text-md mt-2 block w-full rounded-md bg-white p-3 shadow-sm focus:border-cyan-600 focus:ring-cyan-600`,
+                    `mt-2 block w-full rounded-md bg-white p-3 text-base shadow-sm focus:border-cyan-600 focus:ring-cyan-600`,
                     submitted && codeword === ``
                       ? `border-red-500`
                       : `border-gray-300`
@@ -434,12 +434,12 @@ export const ProfileCreate = ({ onSuccess, onError }: ProfileCreateProps) => {
           )}
 
           {badSave ? (
-            <div className="align-center col-span-3 flex justify-center py-12 font-action text-red-500">
+            <div className="col-span-3 flex items-center justify-center py-12 font-action text-red-500">
               Profile could not be saved. Email already registered.
             </div>
           ) : null}
 
-          <div className="align-center col-span-3 flex justify-center py-12">
+          <div className="col-span-3 flex items-center justify-center py-12">
             {!personaSelected?.disabled && !badSave ? (
               <button
                 type="submit"

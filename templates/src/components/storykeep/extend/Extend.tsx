@@ -28,7 +28,6 @@ const CORE_HOOK_IDS = new Set([
   'featured-article',
   'list-content',
   'search-widget',
-  'bunny-video',
   'epinet',
   '[...hookId]',
 ]);

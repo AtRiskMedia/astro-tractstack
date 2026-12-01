@@ -78,7 +78,7 @@ export const CreativeInjectStep = ({
             value={html}
             onChange={(e) => setHtml(e.target.value)}
             disabled={isCompiling}
-            className="block w-full rounded-md border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-cyan-500 focus:ring-cyan-500 disabled:bg-gray-100"
+            className="block w-full rounded-md border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-cyan-500 focus:ring-cyan-500 disabled:opacity-50"
             placeholder={`<div class="p-8 bg-blue-500 hover:bg-blue-600">\n  <h1 class="text-white text-4xl">Hello</h1>\n</div>`}
           />
         </div>
@@ -96,7 +96,7 @@ export const CreativeInjectStep = ({
             value={css}
             onChange={(e) => setCss(e.target.value)}
             disabled={isCompiling}
-            className="block w-full rounded-md border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-cyan-500 focus:ring-cyan-500 disabled:bg-gray-100"
+            className="block w-full rounded-md border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-cyan-500 focus:ring-cyan-500 disabled:opacity-50"
             placeholder={`.my-class {\n  border: 1px solid red;\n}`}
           />
         </div>

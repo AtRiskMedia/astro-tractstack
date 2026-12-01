@@ -70,7 +70,7 @@ const ContextPaneConfig = ({ nodeId }: { nodeId: string }) => {
           {/* Title control */}
           <button
             onClick={() => setMode(ContextPaneMode.TITLE)}
-            className="text-md min-h-9 rounded border border-cyan-200 bg-white px-3 text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
+            className="min-h-9 rounded border border-cyan-200 bg-white px-3 text-base text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
           >
             Title: <span className="font-bold">{paneNode.title}</span>
           </button>
@@ -78,7 +78,7 @@ const ContextPaneConfig = ({ nodeId }: { nodeId: string }) => {
           {/* Slug control */}
           <button
             onClick={() => setMode(ContextPaneMode.SLUG)}
-            className="text-md h-9 rounded border border-cyan-200 bg-white px-3 text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
+            className="h-9 rounded border border-cyan-200 bg-white px-3 text-base text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
           >
             Slug: <span className="font-bold">{paneNode.slug}</span>
           </button>

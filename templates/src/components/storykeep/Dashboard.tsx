@@ -93,6 +93,15 @@ export default function StoryKeepDashboard({
               },
             ]
           : []),
+        ...(currentBrandConfig?.HAS_BUNNY
+          ? [
+              {
+                id: 'videos',
+                name: 'Videos',
+                current: activeTab === 'videos',
+              },
+            ]
+          : []),
         ...(role === 'admin' || role === 'editor'
           ? [
               {
@@ -134,7 +143,7 @@ export default function StoryKeepDashboard({
   }
 
   return (
-    <div className="md:mb-18 mb-12 w-full">
+    <div className="mb-12 w-full md:mb-16">
       {isCurrentlyInitializing ? (
         <div className="mb-8 rounded-md border border-dashed border-orange-200 bg-orange-50 p-6">
           <div className="flex">

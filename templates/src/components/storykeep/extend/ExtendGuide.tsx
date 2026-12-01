@@ -117,7 +117,7 @@ function GuideCard({ block }: { block: GuideBlock }) {
       {open && (
         <div className="pl-4">
           {block.summary.map((line) => (
-            <p key={line} className="mb-1 text-xs text-black/60">
+            <p key={line} className="mb-1 text-xs text-black text-opacity-60">
               {line}
             </p>
           ))}
@@ -151,7 +151,7 @@ export default function ExtendGuide() {
           />
         </div>
         {guideIntro.map((line) => (
-          <p key={line} className="mt-1 text-sm text-black/70">
+          <p key={line} className="mt-1 text-sm text-black text-opacity-70">
             {line}
           </p>
         ))}
@@ -164,11 +164,15 @@ export default function ExtendGuide() {
 
       <div className="border border-black/10 p-2 text-sm">
         <GuideCard block={baseBlock} />
-        <p className="mb-1 text-xs text-black/60">Building blocks</p>
+        <p className="mb-1 text-xs text-black text-opacity-60">
+          Building blocks
+        </p>
         {buildingBlocks.map((block) => (
           <GuideCard key={block.id} block={block} />
         ))}
-        <p className="mb-1 text-xs text-black/60">Publish and verify</p>
+        <p className="mb-1 text-xs text-black text-opacity-60">
+          Publish and verify
+        </p>
         <GuideCard block={publishBlock} />
       </div>
     </div>

@@ -779,7 +779,7 @@ const StoryFragmentOpenGraphPanel = ({
                 <button
                   onClick={handleAddTopic}
                   disabled={!newTopicTitle.trim()}
-                  className="rounded-r-md bg-cyan-600 px-3 py-2 text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                  className="rounded-r-md bg-cyan-600 px-3 py-2 text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <PlusIcon className="h-5 w-5" />
                 </button>

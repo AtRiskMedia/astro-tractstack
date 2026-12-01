@@ -60,7 +60,7 @@ export const NodeOverlay = ({
   const node = ctx.allNodes.get().get(nodeId) as FlatNode;
   if (!node) return <>{children}</>;
 
-  const zIndexClass = isTopLevel ? 'z-101 hover:z-103' : 'z-101 hover:z-104';
+  const zIndexClass = 'z-101';
 
   const isSelected = settingsPanel?.nodeId === nodeId;
 
@@ -127,10 +127,13 @@ export const NodeOverlay = ({
         zIndexClass,
         toolMode === 'text' ? outlineClass : '',
         isReorderMode && !isDragging
-          ? 'cursor-grab hover:outline-dotted hover:outline-2 hover:outline-offset-2 hover:outline-cyan-500'
+          ? 'hover:outline-dotted hover:outline-2 hover:outline-offset-2 hover:outline-cyan-500'
           : ''
       )}
-      style={isInline ? { display: 'inline-block' } : {}}
+      style={{
+        ...(isInline ? { display: 'inline-block' } : {}),
+        ...(isReorderMode && !isDragging ? { cursor: 'grab' } : {}),
+      }}
       data-node-overlay={nodeId}
       onMouseDown={
         isReorderMode && !isDragging ? handleReorderStart : undefined
@@ -236,9 +239,10 @@ export const NodeOverlay = ({
             {toolMode === 'insert' && canInsert.allowInsertAfter && (
               <div
                 className={classNames(
-                  'absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 transform transition-opacity duration-200',
+                  'absolute bottom-0 left-1/2 transition-opacity duration-200',
                   hoverZone === 'after' ? 'opacity-100' : 'opacity-40'
                 )}
+                style={{ transform: 'translate(-50%, 50%)' }}
               >
                 <div className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white shadow-sm">
                   <PlusIcon className="h-3.5 w-3.5" />

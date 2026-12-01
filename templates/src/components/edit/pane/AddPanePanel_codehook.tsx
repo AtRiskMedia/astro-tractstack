@@ -89,12 +89,6 @@ const AddPaneCodeHookPanel = ({
     ) {
       return false;
     }
-    if (
-      hookName === 'bunny-video' &&
-      import.meta.env.PUBLIC_ENABLE_BUNNY !== 'true'
-    ) {
-      return false;
-    }
     return true;
   };
 
@@ -231,7 +225,7 @@ const AddPaneCodeHookPanel = ({
               composite={true}
             >
               <div className="relative">
-                <div className="relative w-full cursor-default overflow-hidden rounded-lg border border-gray-200 bg-white text-left transition-colors focus-within:border-cyan-500">
+                <div className="relative w-full cursor-default overflow-hidden rounded-lg border border-gray-200 bg-white text-left transition-colors">
                   <Combobox.Input
                     autoComplete="off"
                     className="w-full border-none py-2 pl-3 pr-10 text-sm leading-5 text-gray-900 focus:ring-0"

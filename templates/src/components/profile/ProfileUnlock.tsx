@@ -147,7 +147,7 @@ export const ProfileUnlock = ({
               onChange={(e) => setEmail(e.target.value)}
               disabled={isLoading}
               className={classNames(
-                `text-md mt-2 block w-full rounded-md bg-white p-3 shadow-sm focus:border-cyan-600 focus:ring-cyan-600`,
+                `mt-2 block w-full rounded-md bg-white p-3 text-base shadow-sm focus:border-cyan-600 focus:ring-cyan-600`,
                 submitted && email === `` ? `border-red-500` : `border-gray-300`
               )}
             />
@@ -169,7 +169,7 @@ export const ProfileUnlock = ({
               onChange={(e) => setCodeword(e.target.value)}
               disabled={isLoading}
               className={classNames(
-                `text-md mt-2 block w-full rounded-md bg-white p-3 shadow-sm focus:border-cyan-600 focus:ring-cyan-600`,
+                `mt-2 block w-full rounded-md bg-white p-3 text-base shadow-sm focus:border-cyan-600 focus:ring-cyan-600`,
                 submitted && codeword === ``
                   ? `border-red-500`
                   : `border-gray-300`
@@ -181,12 +181,12 @@ export const ProfileUnlock = ({
           </div>
 
           {badLogin ? (
-            <div className="align-center col-span-1 flex justify-center py-6 font-action text-red-500">
+            <div className="col-span-1 flex items-center justify-center py-6 font-action text-red-500">
               Invalid credentials. Please try again.
             </div>
           ) : null}
 
-          <div className="align-center col-span-1 flex justify-center py-12">
+          <div className="col-span-1 flex items-center justify-center py-12">
             <button
               type="submit"
               disabled={isLoading}
@@ -201,7 +201,7 @@ export const ProfileUnlock = ({
             </button>
           </div>
 
-          <div className="align-center col-span-1 flex justify-center">
+          <div className="col-span-1 flex items-center justify-center">
             <button
               type="button"
               onClick={() => {

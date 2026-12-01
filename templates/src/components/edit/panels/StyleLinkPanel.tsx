@@ -7,6 +7,11 @@ import { cloneDeep } from '@/utils/helpers';
 import { processClassesForViewports } from '@/utils/compositor/reduceNodesClassNames';
 import SelectedTailwindClass from '@/components/fields/SelectedTailwindClass';
 import { StylesMemory } from '@/components/edit/state/StylesMemory';
+import {
+  buttonStyleClasses,
+  buttonStyleOptions,
+  type ButtonStyle,
+} from '@/constants/buttonStyles';
 import type { BasePanelProps, FlatNode } from '@/types/compositorTypes';
 
 const getButtonStyleClasses = (style: ButtonStyle) => ({
@@ -26,117 +31,6 @@ const addHoverPrefix = (str: string): string =>
     .split(' ')
     .map((word) => `hover:${word}`)
     .join(' ');
-
-type ButtonStyle = Record<string, string[]>;
-type ButtonStylePair = [ButtonStyle, ButtonStyle];
-
-const buttonStyleOptions = [
-  'Plain text inline',
-  'Primary',
-  'Primary inverse',
-  'Dark',
-  'Dark inverse',
-];
-const buttonStyleClasses: ButtonStylePair[] = [
-  // Plain text inline
-  [
-    {
-      fontWEIGHT: ['bold'],
-      textDECORATION: ['underline'],
-      textUNDERLINEOFFSET: ['2'],
-      textCOLOR: ['brand-5'],
-    },
-    {
-      textUNDERLINEOFFSET: ['4'],
-      textCOLOR: ['brand-1'],
-    },
-  ],
-  // Primary Solid Button
-  [
-    {
-      alignITEMS: ['center'],
-      bgCOLOR: ['blue-600'],
-      borderCOLOR: ['transparent'],
-      display: ['inline-flex'],
-      justifyCONTENT: ['center'],
-      px: ['6'],
-      py: ['3'],
-      rounded: ['md'],
-      textCOLOR: ['white'],
-      textSIZE: ['base'],
-      transition: ['colors'],
-      transitionDURATION: ['200'],
-    },
-    {
-      bgCOLOR: ['blue-700'],
-    },
-  ],
-  // Secondary Outline Button
-  [
-    {
-      alignITEMS: ['center'],
-      bgCOLOR: ['transparent'],
-      borderCOLOR: ['blue-600'],
-      borderWIDTH: ['2'],
-      display: ['inline-flex'],
-      justifyCONTENT: ['center'],
-      px: ['6'],
-      py: ['3'],
-      rounded: ['md'],
-      textCOLOR: ['blue-600'],
-      textSIZE: ['base'],
-      transition: ['colors'],
-      transitionDURATION: ['200'],
-    },
-    {
-      bgCOLOR: ['blue-50'],
-    },
-  ],
-  [
-    {
-      alignITEMS: ['center'],
-      bgCOLOR: ['black'],
-      borderCOLOR: ['transparent'],
-      borderWIDTH: ['2'],
-      display: ['inline-flex'],
-      justifyCONTENT: ['center'],
-      px: ['6'],
-      py: ['3'],
-      rounded: ['md'],
-      textCOLOR: ['white'],
-      textSIZE: ['base'],
-      transition: ['colors'],
-      transitionDURATION: ['200'],
-    },
-    {
-      bgCOLOR: ['white'],
-      textCOLOR: ['black'],
-      borderCOLOR: ['black'],
-      borderWIDTH: ['2'],
-    },
-  ],
-  [
-    {
-      alignITEMS: ['center'],
-      bgCOLOR: ['transparent'],
-      borderCOLOR: ['black'],
-      borderWIDTH: ['2'],
-      display: ['inline-flex'],
-      justifyCONTENT: ['center'],
-      px: ['6'],
-      py: ['3'],
-      rounded: ['md'],
-      textCOLOR: ['black'],
-      textSIZE: ['base'],
-      transition: ['colors'],
-      transitionDURATION: ['200'],
-    },
-    {
-      textCOLOR: ['myblack'],
-      bgCOLOR: ['slate-100'],
-    },
-  ],
-];
 
 const StyleLinkPanel = ({ node }: BasePanelProps) => {
   if (!isLinkNode(node)) return null;

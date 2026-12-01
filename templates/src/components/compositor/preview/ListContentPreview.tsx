@@ -197,7 +197,7 @@ const ListContentPreview = ({
               Previous
             </button>
             <button
-              className="hover:bg-myblue-dark rounded-r-md border border-myblue bg-myblue px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-r-md border border-myblue bg-myblue px-4 py-2 text-sm font-bold text-white hover:bg-myorange disabled:cursor-not-allowed disabled:opacity-50"
               disabled={currentPage >= totalPages}
               onClick={() => setCurrentPage((prev) => prev + 1)}
             >

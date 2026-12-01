@@ -58,7 +58,7 @@ export const PaneOverlay = (props: PaneOverlayProps) => {
 
   const outlineClass = isSelected
     ? 'outline outline-4 outline-dotted outline-orange-400 outline-offset-2'
-    : 'group-hover:outline group-hover:outline-2 group-hover:outline-dotted group-hover:outline-cyan-500 group-hover:outline-offset-2';
+    : 'outline outline-2 outline-dotted outline-cyan-500 outline-offset-2 opacity-0 group-hover:opacity-100';
 
   return (
     <>

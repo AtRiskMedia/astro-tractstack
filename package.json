@@ -1,6 +1,6 @@
 {
   "name": "astro-tractstack",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "Astro integration for TractStack - the free web press by At Risk Media",
   "type": "module",
   "main": "dist/index.js",
@@ -21,7 +21,7 @@
     "create-tractstack": "bin/create-tractstack.js"
   },
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.dts.json",
+    "build": "vite build && tsc -p tsconfig.dts.json && prettier --write \"**/*.d.ts\"",
     "format": "prettier --write .",
     "dev": "vite build --watch",
     "lint": "prettier --check .",
@@ -68,6 +68,8 @@
       "d3-sankey": "^0.12.3",
       "recharts": "^3.8.1",
       "player.js": "^0.1.0",
+      "tus-js-client": "^4.3.1",
+      "@tanstack/react-virtual": "^3.13.0",
       "tinycolor2": "^1.6.0",
       "html-to-image": "^1.11.13",
       "path-to-regexp": "^8.4.2",
@@ -97,7 +99,6 @@
     }
   },
   "dependencies": {
-    "@calcom/embed-react": "^1.5.3",
     "kleur": "^4.1.5",
     "prompts": "^2.4.2"
   },
@@ -115,6 +116,7 @@
     "@mhsdesign/jit-browser-tailwindcss": "^0.4.2",
     "@nanostores/persistent": "^1.3.4",
     "@nanostores/react": "^1.1.0",
+    "@tanstack/react-virtual": "^3.13.0",
     "@types/d3": "^7.4.3",
     "@types/d3-sankey": "^0.12.5",
     "@types/node": "^22.18.0",
@@ -139,6 +141,7 @@
     "react-dom": "^19.2.3",
     "recharts": "^3.6.0",
     "tinycolor2": "^1.6.0",
+    "tus-js-client": "^4.3.1",
     "typescript": "^6.0.0",
     "ulid": "^3.0.2",
     "vite": "^8.0.0"

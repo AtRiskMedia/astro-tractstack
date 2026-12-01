@@ -344,7 +344,7 @@ const MagicPathBuilder = ({
         hasCompletedBeliefSelections && (
           <div className="mb-4 rounded-lg border bg-white p-4">
             <div className="mb-2 flex items-center">
-              <h4 className="text-md font-bold">Match Across Logic</h4>
+              <h4 className="text-base font-bold">Match Across Logic</h4>
               <span className="ml-2 rounded bg-gray-100 px-2 py-1 text-xs text-gray-500">
                 OR between selected beliefs
               </span>
@@ -471,7 +471,7 @@ const MagicPathBuilder = ({
       {isShowCondition && (
         <div className="mb-4 rounded-lg border bg-white p-4">
           <div className="mb-2 flex items-center">
-            <h4 className="text-md font-bold">Linked Beliefs</h4>
+            <h4 className="text-base font-bold">Linked Beliefs</h4>
             <span className="ml-2 flex items-center rounded bg-gray-100 px-2 py-1 text-xs text-gray-500">
               <LinkIcon className="mr-1 h-3 w-3" />
               Unset together

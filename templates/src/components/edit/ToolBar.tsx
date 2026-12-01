@@ -37,7 +37,7 @@ const AddElementsPanel = ({
           className={`rounded px-3 py-1.5 text-sm font-bold transition-colors ${
             currentToolAddMode === mode
               ? 'bg-myblue text-white'
-              : 'border border-gray-200 bg-white text-myblue hover:bg-myblue/10'
+              : 'border border-gray-200 bg-white text-myblue hover:bg-myblue hover:bg-opacity-10'
           }`}
         >
           {toolAddModeTitles[mode]}

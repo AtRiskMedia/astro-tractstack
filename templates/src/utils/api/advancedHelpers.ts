@@ -29,6 +29,8 @@ export function convertToLocalState(
       googleOauthClientId: '',
       googleOauthClientSecret: '',
       googleCalendarId: '',
+      bunnyApiKey: '',
+      bunnyLibraryId: '',
       adminEmail: '',
       adminEmailName: '',
     };
@@ -53,6 +55,8 @@ export function convertToLocalState(
     googleOauthClientId: '',
     googleOauthClientSecret: '',
     googleCalendarId: '',
+    bunnyApiKey: '',
+    bunnyLibraryId: '',
     adminEmail: '',
     adminEmailName: '',
   };
@@ -120,6 +124,15 @@ export function convertToBackendFormat(
   }
   if (state.googleCalendarId?.trim()) {
     request.GOOGLE_CALENDAR_ID = state.googleCalendarId.trim();
+  }
+
+  if (state.bunnyApiKey?.trim()) {
+    request.BUNNY_API_KEY = state.bunnyApiKey.trim();
+  }
+  // Sent only when the admin changed the library picker, so that unrelated
+  // advanced saves never make the backend call Bunny.
+  if (state.bunnyLibraryId?.trim()) {
+    request.BUNNY_LIBRARY_ID = state.bunnyLibraryId.trim();
   }
 
   return request;
@@ -191,6 +204,13 @@ export function validateAdvancedConfig(
       errors.userSetupWebhooks =
         'You must confirm webhooks are configured to ensure synchronization.';
     }
+  }
+
+  if (
+    state.bunnyLibraryId?.trim() &&
+    !/^[0-9]+$/.test(state.bunnyLibraryId.trim())
+  ) {
+    errors.bunnyLibraryId = 'Choose a library from the list';
   }
 
   if (state.adminPassword && state.adminPassword.length < 8) {
