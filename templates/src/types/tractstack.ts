@@ -321,6 +321,9 @@ export interface AdvancedConfigStatus {
   youtubePrivacyAccepted: boolean;
   // The connected channel; its fields are empty strings when none is stored.
   youtubeChannel: YouTubeChannelStatus;
+  // When the imported YouTube videos will be deleted because access to the
+  // channel is gone (RFC 3339); empty while no deletion is pending.
+  youtubePurgeAt: string;
 }
 
 export interface YouTubeChannelStatus {

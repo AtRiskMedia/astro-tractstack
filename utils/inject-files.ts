@@ -57,6 +57,10 @@ export async function injectTemplateFiles(
       dest: 'src/constants/bunnyVideo.ts',
     },
     {
+      src: resolve('../templates/src/constants/youtubeVideo.ts'),
+      dest: 'src/constants/youtubeVideo.ts',
+    },
+    {
       src: resolve('../templates/src/constants/spanTypes.ts'),
       dest: 'src/constants/spanTypes.ts',
     },
@@ -626,6 +630,10 @@ export async function injectTemplateFiles(
       src: resolve('../templates/src/stores/bunny.ts'),
       dest: 'src/stores/bunny.ts',
     },
+    {
+      src: resolve('../templates/src/stores/youtube.ts'),
+      dest: 'src/stores/youtube.ts',
+    },
 
     // Compositor stores
     {
@@ -845,6 +853,10 @@ export async function injectTemplateFiles(
       dest: 'src/utils/api/bunnyConfig.ts',
     },
     {
+      src: resolve('../templates/src/utils/api/youtubeConfig.ts'),
+      dest: 'src/utils/api/youtubeConfig.ts',
+    },
+    {
       src: resolve('../templates/src/utils/api/advancedHelpers.ts'),
       dest: 'src/utils/api/advancedHelpers.ts',
     },
@@ -943,6 +955,10 @@ export async function injectTemplateFiles(
       dest: 'src/pages/storykeep/transcripts.astro',
     },
     {
+      src: resolve('../templates/src/pages/storykeep/youtube.astro'),
+      dest: 'src/pages/storykeep/youtube.astro',
+    },
+    {
       src: resolve('../templates/src/pages/maint.astro'),
       dest: 'src/pages/maint.astro',
     },
@@ -989,6 +1005,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/pages/api/bunny/getVideos.ts'),
       dest: 'src/pages/api/bunny/getVideos.ts',
+    },
+    {
+      src: resolve('../templates/src/pages/api/youtube/getVideos.ts'),
+      dest: 'src/pages/api/youtube/getVideos.ts',
     },
     {
       src: resolve('../templates/src/pages/api/shopify/createCart.ts'),
@@ -1432,6 +1452,12 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/storykeep/Dashboard_YouTube.tsx'
+      ),
+      dest: 'src/components/storykeep/Dashboard_YouTube.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/storykeep/shopify/ShopifyDashboard.tsx'
       ),
       dest: 'src/components/storykeep/shopify/ShopifyDashboard.tsx',
@@ -1713,6 +1739,18 @@ export async function injectTemplateFiles(
         '../templates/src/components/storykeep/controls/content/BunnyLibraryTable.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/BunnyLibraryTable.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/YouTubeLookupTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/YouTubeLookupTable.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/YouTubeImportedTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/YouTubeImportedTable.tsx',
     },
     {
       src: resolve(

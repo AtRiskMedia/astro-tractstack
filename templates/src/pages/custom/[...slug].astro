@@ -37,10 +37,7 @@ const MIME_TYPES: Record<string, string> = {
 
 const { slug } = Astro.params;
 
-const isMultiTenant = import.meta.env.PUBLIC_ENABLE_MULTI_TENANT === 'true';
-const tenant = isMultiTenant
-  ? (await resolveTenantId(Astro.request)).id
-  : import.meta.env.PUBLIC_TENANTID || 'default';
+const tenant = (await resolveTenantId(Astro.request)).id;
 
 const baseServerPath = import.meta.env.PRIVATE_GO_BACKEND_PATH;
 if (!baseServerPath) {

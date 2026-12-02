@@ -1,0 +1,89 @@
+import type { FieldDefinition } from '@/types/tractstack';
+
+// knownResources category holding one resource per imported YouTube video.
+export const YOUTUBE_VIDEO_CATEGORY = 'youtube-video';
+
+// Schema written to knownResources by the YouTube area CONFIG step.
+// Every field later YouTube features need is defined here, up front.
+export const YOUTUBE_VIDEO_SCHEMA: Record<string, FieldDefinition> = {
+  videoId: { type: 'string', optional: false },
+  youtubeData: { type: 'string', optional: false },
+  publishedAt: { type: 'date', optional: false },
+  durationSeconds: { type: 'number', optional: false },
+  thumbnailUrl: { type: 'string', optional: false },
+  embeddable: { type: 'boolean', optional: false, defaultValue: true },
+  privacyStatus: { type: 'string', optional: false, defaultValue: 'public' },
+  liveStatus: { type: 'string', optional: true, defaultValue: 'none' },
+  removedOnYouTube: { type: 'boolean', optional: true, defaultValue: false },
+  isShort: { type: 'boolean', optional: true, defaultValue: false },
+  featured: { type: 'boolean', optional: true, defaultValue: false },
+  group: { type: 'string', optional: true },
+  sortOrder: { type: 'number', optional: true },
+  playlist: {
+    type: 'string',
+    optional: true,
+    belongsToCategory: 'youtube-playlist',
+  },
+  startSeconds: { type: 'number', optional: true },
+};
+
+// Fields the backend owns on a youtube-video resource: the video id and
+// everything kept in step with YouTube. The editor shows them read-only; the
+// backend ignores any change to them. The title and the slug are read-only
+// too. The one-liner and the remaining fields are the owner's.
+export const YOUTUBE_VIDEO_READONLY_FIELDS: string[] = [
+  'videoId',
+  'youtubeData',
+  'publishedAt',
+  'durationSeconds',
+  'thumbnailUrl',
+  'embeddable',
+  'privacyStatus',
+  'liveStatus',
+  'removedOnYouTube',
+];
+
+// The kinds the lookup list can be narrowed to.
+export const YOUTUBE_LOOKUP_FILTERS: { id: string; name: string }[] = [
+  { id: 'all', name: 'All' },
+  { id: 'long', name: 'Videos' },
+  { id: 'short', name: 'Shorts' },
+  { id: 'live', name: 'Live' },
+  { id: 'upcoming', name: 'Upcoming' },
+  { id: 'unlisted', name: 'Unlisted' },
+];
+
+// How many of the newest uploads "Import latest" offers to import.
+export const YOUTUBE_IMPORT_LATEST_COUNTS: number[] = [5, 10, 25, 50];
+
+// Where an owner turns embedding back on, in YouTube Studio's own labels.
+export const YOUTUBE_EMBEDDING_HINT =
+  'To turn embedding on: YouTube Studio → Content → Details → Show more → Allow embedding.';
+
+// Formats a publish date stored as unix seconds.
+export function formatYouTubeDate(seconds: unknown): string {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0)
+    return '-';
+  return new Date(seconds * 1000).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+// The badges a video row shows, in YouTube's own words.
+export function youtubeBadgeLabels(video: {
+  isShort?: unknown;
+  liveStatus?: unknown;
+  privacyStatus?: unknown;
+  embeddable?: unknown;
+}): string[] {
+  const labels: string[] = [];
+  if (video.isShort === true) labels.push('Short');
+  if (video.liveStatus === 'live') labels.push('Live');
+  if (video.liveStatus === 'upcoming') labels.push('Upcoming');
+  if (video.privacyStatus === 'unlisted') labels.push('Unlisted');
+  if (video.privacyStatus === 'private') labels.push('Private');
+  if (video.embeddable === false) labels.push('Embedding off');
+  return labels;
+}

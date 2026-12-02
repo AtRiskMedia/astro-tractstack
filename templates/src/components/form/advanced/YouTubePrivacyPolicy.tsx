@@ -104,8 +104,10 @@ export default function YouTubePrivacyPolicy({
           .
         </li>
         <li>
-          Once access is removed, the stored video information is deleted from
-          this site within 30 days.
+          When the site owner disconnects the channel, the stored channel and
+          video information is deleted from this site immediately. If access is
+          revoked on the Google security settings page instead, it is deleted
+          within 30 days.
         </li>
       </ul>
       <p style={paragraphStyle}>

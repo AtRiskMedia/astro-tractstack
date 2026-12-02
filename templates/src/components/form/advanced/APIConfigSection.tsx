@@ -291,11 +291,15 @@ export default function APIConfigSection({
   // The channel is still stored but its tokens are gone: Google revoked the grant.
   const youtubeReconnectRequired =
     youtubeChannelStored && status?.youtubeRefreshTokenSet !== true;
-  // Connected, but the privacy policy acceptance was switched off.
-  const youtubeNotAccepted =
-    youtubeChannelStored &&
-    status?.youtubeRefreshTokenSet === true &&
-    status?.youtubePrivacyAccepted !== true;
+  // The date the imported videos are deleted, once access to the channel was
+  // removed at Google.
+  const youtubePurgeDate = status?.youtubePurgeAt
+    ? new Date(status.youtubePurgeAt).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    : '';
   const youtubeCredentialsSaved = Boolean(
     googleClientIDConfigured && googleClientSecretConfigured
   );
@@ -333,7 +337,8 @@ export default function APIConfigSection({
     resend: Boolean(resendKeyConfigured),
     google: Boolean(googleClientIDConfigured || googleClientSecretConfigured),
     calendar: Boolean(googleCalendarConfigured || googleHasSync),
-    youtube: youtubeChannelStored || youtubePrivacyAccepted,
+    youtube:
+      youtubeChannelStored || youtubePrivacyAccepted || youtubePurgeDate !== '',
   };
   const isSectionOpen = (key: string) =>
     sectionSet[key] || openSections[key] === true;
@@ -346,13 +351,6 @@ export default function APIConfigSection({
       return (
         <span className="ml-2 inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">
           ✓ Connected
-        </span>
-      );
-    }
-    if (youtubeNotAccepted) {
-      return (
-        <span className="ml-2 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
-          Privacy policy not accepted
         </span>
       );
     }
@@ -436,6 +434,12 @@ export default function APIConfigSection({
   };
 
   const handleYouTubeDisconnect = async () => {
+    const confirmed = window.confirm(
+      'Disconnect YouTube?\n\nEVERY YOUTUBE VIDEO IMPORTED INTO THIS SITE WILL BE DELETED FROM THIS SITE NOW, together with its group, featured and other settings here. Pages that show these videos will stop showing them.\n\nThis cannot be undone. Nothing changes on YouTube.'
+    );
+    if (!confirmed) {
+      return;
+    }
     setIsYouTubeDisconnecting(true);
     try {
       const response = await fetch(
@@ -1390,24 +1394,39 @@ export default function APIConfigSection({
                       Optional. Connects one YouTube channel to this site,
                       read-only. Uses the Google OAuth client above.
                     </p>
-                    <div>
-                      <BooleanToggle
-                        label="I accept the YouTube privacy policy for this site"
-                        description="Required. YouTube stays off until this is on. While a channel is connected, the policy is shown on this site's privacy page."
-                        value={state.youtubePrivacyAccepted}
-                        onChange={(value) =>
-                          updateField('youtubePrivacyAccepted', value)
-                        }
-                        required={true}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setIsYouTubePolicyOpen(true)}
-                        className="mt-2 text-xs font-bold text-gray-900 underline hover:text-gray-700"
-                      >
-                        Read the privacy policy
-                      </button>
-                    </div>
+                    {youtubeChannelStored ? (
+                      <p className="text-xs text-gray-700">
+                        <span className="font-bold text-gray-900">
+                          Privacy policy accepted.
+                        </span>{' '}
+                        <button
+                          type="button"
+                          onClick={() => setIsYouTubePolicyOpen(true)}
+                          className="font-bold text-gray-900 underline hover:text-gray-700"
+                        >
+                          Read the privacy policy
+                        </button>
+                      </p>
+                    ) : (
+                      <div>
+                        <BooleanToggle
+                          label="I accept the YouTube privacy policy for this site"
+                          description="Required to connect. While a channel is connected, the policy is shown on this site's privacy page."
+                          value={state.youtubePrivacyAccepted}
+                          onChange={(value) =>
+                            updateField('youtubePrivacyAccepted', value)
+                          }
+                          required={true}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setIsYouTubePolicyOpen(true)}
+                          className="mt-2 text-xs font-bold text-gray-900 underline hover:text-gray-700"
+                        >
+                          Read the privacy policy
+                        </button>
+                      </div>
+                    )}
                     {youtubeConnectError && (
                       <div className="rounded-md border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-800">
                         {youtubeConnectError}
@@ -1437,6 +1456,15 @@ export default function APIConfigSection({
                             youtube.com/channel/{youtubeChannel.id}
                           </a>
                         </div>
+                      </div>
+                    )}
+                    {youtubePurgeDate && (
+                      <div className="rounded-md border-2 border-red-300 bg-red-50 p-3 text-sm font-bold text-red-800">
+                        Every YouTube video imported into this site will be
+                        deleted from this site on {youtubePurgeDate}, because
+                        Google no longer accepts this site's access to the
+                        channel. Click Connect YouTube before then to keep them.
+                        Nothing changes on YouTube.
                       </div>
                     )}
                     {youtubeReconnectRequired && (

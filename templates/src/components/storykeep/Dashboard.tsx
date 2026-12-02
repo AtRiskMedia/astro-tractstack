@@ -102,6 +102,15 @@ export default function StoryKeepDashboard({
               },
             ]
           : []),
+        ...(currentBrandConfig?.HAS_YOUTUBE
+          ? [
+              {
+                id: 'youtube',
+                name: 'YouTube',
+                current: activeTab === 'youtube',
+              },
+            ]
+          : []),
         ...(role === 'admin' || role === 'editor'
           ? [
               {
