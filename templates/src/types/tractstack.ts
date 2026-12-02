@@ -201,6 +201,7 @@ export interface BrandConfig {
   HAS_AAI?: boolean;
   HAS_SHOPIFY?: boolean;
   HAS_BUNNY?: boolean;
+  HAS_YOUTUBE?: boolean;
   SHOW_SHOPIFY_HELPER?: boolean;
   SHOPIFY_ADMIN_SLUG?: string;
   USER_SETUP_WEBHOOKS?: boolean;
@@ -315,6 +316,17 @@ export interface AdvancedConfigStatus {
   bunnyLibraryId: string;
   bunnyLibraryName: string;
   bunnyReadOnlyKeySet: boolean;
+  hasYouTube: boolean;
+  youtubeRefreshTokenSet: boolean;
+  youtubePrivacyAccepted: boolean;
+  // The connected channel; its fields are empty strings when none is stored.
+  youtubeChannel: YouTubeChannelStatus;
+}
+
+export interface YouTubeChannelStatus {
+  id: string;
+  title: string;
+  avatar: string;
 }
 
 export interface AdvancedConfigState {
@@ -335,6 +347,8 @@ export interface AdvancedConfigState {
   googleOauthClientId: string;
   googleOauthClientSecret: string;
   googleCalendarId: string;
+  // The owner's acceptance of the YouTube privacy policy; YouTube stays off without it.
+  youtubePrivacyAccepted: boolean;
   bunnyApiKey: string;
   // Holds a library id only when the admin changed the picker; empty keeps the stored one.
   bunnyLibraryId: string;
@@ -357,6 +371,7 @@ export interface AdvancedConfigUpdateRequest {
   GOOGLE_OAUTH_CLIENT_ID?: string;
   GOOGLE_OAUTH_CLIENT_SECRET?: string;
   GOOGLE_CALENDAR_ID?: string;
+  YOUTUBE_PRIVACY_ACCEPTED?: boolean;
   BUNNY_API_KEY?: string;
   BUNNY_LIBRARY_ID?: string;
 }

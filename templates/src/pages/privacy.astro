@@ -1,5 +1,20 @@
 ---
+import { getBrandConfig } from '@/utils/api/brandConfig';
+import YouTubePrivacyPolicy from '@/components/form/advanced/YouTubePrivacyPolicy';
+
 const effectiveDate = '2026-05-03';
+
+const tenantId =
+  Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
+
+// The YouTube statement below is shown only while a YouTube channel is connected.
+let hasYouTube = false;
+try {
+  const brandConfig = await getBrandConfig(tenantId);
+  hasYouTube = brandConfig.HAS_YOUTUBE === true;
+} catch {
+  hasYouTube = false;
+}
 ---
 
 <!doctype html>
@@ -73,6 +88,8 @@ const effectiveDate = '2026-05-03';
         The consent signal sent during session handshake can be present, denied,
         or unknown depending on client state.
       </p>
+
+      {hasYouTube && <YouTubePrivacyPolicy />}
 
       <h2>Contact</h2>
       <p>

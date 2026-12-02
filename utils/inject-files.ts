@@ -1304,6 +1304,12 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/form/advanced/YouTubePrivacyPolicy.tsx'
+      ),
+      dest: 'src/components/form/advanced/YouTubePrivacyPolicy.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/form/advanced/SiteUserManagementSection.tsx'
       ),
       dest: 'src/components/form/advanced/SiteUserManagementSection.tsx',

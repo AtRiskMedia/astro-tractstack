@@ -29,6 +29,7 @@ export function convertToLocalState(
       googleOauthClientId: '',
       googleOauthClientSecret: '',
       googleCalendarId: '',
+      youtubePrivacyAccepted: false,
       bunnyApiKey: '',
       bunnyLibraryId: '',
       adminEmail: '',
@@ -55,6 +56,7 @@ export function convertToLocalState(
     googleOauthClientId: '',
     googleOauthClientSecret: '',
     googleCalendarId: '',
+    youtubePrivacyAccepted: status.youtubePrivacyAccepted === true,
     bunnyApiKey: '',
     bunnyLibraryId: '',
     adminEmail: '',
@@ -110,6 +112,10 @@ export function convertToBackendFormat(
 
   if (state.userSetupWebhooks !== undefined) {
     request.USER_SETUP_WEBHOOKS = state.userSetupWebhooks;
+  }
+
+  if (state.youtubePrivacyAccepted !== undefined) {
+    request.YOUTUBE_PRIVACY_ACCEPTED = state.youtubePrivacyAccepted;
   }
 
   if (state.resendApiKey?.trim()) {
