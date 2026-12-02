@@ -4,6 +4,7 @@ import SwatchIcon from '@heroicons/react/24/outline/SwatchIcon';
 import SquaresPlusIcon from '@heroicons/react/24/outline/SquaresPlusIcon';
 import DocumentIcon from '@heroicons/react/24/outline/DocumentIcon';
 import PaintBrushIcon from '@heroicons/react/24/outline/PaintBrushIcon';
+import CodeBracketIcon from '@heroicons/react/24/outline/CodeBracketIcon';
 import { NodesContext, getCtx } from '@/stores/nodes';
 import { cloneDeep } from '@/utils/helpers';
 import { hasAssemblyAIStore } from '@/stores/storykeep';
@@ -200,6 +201,22 @@ const AddPaneNewPanel = ({
       </button>
     );
 
+    const codeHookButton = !isTemplate && (
+      <button
+        key="codehook"
+        onClick={() => setParentMode(PaneAddMode.CODEHOOK, false)}
+        className="group relative flex flex-col items-center justify-center rounded-xl border-2 border-gray-200 bg-white p-6 transition-all duration-200 hover:border-cyan-500 hover:shadow-md"
+      >
+        <div className="mb-3 rounded-full bg-cyan-50 p-3 text-cyan-600 hover:bg-cyan-100 hover:text-cyan-700">
+          <CodeBracketIcon className="h-8 w-8" />
+        </div>
+        <h4 className="text-base font-bold text-gray-800">Code Hook</h4>
+        <p className="mt-1 text-center text-xs text-gray-500">
+          Add a ready-made block: content lists, videos, products and more.
+        </p>
+      </button>
+    );
+
     const standardLayoutButton = hasAssemblyAI && (
       <button
         key="standard"
@@ -263,12 +280,14 @@ const AddPaneNewPanel = ({
           gridLayoutButton,
           designLibraryButton,
           standardLayoutButton,
+          codeHookButton,
         ]
       : [
           standardLayoutButton,
           designLibraryButton,
           creativeDesignButton,
           gridLayoutButton,
+          codeHookButton,
         ];
 
     return (

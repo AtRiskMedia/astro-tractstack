@@ -9,4 +9,6 @@ export const availableCodeHookIds: string[] = [
   'epinet',
   'shopify-product-grid',
   'shopify-service-list',
+  'youtube-video-grid',
+  'youtube-single',
 ];

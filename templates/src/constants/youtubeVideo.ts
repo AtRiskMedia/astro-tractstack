@@ -87,3 +87,18 @@ export function youtubeBadgeLabels(video: {
   if (video.embeddable === false) labels.push('Embedding off');
   return labels;
 }
+
+// Whether a youtube-video resource can be shown and played on the site. A
+// video YouTube no longer returns, one with embedding turned off and a private
+// one cannot. Every YouTube view and the editor's video picker use this rule.
+export function isYouTubeVideoPlayable(
+  optionsPayload: Record<string, unknown> | null | undefined
+): boolean {
+  if (!optionsPayload) return false;
+  if (typeof optionsPayload.videoId !== 'string' || !optionsPayload.videoId)
+    return false;
+  if (optionsPayload.removedOnYouTube === true) return false;
+  if (optionsPayload.embeddable === false) return false;
+  if (optionsPayload.privacyStatus === 'private') return false;
+  return true;
+}

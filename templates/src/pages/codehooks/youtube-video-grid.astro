@@ -1,0 +1,24 @@
+---
+export const partial = true;
+import YouTubeVideoGrid from '@/custom/youtube/YouTubeVideoGrid';
+import {
+  parseCodeHookBladeContext,
+  resolveCodeHookResources,
+} from '@/lib/codeHookHelper';
+
+const { tenantId, paneId, optionsStr, options } = parseCodeHookBladeContext(
+  Astro.url.searchParams
+);
+const resources = await resolveCodeHookResources(
+  tenantId,
+  optionsStr,
+  'youtube-video-grid'
+);
+---
+
+<YouTubeVideoGrid
+  options={options}
+  resources={resources}
+  paneId={paneId}
+  client:only="react"
+/>

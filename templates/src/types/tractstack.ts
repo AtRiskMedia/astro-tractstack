@@ -202,6 +202,7 @@ export interface BrandConfig {
   HAS_SHOPIFY?: boolean;
   HAS_BUNNY?: boolean;
   HAS_YOUTUBE?: boolean;
+  HAS_YOUTUBE_CHANNEL?: boolean;
   SHOW_SHOPIFY_HELPER?: boolean;
   SHOPIFY_ADMIN_SLUG?: string;
   USER_SETUP_WEBHOOKS?: boolean;

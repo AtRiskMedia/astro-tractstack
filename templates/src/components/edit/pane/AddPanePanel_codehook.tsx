@@ -12,6 +12,7 @@ import {
 } from '@/stores/storykeep';
 import { getCtx } from '@/stores/nodes';
 import { findUniqueSlug } from '@/utils/helpers';
+import { youtubeCodeHookDefaultOptions } from '@/utils/youtubeViews';
 import { PaneAddMode, type TemplatePane } from '@/types/compositorTypes';
 
 interface AddPaneCodeHookPanelProps {
@@ -36,6 +37,7 @@ const AddPaneCodeHookPanel = ({
   const $contentMap = useStore(fullContentMapStore);
   const brandConfig = useStore(brandConfigStore);
   const hasShopify = brandConfig?.HAS_SHOPIFY === true;
+  const hasYouTube = brandConfig?.HAS_YOUTUBE === true;
 
   const existingSlugs = $contentMap
     .filter((item) => ['Pane', 'StoryFragment'].includes(item.type))
@@ -55,6 +57,9 @@ const AddPaneCodeHookPanel = ({
     ) {
       return false;
     }
+    if (hookName.startsWith('youtube-') && !hasYouTube) {
+      return false;
+    }
     if (hookName === 'get-crafting' && !isSandboxMode) {
       return false;
     }
@@ -71,7 +76,7 @@ const AddPaneCodeHookPanel = ({
           );
 
     return hooks.filter(isHookVisibleInPicker);
-  }, [availableCodeHooks, query, hasShopify, isSandboxMode]);
+  }, [availableCodeHooks, query, hasShopify, hasYouTube, isSandboxMode]);
 
   // Create collection for Ark UI Combobox
   const collection = useMemo(() => {
@@ -106,6 +111,7 @@ const AddPaneCodeHookPanel = ({
     if (!isHookAvailable(selected)) return;
 
     const ctx = getCtx();
+    const youtubeOptions = youtubeCodeHookDefaultOptions(selected);
     const template: TemplatePane = {
       id: ulid(),
       nodeType: 'Pane',
@@ -130,6 +136,9 @@ const AddPaneCodeHookPanel = ({
               }),
             },
           }
+        : {}),
+      ...(youtubeOptions !== null
+        ? { codeHookPayload: { options: youtubeOptions } }
         : {}),
     };
     const targetId =

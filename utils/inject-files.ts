@@ -857,6 +857,14 @@ export async function injectTemplateFiles(
       dest: 'src/utils/api/youtubeConfig.ts',
     },
     {
+      src: resolve('../templates/src/utils/youtubeViews.ts'),
+      dest: 'src/utils/youtubeViews.ts',
+    },
+    {
+      src: resolve('../templates/src/hooks/useImportedYouTubeVideos.ts'),
+      dest: 'src/hooks/useImportedYouTubeVideos.ts',
+    },
+    {
       src: resolve('../templates/src/utils/api/advancedHelpers.ts'),
       dest: 'src/utils/api/advancedHelpers.ts',
     },
@@ -1833,6 +1841,18 @@ export async function injectTemplateFiles(
 
     // CodeHook Blades (partial routes; core hooks overwritable)
     {
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubeVideoGridSetup.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubeVideoGridSetup.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubeSingleSetup.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubeSingleSetup.tsx',
+    },
+    {
       src: resolve('../templates/src/pages/codehooks/featured-article.astro'),
       dest: 'src/pages/codehooks/featured-article.astro',
     },
@@ -2754,6 +2774,21 @@ export async function injectTemplateFiles(
       dest: 'src/custom/shopify/NativeBookingCalendar.tsx',
       protected: true,
     },
+    {
+      src: resolve('../templates/custom/youtube/YouTubeEmbed.tsx'),
+      dest: 'src/custom/youtube/YouTubeEmbed.tsx',
+      protected: true,
+    },
+    {
+      src: resolve('../templates/custom/youtube/YouTubeVideoGrid.tsx'),
+      dest: 'src/custom/youtube/YouTubeVideoGrid.tsx',
+      protected: true,
+    },
+    {
+      src: resolve('../templates/custom/youtube/YouTubeSingle.tsx'),
+      dest: 'src/custom/youtube/YouTubeSingle.tsx',
+      protected: true,
+    },
 
     // CodeHook manifest (frontend capability list; hand-maintained, protected)
     {
@@ -2779,6 +2814,16 @@ export async function injectTemplateFiles(
         '../templates/src/pages/codehooks/shopify-service-list.astro'
       ),
       dest: 'src/pages/codehooks/shopify-service-list.astro',
+      protected: true,
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/youtube-video-grid.astro'),
+      dest: 'src/pages/codehooks/youtube-video-grid.astro',
+      protected: true,
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/youtube-single.astro'),
+      dest: 'src/pages/codehooks/youtube-single.astro',
       protected: true,
     },
 
