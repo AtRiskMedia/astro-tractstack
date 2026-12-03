@@ -24,7 +24,7 @@ if (authCheck) {
 // Fetch configuration early to check enablement
 const brandConfig = await getBrandConfig(tenantId);
 
-if (!brandConfig.HAS_BUNNY) {
+if (!brandConfig.FEATURE_VIDEO) {
   return Astro.redirect('/storykeep');
 }
 
@@ -69,6 +69,7 @@ try {
         client:only="react"
         brandConfig={brandConfig}
         fullContentMap={fullContentMap}
+        isAdmin={userIsAdmin}
       />
     </div>
   </main>

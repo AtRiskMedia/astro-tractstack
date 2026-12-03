@@ -18,7 +18,8 @@ const YouTubeLiveSetup = () => {
   // That changes while the editor is open, so it is read again as the page
   // itself does, not only taken from when the editor was loaded.
   const [tracking, setTracking] = useState(
-    brandConfig?.HAS_YOUTUBE_LIVE === true
+    brandConfig?.FEATURE_YOUTUBE === true &&
+      brandConfig?.HAS_YOUTUBE_LIVE === true
   );
   // Whether the owner has Track live broadcasts on; null until it is known.
   const [switchOn, setSwitchOn] = useState<boolean | null>(null);
@@ -27,13 +28,18 @@ const YouTubeLiveSetup = () => {
     const refresh = async () => {
       const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
       try {
-        const [current, settings] = await Promise.all([
-          getBrandConfig(tenantId),
-          getYouTubeSettings(tenantId),
-        ]);
+        const current = await getBrandConfig(tenantId);
+        // The settings are the YouTube feature's; with it off the pane shows
+        // nothing and there is no switch to report on.
+        const settings =
+          current.FEATURE_YOUTUBE === true
+            ? await getYouTubeSettings(tenantId)
+            : null;
         if (cancelled) return;
-        setTracking(current.HAS_YOUTUBE_LIVE === true);
-        setSwitchOn(settings.trackBroadcasts);
+        setTracking(
+          current.FEATURE_YOUTUBE === true && current.HAS_YOUTUBE_LIVE === true
+        );
+        setSwitchOn(settings ? settings.trackBroadcasts : null);
       } catch (error) {
         // The last known answer stays until the next one arrives.
       }

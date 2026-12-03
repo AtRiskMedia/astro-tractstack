@@ -1,6 +1,6 @@
 ---
 import Layout from '@/layouts/Layout.astro';
-import Cart from '@/custom/shopify/Cart';
+import Cart from '@/components/shopify/Cart';
 import { getHeaderResources } from '@/lib/resources';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 
@@ -8,7 +8,7 @@ const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
 
 const brandConfig = await getBrandConfig(tenantId);
-if (!brandConfig.HAS_SHOPIFY) {
+if (!brandConfig.FEATURE_STORE && !brandConfig.FEATURE_BOOKINGS) {
   return Astro.redirect('/storykeep');
 }
 
@@ -22,7 +22,10 @@ const resources = await getHeaderResources(tenantId, resourceCategories);
       resources={resources}
       allowRemote={brandConfig?.SCHEDULING?.allowRemote || false}
       remoteOnly={brandConfig?.SCHEDULING?.remoteOnly || false}
-      embedded={true}
+      features={{
+        store: brandConfig.FEATURE_STORE === true,
+        bookings: brandConfig.FEATURE_BOOKINGS === true,
+      }}
       client:only="react"
     />
   </main>

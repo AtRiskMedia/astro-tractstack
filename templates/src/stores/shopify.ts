@@ -1,5 +1,6 @@
 import { atom, map, onMount } from 'nanostores';
 import { persistentAtom } from '@nanostores/persistent';
+import type { FieldDefinition } from '@/types/tractstack';
 
 export interface ShopifyVariant {
   id: string;
@@ -103,6 +104,16 @@ export type CartState = (typeof CART_STATES)[keyof typeof CART_STATES];
 
 export const isShopifyHandoff = atom<boolean>(false);
 export const shopifyActiveTabStore = atom<string>('dashboards');
+export const bookingsActiveTabStore = atom<string>('dashboards');
+
+// The field of the 'product' resource type that binds a product to a service.
+// It exists only while there is a 'service' resource type, so whichever of the
+// Shopify and Bookings areas is set up second adds it.
+export const PRODUCT_SERVICE_BOUND_FIELD: FieldDefinition = {
+  type: 'string',
+  optional: true,
+  belongsToCategory: 'service',
+};
 
 export const shopifyData = atom<{
   products: ShopifyProduct[];

@@ -5,20 +5,25 @@ import {
   parseCodeHookBladeContext,
   resolveCodeHookResources,
 } from '@/lib/codeHookHelper';
+import { getFeatureFlags } from '@/lib/featureFlags';
 
 const { tenantId, paneId, optionsStr, options } = parseCodeHookBladeContext(
   Astro.url.searchParams
 );
-const resources = await resolveCodeHookResources(
-  tenantId,
-  optionsStr,
-  'youtube-video-grid'
-);
+// With YouTube switched off the pane shows nothing.
+const { youtubeViews } = await getFeatureFlags(tenantId);
+const resources = youtubeViews
+  ? await resolveCodeHookResources(tenantId, optionsStr, 'youtube-video-grid')
+  : [];
 ---
 
-<YouTubeVideoGrid
-  options={options}
-  resources={resources}
-  paneId={paneId}
-  client:only="react"
-/>
+{
+  youtubeViews && (
+    <YouTubeVideoGrid
+      options={options}
+      resources={resources}
+      paneId={paneId}
+      client:only="react"
+    />
+  )
+}

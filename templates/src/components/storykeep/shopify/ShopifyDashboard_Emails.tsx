@@ -5,7 +5,18 @@ import {
 } from '@/utils/api/emailHelpers';
 import EmailBuilder from '../email-builder/EmailBuilder';
 
-export default function ShopifyDashboard_Emails() {
+interface ShopifyDashboardEmailsProps {
+  // The area the tab is in. The backend keeps the booking mails and the
+  // orphaned-payment alert in one category; each area shows its own.
+  feature: 'store' | 'bookings';
+}
+
+const COMMERCE_CATEGORY = 'shopify';
+const BOOKING_TEMPLATE_PREFIX = 'booking-';
+
+export default function ShopifyDashboard_Emails({
+  feature,
+}: ShopifyDashboardEmailsProps) {
   const [templates, setTemplates] = useState<
     Record<string, EmailTemplateListEntry[]>
   >({});
@@ -59,16 +70,32 @@ export default function ShopifyDashboard_Emails() {
     );
   }
 
+  const groups = Object.entries(templates)
+    .map(([category, entries]) =>
+      category === COMMERCE_CATEGORY
+        ? {
+            category,
+            title: feature === 'bookings' ? 'Bookings' : 'Store',
+            entries: entries.filter(
+              (entry) =>
+                entry.name.startsWith(BOOKING_TEMPLATE_PREFIX) ===
+                (feature === 'bookings')
+            ),
+          }
+        : { category, title: category, entries }
+    )
+    .filter((group) => group.entries.length > 0);
+
   return (
     <div className="space-y-8">
-      {Object.entries(templates).map(([category, entries]) => (
+      {groups.map(({ category, title, entries }) => (
         <div
           key={category}
           className="rounded-lg border border-gray-200 bg-white"
         >
           <div className="border-b border-gray-200 bg-gray-50 px-4 py-3">
             <h3 className="text-sm font-bold capitalize text-gray-900">
-              {category}
+              {title}
             </h3>
           </div>
           <ul className="divide-y divide-gray-200">

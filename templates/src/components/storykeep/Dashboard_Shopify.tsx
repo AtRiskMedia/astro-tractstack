@@ -6,6 +6,7 @@ import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import {
   shopifyStatus,
   shopifyActiveTabStore,
+  PRODUCT_SERVICE_BOUND_FIELD,
   type ShopifyProduct,
 } from '@/stores/shopify';
 import ResourceForm from './controls/content/ResourceForm';
@@ -17,16 +18,12 @@ import {
   getResourcesByCategory,
 } from '@/utils/api/resourceConfig';
 import { convertToLocalState } from '@/utils/api/brandHelpers';
-import BooleanToggle from '@/components/form/BooleanToggle';
 import type { BrandConfig, BrandConfigState } from '@/types/tractstack';
 import type { ResourceNode } from '@/types/compositorTypes';
 import type { ResourceConfig } from '@/types/tractstack';
 import ShopifyDashboard from './shopify/ShopifyDashboard';
 import ShopifyDashboard_Products from './shopify/ShopifyDashboard_Products';
-import ShopifyDashboard_Services from './shopify/ShopifyDashboard_Services';
-import ShopifyDashboard_Schedule from './shopify/ShopifyDashboard_Schedule';
 import ShopifyDashboard_Search from './shopify/ShopifyDashboard_Search';
-import ShopifyDashboard_Bookings from './shopify/ShopifyDashboard_Bookings';
 import ShopifyDashboard_Emails from './shopify/ShopifyDashboard_Emails';
 import ShopifyDashboard_Sales from './shopify/ShopifyDashboard_Sales';
 
@@ -76,8 +73,6 @@ export default function StoryKeepDashboard_Shopify({
   const [internalBrandConfig, setInternalBrandConfig] =
     useState<BrandConfigState | null>(null);
 
-  const [wantProduct, setWantProduct] = useState(true);
-  const [wantService, setWantService] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -128,11 +123,8 @@ export default function StoryKeepDashboard_Shopify({
   // Tab definitions
   const tabs = [
     { id: 'dashboards', name: 'Dashboard' },
-    { id: 'bookings', name: 'Bookings' },
     { id: 'sales', name: 'Sales' },
     { id: 'products', name: 'Products' },
-    { id: 'services', name: 'Services' },
-    { id: 'schedule', name: 'Schedule' },
     { id: 'search', name: 'Import Products' },
     { id: 'emails', name: 'Emails' },
   ];
@@ -203,7 +195,10 @@ export default function StoryKeepDashboard_Shopify({
 
   const handleLink = (product: ShopifyProduct) => {
     const hasProductSchema = !!internalBrandConfig?.knownResources['product'];
-    const hasServiceSchema = !!internalBrandConfig?.knownResources['service'];
+    // A service is bookable, so one is imported only while Bookings is on.
+    const hasServiceSchema =
+      brandConfig.FEATURE_BOOKINGS === true &&
+      !!internalBrandConfig?.knownResources['service'];
 
     if (hasProductSchema && hasServiceSchema) {
       setTargetProduct(product);
@@ -473,49 +468,23 @@ export default function StoryKeepDashboard_Shopify({
     try {
       const updatedKnownResources = { ...internalBrandConfig.knownResources };
 
-      if (wantProduct) {
-        updatedKnownResources['product'] = {
-          gid: { type: 'string', optional: false },
-          allowMultiple: { type: 'boolean', optional: false },
-          group: { type: 'string', optional: true },
-          sharedServiceFee: {
-            type: 'boolean',
-            optional: false,
-            defaultValue: false,
-          },
-          shopifyData: { type: 'string', optional: false },
-          shopifyImage: { type: 'string', optional: true, defaultValue: '{}' },
-          ...(wantService
-            ? {
-                serviceBound: {
-                  type: 'string',
-                  optional: true,
-                  belongsToCategory: 'service',
-                },
-              }
-            : {}),
-        };
-      }
-
-      if (wantService) {
-        updatedKnownResources['service'] = {
-          gid: { type: 'string', optional: true },
-          group: { type: 'string', optional: true },
-          allowRemote: {
-            type: 'boolean',
-            optional: false,
-            defaultValue: false,
-          },
-          remoteOnly: { type: 'boolean', optional: false, defaultValue: false },
-          bookingLengthMinutes: {
-            type: 'number',
-            optional: false,
-            minNumber: 15,
-            maxNumber: 120,
-            defaultValue: 15,
-          },
-        };
-      }
+      // A product can be bound to a service once the Bookings area has set
+      // services up; set up later, it adds the field here itself.
+      updatedKnownResources['product'] = {
+        gid: { type: 'string', optional: false },
+        allowMultiple: { type: 'boolean', optional: false },
+        group: { type: 'string', optional: true },
+        sharedServiceFee: {
+          type: 'boolean',
+          optional: false,
+          defaultValue: false,
+        },
+        shopifyData: { type: 'string', optional: false },
+        shopifyImage: { type: 'string', optional: true, defaultValue: '{}' },
+        ...(updatedKnownResources['service']
+          ? { serviceBound: PRODUCT_SERVICE_BOUND_FIELD }
+          : {}),
+      };
 
       const updatedState = {
         ...internalBrandConfig,
@@ -578,36 +547,18 @@ export default function StoryKeepDashboard_Shopify({
                 </h3>
                 <div className="mt-2 text-sm text-blue-700">
                   <p>
-                    We need to create content definitions for your store. Select
-                    the types of content you plan to manage.
+                    We need to create a 'product' resource type to map your
+                    Shopify items.
                   </p>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="space-y-4">
-            <BooleanToggle
-              label="Enable Products"
-              description="Creates a 'product' resource type to map Shopify items."
-              value={wantProduct}
-              onChange={setWantProduct}
-              disabled={isSaving}
-            />
-
-            <BooleanToggle
-              label="Enable Services"
-              description="Creates a 'service' resource type for bookings and appointments."
-              value={wantService}
-              onChange={setWantService}
-              disabled={isSaving}
-            />
-          </div>
-
           <div className="pt-4">
             <button
               onClick={handleConfigContinue}
-              disabled={(!wantProduct && !wantService) || isSaving}
+              disabled={isSaving}
               className="inline-flex items-center rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 disabled:opacity-50"
             >
               {isSaving ? 'Configuring...' : 'Continue'}
@@ -698,10 +649,6 @@ export default function StoryKeepDashboard_Shopify({
 
         {activeTab === 'dashboards' && <ShopifyDashboard />}
 
-        {activeTab === 'bookings' && (
-          <ShopifyDashboard_Bookings existingResources={resources} />
-        )}
-
         {activeTab === 'sales' && (
           <ShopifyDashboard_Sales existingResources={resources} />
         )}
@@ -715,19 +662,6 @@ export default function StoryKeepDashboard_Shopify({
           />
         )}
 
-        {activeTab === 'services' && (
-          <ShopifyDashboard_Services
-            resources={resources}
-            onEdit={handleEditResource}
-            onCreate={() => shopifyActiveTabStore.set('search')}
-            onRefresh={refreshResources}
-          />
-        )}
-
-        {activeTab === 'schedule' && (
-          <ShopifyDashboard_Schedule brandConfig={brandConfig} />
-        )}
-
         {activeTab === 'search' && (
           <ShopifyDashboard_Search
             linkedStatusMap={linkedStatusMap}
@@ -739,7 +673,7 @@ export default function StoryKeepDashboard_Shopify({
           />
         )}
 
-        {activeTab === 'emails' && <ShopifyDashboard_Emails />}
+        {activeTab === 'emails' && <ShopifyDashboard_Emails feature="store" />}
       </div>
 
       {/* Shared Modals */}

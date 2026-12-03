@@ -1,4 +1,14 @@
 import type { Tag, FlatNode } from '@/types/compositorTypes';
+import type { BrandConfig } from '@/types/tractstack';
+
+/**
+ * Whether the editor offers the Bunny widget for insertion: only on a site with
+ * Bunny connected, and never in the sandbox editor, which is anonymous.
+ */
+export const offersBunnyWidget = (
+  brandConfig: BrandConfig | null,
+  sandboxToken: string | null
+): boolean => brandConfig?.HAS_BUNNY === true && !sandboxToken;
 
 const allowInsert = (
   node: FlatNode,

@@ -5,13 +5,18 @@ import {
 } from '@/stores/shopify';
 import { bookingHelpers } from '@/utils/api/bookingHelpers';
 
-export default function CartReset() {
+interface CartResetProps {
+  // Whether Bookings is on: a hold exists only then.
+  bookingsEnabled: boolean;
+}
+
+export default function CartReset({ bookingsEnabled }: CartResetProps) {
   useEffect(() => {
     let cancelled = false;
 
     const run = async () => {
       const traceId = transactionTraceId.get();
-      if (traceId) {
+      if (traceId && bookingsEnabled) {
         try {
           await bookingHelpers.releaseHold(traceId);
         } catch (err) {
@@ -32,7 +37,7 @@ export default function CartReset() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [bookingsEnabled]);
 
   return <p className="text-center text-sm text-gray-600">Resetting cart…</p>;
 }

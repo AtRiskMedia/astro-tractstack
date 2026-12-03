@@ -10,25 +10,35 @@ import CalendarIcon from '@heroicons/react/24/outline/CalendarIcon';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import XCircleIcon from '@heroicons/react/24/outline/XCircleIcon';
 import { bookingHelpers } from '@/utils/api/bookingHelpers';
+import PaidBookingsAlert from './PaidBookingsAlert';
 import type { BookingEntity } from '@/types/tractstack';
 import type { ResourceNode } from '@/types/compositorTypes';
 
 interface ShopifyDashboardBookingsProps {
   existingResources: ResourceNode[];
+  // The timezone set in Schedule.
+  timezone: string;
+  // Whether Store is on, so that bookings can be paid for.
+  storeEnabled: boolean;
+  // The Advanced page is for admins, so only they get the link to it.
+  isAdmin: boolean;
 }
 
 const ITEMS_PER_PAGE = 10;
 
 export default function ShopifyDashboard_Bookings({
   existingResources,
+  timezone,
+  storeEnabled,
+  isAdmin,
 }: ShopifyDashboardBookingsProps) {
   const [isCalendarView, setIsCalendarView] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  const [shopTimezone, setShopTimezone] = useState(
-    Intl.DateTimeFormat().resolvedOptions().timeZone
-  );
+  // Until a timezone is set in Schedule, times are shown in the browser's.
+  const shopTimezone =
+    timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const [bookings, setBookings] = useState<BookingEntity[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -51,17 +61,6 @@ export default function ShopifyDashboard_Bookings({
       );
       setBookings(response.data || []);
       setTotalCount(response.totalCount || 0);
-
-      const availabilityStart = new Date();
-      const availabilityEnd = new Date(availabilityStart);
-      availabilityEnd.setDate(availabilityEnd.getDate() + 30);
-      const availability = await bookingHelpers.getAvailability(
-        availabilityStart.toISOString(),
-        availabilityEnd.toISOString()
-      );
-      if (availability?.scheduling?.timezone) {
-        setShopTimezone(availability.scheduling.timezone);
-      }
     } catch (error) {
       console.error('Failed to fetch bookings:', error);
     } finally {
@@ -152,6 +151,7 @@ export default function ShopifyDashboard_Bookings({
 
   return (
     <div className="space-y-6">
+      {!storeEnabled && <PaidBookingsAlert isAdmin={isAdmin} />}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
         <div className="flex items-center gap-4">
           <select

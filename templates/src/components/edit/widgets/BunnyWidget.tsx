@@ -91,13 +91,17 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
 
-  // With Bunny connected, the video is picked from the imported videos. The
-  // sandbox editor is anonymous, so it keeps the plain Video ID field.
+  // The video is picked from the imported videos. The sandbox editor is
+  // anonymous and is not offered the widget; one that arrives there inside a
+  // copied design keeps the plain Video ID field.
   const brandConfig = useStore(brandConfigStore);
   const sandboxToken = useStore(sandboxTokenStore);
-  const hasBunny = brandConfig?.HAS_BUNNY === true && !sandboxToken;
+  const hasPicker = !sandboxToken;
+  // Importing from the library belongs to the Video feature, and needs the
+  // Transcripts area to have been set up.
+  const videoEnabled = hasPicker && brandConfig?.FEATURE_VIDEO === true;
   const canImport =
-    hasBunny && !!brandConfig?.KNOWN_RESOURCES?.[BUNNY_VIDEO_CATEGORY];
+    videoEnabled && !!brandConfig?.KNOWN_RESOURCES?.[BUNNY_VIDEO_CATEGORY];
   const [importedVideos, setImportedVideos] = useState<ResourceConfig[]>([]);
   const [importedLoaded, setImportedLoaded] = useState(false);
   const [importedError, setImportedError] = useState<string | null>(null);
@@ -283,7 +287,7 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
   // Loaded once per widget. A video typed by hand that is not an imported one
   // opens on the Video ID field, and so does a failed load.
   useEffect(() => {
-    if (!hasBunny) return;
+    if (!hasPicker) return;
     let cancelled = false;
     setImportedLoaded(false);
     loadImportedVideos().then((resources) => {
@@ -304,7 +308,7 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
     return () => {
       cancelled = true;
     };
-  }, [hasBunny, node.id]);
+  }, [hasPicker, node.id]);
 
   const pickerCollection = useMemo(() => {
     const filtered =
@@ -502,7 +506,7 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
   const pickedOption = importedOptions.find(
     (option) => option.videoId === videoId
   );
-  const showPicker = hasBunny && !manualMode;
+  const showPicker = hasPicker && !manualMode;
   const videoPickerStyles = `
     .bunny-video-item .bunny-video-indicator { display: none; }
     .bunny-video-item[data-state="checked"] .bunny-video-indicator { display: flex; }
@@ -513,14 +517,14 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
 
   return (
     <div className="space-y-4">
-      {hasBunny && (
+      {hasPicker && (
         <BooleanParam
           label="Enter the Video ID by hand"
           value={manualMode}
           onChange={setManualMode}
         />
       )}
-      {hasBunny && importedError && (
+      {hasPicker && importedError && (
         <div className="mt-1 text-xs text-red-500">
           Could not load the imported videos: {importedError}
         </div>
@@ -609,21 +613,22 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
                     plays once Bunny has finished it.
                   </div>
                 )}
-              {canImport ? (
-                <button
-                  type="button"
-                  onClick={() => setShowImportModal(true)}
-                  className="flex w-full items-center justify-center rounded-md bg-gray-100 px-3 py-2 text-sm font-bold text-gray-700 hover:bg-gray-200"
-                >
-                  <PlusIcon className="mr-2 h-5 w-5" />
-                  Import a Video
-                </button>
-              ) : (
-                <div className="text-xs text-gray-500">
-                  To import a video from here, first open the Transcripts area
-                  of StoryKeep once and complete its setup.
-                </div>
-              )}
+              {videoEnabled &&
+                (canImport ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowImportModal(true)}
+                    className="flex w-full items-center justify-center rounded-md bg-gray-100 px-3 py-2 text-sm font-bold text-gray-700 hover:bg-gray-200"
+                  >
+                    <PlusIcon className="mr-2 h-5 w-5" />
+                    Import a Video
+                  </button>
+                ) : (
+                  <div className="text-xs text-gray-500">
+                    To import a video from here, first open the Transcripts area
+                    of StoryKeep once and complete its setup.
+                  </div>
+                ))}
             </>
           )}
         </div>
@@ -911,7 +916,7 @@ function BunnyWidget({ node, onUpdate }: BunnyWidgetProps) {
           </Dialog.Positioner>
         </Portal>
       </Dialog.Root>
-      {hasBunny && (
+      {canImport && (
         <BunnyImportModal
           open={showImportModal}
           onClose={() => setShowImportModal(false)}

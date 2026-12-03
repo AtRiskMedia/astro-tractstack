@@ -5,11 +5,7 @@ import { Combobox } from '@ark-ui/react';
 import { createListCollection } from '@ark-ui/react/collection';
 import ChevronUpDownIcon from '@heroicons/react/20/solid/ChevronUpDownIcon';
 import CheckIcon from '@heroicons/react/20/solid/CheckIcon';
-import {
-  brandConfigStore,
-  codehookMapStore,
-  fullContentMapStore,
-} from '@/stores/storykeep';
+import { codehookMapStore, fullContentMapStore } from '@/stores/storykeep';
 import { getCtx } from '@/stores/nodes';
 import { findUniqueSlug } from '@/utils/helpers';
 import { youtubeCodeHookDefaultOptions } from '@/utils/youtubeViews';
@@ -35,9 +31,6 @@ const AddPaneCodeHookPanel = ({
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const $contentMap = useStore(fullContentMapStore);
-  const brandConfig = useStore(brandConfigStore);
-  const hasShopify = brandConfig?.HAS_SHOPIFY === true;
-  const hasYouTube = brandConfig?.HAS_YOUTUBE === true;
 
   const existingSlugs = $contentMap
     .filter((item) => ['Pane', 'StoryFragment'].includes(item.type))
@@ -50,23 +43,14 @@ const AddPaneCodeHookPanel = ({
   const availableCodeHooks = codehookMapStore.get();
 
   const isHookVisibleInPicker = (hookName: string) => {
-    if (
-      (hookName === 'shopify-product-grid' ||
-        hookName === 'shopify-service-list') &&
-      !hasShopify
-    ) {
-      return false;
-    }
-    if (hookName.startsWith('youtube-') && !hasYouTube) {
-      return false;
-    }
     if (hookName === 'get-crafting' && !isSandboxMode) {
       return false;
     }
     return true;
   };
 
-  // Filter hooks based on search query and tenant/sandbox gates
+  // Filter hooks based on search query and the sandbox gate. The list itself
+  // already holds only the hooks this tenant is offered (offeredCodeHooks).
   const filteredHooks = useMemo(() => {
     const hooks =
       query === ''
@@ -76,7 +60,7 @@ const AddPaneCodeHookPanel = ({
           );
 
     return hooks.filter(isHookVisibleInPicker);
-  }, [availableCodeHooks, query, hasShopify, hasYouTube, isSandboxMode]);
+  }, [availableCodeHooks, query, isSandboxMode]);
 
   // Create collection for Ark UI Combobox
   const collection = useMemo(() => {

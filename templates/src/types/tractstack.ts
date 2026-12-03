@@ -217,6 +217,9 @@ export interface BrandConfig {
   FEATURE_BOOKINGS?: boolean;
   FEATURE_VIDEO?: boolean;
   FEATURE_YOUTUBE?: boolean;
+  // The site's pages show the imported YouTube videos: the YouTube switch is on
+  // and a channel is stored, connected or waiting to be reconnected.
+  FEATURE_YOUTUBE_VIEWS?: boolean;
   HAS_HYDRATION_TOKEN?: boolean;
   SCHEDULING?: SchedulingConfig;
   ADMIN_EMAIL?: string;

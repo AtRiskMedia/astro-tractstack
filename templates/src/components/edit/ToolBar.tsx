@@ -2,10 +2,15 @@ import type { MouseEvent } from 'react';
 import { useStore } from '@nanostores/react';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import { getCtx } from '@/stores/nodes';
-import { toggleSettingsPanel } from '@/stores/storykeep';
+import {
+  brandConfigStore,
+  sandboxTokenStore,
+  toggleSettingsPanel,
+} from '@/stores/storykeep';
 import { toolAddModeTitles, toolAddModes } from '@/constants';
 import { startToolDrag } from '@/stores/toolDrag';
 import { initToolDragListeners } from '@/utils/compositor/toolDragManager';
+import { offersBunnyWidget } from '@/utils/compositor/allowInsert';
 
 import type { ToolAddMode } from '@/types/compositorTypes';
 
@@ -15,6 +20,10 @@ const AddElementsPanel = ({
   currentToolAddMode: ToolAddMode;
 }) => {
   const ctx = getCtx();
+  const offersBunny = offersBunnyWidget(
+    useStore(brandConfigStore),
+    useStore(sandboxTokenStore)
+  );
 
   const handleElementClick = (mode: ToolAddMode) => {
     ctx.toolAddModeStore.set({ value: mode });
@@ -29,20 +38,22 @@ const AddElementsPanel = ({
 
   return (
     <>
-      {toolAddModes.map((mode) => (
-        <button
-          key={mode}
-          onMouseDown={(e) => handleMouseDown(e, mode)}
-          onClick={() => handleElementClick(mode)}
-          className={`rounded px-3 py-1.5 text-sm font-bold transition-colors ${
-            currentToolAddMode === mode
-              ? 'bg-myblue text-white'
-              : 'border border-gray-200 bg-white text-myblue hover:bg-myblue hover:bg-opacity-10'
-          }`}
-        >
-          {toolAddModeTitles[mode]}
-        </button>
-      ))}
+      {toolAddModes
+        .filter((mode) => mode !== 'bunny' || offersBunny)
+        .map((mode) => (
+          <button
+            key={mode}
+            onMouseDown={(e) => handleMouseDown(e, mode)}
+            onClick={() => handleElementClick(mode)}
+            className={`rounded px-3 py-1.5 text-sm font-bold transition-colors ${
+              currentToolAddMode === mode
+                ? 'bg-myblue text-white'
+                : 'border border-gray-200 bg-white text-myblue hover:bg-myblue hover:bg-opacity-10'
+            }`}
+          >
+            {toolAddModeTitles[mode]}
+          </button>
+        ))}
     </>
   );
 };

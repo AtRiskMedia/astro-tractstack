@@ -40,13 +40,13 @@ function YouTubeWidget({ node, onUpdate }: YouTubeWidgetProps) {
   // Get parameter metadata from the widgetMeta constant
   const widgetInfo = widgetMeta.youtube;
 
-  // With YouTube connected and its videos area set up, the video is picked
+  // With YouTube on and its videos area set up, the video is picked
   // from the imported videos. The sandbox editor is anonymous, so it keeps the
   // plain fields.
   const brandConfig = useStore(brandConfigStore);
   const sandboxToken = useStore(sandboxTokenStore);
   const hasYouTube =
-    brandConfig?.HAS_YOUTUBE === true &&
+    brandConfig?.FEATURE_YOUTUBE === true &&
     !!brandConfig?.KNOWN_RESOURCES?.[YOUTUBE_VIDEO_CATEGORY] &&
     !sandboxToken;
   const { videos, loaded, error } = useImportedYouTubeVideos(hasYouTube);

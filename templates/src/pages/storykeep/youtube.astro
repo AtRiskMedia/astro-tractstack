@@ -24,7 +24,7 @@ if (authCheck) {
 // Fetch configuration early to check enablement
 const brandConfig = await getBrandConfig(tenantId);
 
-if (!brandConfig.HAS_YOUTUBE) {
+if (!brandConfig.FEATURE_YOUTUBE) {
   return Astro.redirect('/storykeep');
 }
 

@@ -12,20 +12,23 @@ import {
   type CartItemState,
 } from '@/stores/shopify';
 import { getShopifyImage } from '@/utils/helpers';
-import { deriveAppointmentConstraints } from '@/custom/shopify/appointmentMode';
+import { deriveAppointmentConstraints } from '@/components/shopify/appointmentMode';
 import {
   getServiceLinkedProduct,
   getServiceVariantIdFromCanonicalProduct,
   getSharedFeeChargeLineSummary,
+  isCartItemOffered,
   isSharedFeeService,
   parsePrimaryShopifyProductData,
-} from '@/custom/shopify/shopifyHelpers';
+  type CommerceFeatures,
+} from '@/components/shopify/shopifyHelpers';
 import type { ResourceNode } from '@/types/compositorTypes';
 
 interface CartProps {
   resources: ResourceNode[];
   allowRemote?: boolean;
   remoteOnly?: boolean;
+  features: CommerceFeatures;
 }
 
 const getCleanVariantTitle = (variant: any) => {
@@ -55,6 +58,7 @@ export default function Cart({
   resources = [],
   allowRemote = false,
   remoteOnly = false,
+  features,
 }: CartProps) {
   const cart = useStore(cartStore);
   const isHandoff = useStore(isShopifyHandoff);
@@ -62,6 +66,11 @@ export default function Cart({
   const [pickupEnabled, setPickupEnabled] = useState(false);
 
   const cartValues = Object.values(cart);
+  // An item saved in the cart before a feature it needs was switched off cannot
+  // be sold; it is shown as not available and holds checkout back.
+  const hasUnavailableItem = cartValues.some(
+    (item) => !isCartItemOffered(item, resources, features)
+  );
 
   const boundServiceIds = new Set(
     cartValues
@@ -257,6 +266,45 @@ export default function Cart({
           const items = groupedItems[resourceId];
           const resource = resources.find((r) => r.id === resourceId);
           if (!resource || items.length === 0) return null;
+
+          if (
+            items.some((item) => !isCartItemOffered(item, resources, features))
+          ) {
+            return (
+              <li key={resourceId} className="p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900">
+                      {resource.title}
+                    </h3>
+                    <span className="inline-flex items-center rounded bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700">
+                      Not available
+                    </span>
+                  </div>
+                  <button
+                    onClick={() =>
+                      addQueue.set([
+                        ...addQueue.get(),
+                        ...items.flatMap((item) =>
+                          Array.from({ length: item.quantity }, () => ({
+                            resourceId: item.resourceId,
+                            action: 'remove' as const,
+                            variantId: item.variantId,
+                            variantIdShipped: item.variantIdShipped,
+                            variantIdPickup: item.variantIdPickup,
+                            boundResourceId: item.boundResourceId,
+                          }))
+                        ),
+                      ])
+                    }
+                    className="ml-4 rounded-md border border-gray-300 px-3 py-1 text-sm font-bold text-gray-600 hover:bg-gray-100"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            );
+          }
 
           const isService = !!resource.optionsPayload?.bookingLengthMinutes;
           const sharedFeeService = isSharedFeeService(
@@ -501,9 +549,15 @@ export default function Cart({
       )}
 
       <div className="rounded-b-lg border-t border-gray-200 bg-gray-50 px-6 py-6">
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-4">
+          {hasUnavailableItem && (
+            <p className="text-sm font-bold text-red-700">
+              Remove the items marked Not available to continue.
+            </p>
+          )}
           <button
-            className="rounded-lg bg-black px-6 py-3 font-bold text-white transition-colors hover:bg-gray-800"
+            disabled={hasUnavailableItem}
+            className="rounded-lg bg-black px-6 py-3 font-bold text-white transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
             onClick={() => {
               const currentCart = cartStore.get();
               const sanitizedCart = { ...currentCart };

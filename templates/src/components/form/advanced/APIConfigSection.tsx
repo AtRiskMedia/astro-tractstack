@@ -33,7 +33,8 @@ interface APIConfigSectionProps {
 }
 
 const API_INTEGRATIONS_ID = 'api-integrations';
-const sectionElementId = (key: string) => `api-section-${key}`;
+const SECTION_ELEMENT_ID_PREFIX = 'api-section-';
+const sectionElementId = (key: string) => `${SECTION_ELEMENT_ID_PREFIX}${key}`;
 
 const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
@@ -92,6 +93,8 @@ export default function APIConfigSection({
   // has loaded and the page has its final height.
   const [scrollTargetId, setScrollTargetId] = useState('');
   const [capabilitiesReady, setCapabilitiesReady] = useState(false);
+  // Whether the YouTube feature is on, as the Capabilities panel last reported.
+  const [youtubeFeatureEnabled, setYouTubeFeatureEnabled] = useState(false);
   // The push subscription as last answered by a subscribe call made here;
   // until then the page's status holds it.
   const [youtubePush, setYouTubePush] = useState<YouTubePushState | null>(null);
@@ -208,9 +211,6 @@ export default function APIConfigSection({
       dropStatus('youtube');
       setConnectNotice('YouTube is connected.');
       setScrollTargetId(CAPABILITIES_PANEL_ID);
-      // A new connection subscribes to the channel's notifications once. In dev
-      // mode YouTube cannot reach the backend, so nothing is asked of it.
-      if (!import.meta.env.DEV) void handleYouTubeSubscribe();
     }
 
     if (googleStatus === 'connected') {
@@ -230,6 +230,22 @@ export default function APIConfigSection({
       );
       setScrollTargetId(sectionElementId('calendar'));
     }
+
+    // A link from another screen names the panel or a section in its hash.
+    const followHash = () => {
+      const target = window.location.hash.slice(1);
+      if (target === CAPABILITIES_PANEL_ID) {
+        setScrollTargetId(target);
+      } else if (target.startsWith(SECTION_ELEMENT_ID_PREFIX)) {
+        setSectionOpen(target.slice(SECTION_ELEMENT_ID_PREFIX.length), true);
+        setScrollTargetId(target);
+      }
+    };
+    followHash();
+    window.addEventListener('hashchange', followHash);
+    return () => {
+      window.removeEventListener('hashchange', followHash);
+    };
   }, []);
 
   useEffect(() => {
@@ -665,6 +681,13 @@ export default function APIConfigSection({
             notice={connectNotice}
             onOpenModule={openModuleSection}
             onReady={() => setCapabilitiesReady(true)}
+            onYouTubeEnabledChange={setYouTubeFeatureEnabled}
+            // Switching YouTube on subscribes to the channel's notifications
+            // once. In dev mode YouTube cannot reach the backend, so nothing is
+            // asked of it.
+            onYouTubeSwitchedOn={() => {
+              if (!isDevMode) void handleYouTubeSubscribe();
+            }}
           />
 
           {/* AssemblyAI Section */}
@@ -1200,8 +1223,10 @@ export default function APIConfigSection({
             {isSectionOpen('resend') && (
               <>
                 <p className="mb-4 text-xs text-gray-700">
-                  Bookings, password reset and user invites need Resend: it
-                  sends their emails.
+                  Resend sends this site's emails: booking confirmations and
+                  cancellations, password reset, the activation email of a new
+                  visitor profile and the alert for a payment whose booking hold
+                  has expired. Bookings needs it.
                 </p>
                 <StringInput
                   label="API Key"
@@ -1695,16 +1720,18 @@ export default function APIConfigSection({
                             notifications here.
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={handleYouTubeSubscribe}
-                            disabled={isYouTubeSubscribing}
-                            className="rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
-                          >
-                            {isYouTubeSubscribing
-                              ? 'Subscribing...'
-                              : 'Subscribe again'}
-                          </button>
+                          youtubeFeatureEnabled && (
+                            <button
+                              type="button"
+                              onClick={handleYouTubeSubscribe}
+                              disabled={isYouTubeSubscribing}
+                              className="rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                            >
+                              {isYouTubeSubscribing
+                                ? 'Subscribing...'
+                                : 'Subscribe again'}
+                            </button>
+                          )
                         )}
                       </div>
                     )}

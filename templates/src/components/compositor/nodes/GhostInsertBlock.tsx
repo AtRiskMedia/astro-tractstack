@@ -7,10 +7,15 @@ import {
   toolAddModesIcons,
   toolAddModeTitles,
 } from '@/constants';
-import { settingsPanelStore } from '@/stores/storykeep';
+import { useStore } from '@nanostores/react';
+import {
+  brandConfigStore,
+  sandboxTokenStore,
+  settingsPanelStore,
+} from '@/stores/storykeep';
 import { getCtx } from '@/stores/nodes';
 import { getTemplateNode } from '@/utils/compositor/nodesHelper';
-import allowInsert from '@/utils/compositor/allowInsert';
+import allowInsert, { offersBunnyWidget } from '@/utils/compositor/allowInsert';
 import type { ToolAddMode, FlatNode, Tag } from '@/types/compositorTypes';
 import type { NodeProps } from '@/types/nodeProps';
 
@@ -24,7 +29,17 @@ export const GhostInsertBlock = memo((props: GhostInsertBlockProps) => {
   const [showInsertOptions, setShowInsertOptions] = useState(false);
 
   const isTemplate = getCtx(props).isTemplate.get();
-  const $toolAddModes = isTemplate ? isTemplateToolAddModes : toolAddModes;
+  const offersBunny = offersBunnyWidget(
+    useStore(brandConfigStore),
+    useStore(sandboxTokenStore)
+  );
+  const $toolAddModes = useMemo(
+    () =>
+      (isTemplate ? isTemplateToolAddModes : toolAddModes).filter(
+        (mode) => mode !== 'bunny' || offersBunny
+      ),
+    [isTemplate, offersBunny]
+  );
   const parentNode = getCtx(props).allNodes.get().get(props.nodeId) as FlatNode;
   const lastChildNode = lastChildId
     ? (getCtx(props).allNodes.get().get(lastChildId) as FlatNode)

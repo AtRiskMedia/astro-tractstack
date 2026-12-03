@@ -44,6 +44,8 @@ import type { VideoPageInstances } from '@/utils/compositor/videoPageAssembler';
 interface DashboardTranscriptsProps {
   brandConfig: BrandConfig;
   fullContentMap: FullContentMapItem[];
+  // The Advanced page is for admins, so only they get the link to it.
+  isAdmin: boolean;
 }
 
 // A video a page can be made from has a transcript that is ready.
@@ -64,6 +66,7 @@ const VIDEOS_POLL_INTERVAL_MS = 10000;
 export default function StoryKeepDashboard_Transcripts({
   brandConfig,
   fullContentMap,
+  isAdmin,
 }: DashboardTranscriptsProps) {
   const activeTab = useStore(transcriptsActiveTabStore);
 
@@ -107,8 +110,6 @@ export default function StoryKeepDashboard_Transcripts({
   const [momentsLoaded, setMomentsLoaded] = useState(false);
 
   const hasAAI = Boolean(brandConfig?.HAS_AAI);
-  // Chosen when the site is installed; it loads the player script on pages.
-  const bunnyPlayersEnabled = import.meta.env.PUBLIC_ENABLE_BUNNY === 'true';
 
   // The slug of every existing page, by storyfragment id, and every slug in
   // use.
@@ -511,11 +512,21 @@ export default function StoryKeepDashboard_Transcripts({
         <p className="mt-1 text-sm text-gray-500">
           Manage the videos of your connected Bunny Stream library.
         </p>
-        {!bunnyPlayersEnabled && (
-          <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
-            Video players are turned off for this site, so videos will not play
-            on its pages. Ask whoever installed the site to turn on Bunny video.
-          </p>
+        {!hasAAI && (
+          <div className="mt-3 rounded-md bg-blue-50 p-3 text-xs text-blue-800">
+            To transcribe videos, connect AssemblyAI.
+            {isAdmin && (
+              <>
+                {' '}
+                <a
+                  href="/storykeep/advanced#api-section-aai"
+                  className="font-bold underline"
+                >
+                  Open the AssemblyAI section
+                </a>
+              </>
+            )}
+          </div>
         )}
       </div>
 

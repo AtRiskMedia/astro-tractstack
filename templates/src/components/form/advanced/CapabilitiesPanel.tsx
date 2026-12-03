@@ -27,6 +27,10 @@ interface CapabilitiesPanelProps {
   onOpenModule: (module: ModuleId) => void;
   // Called once the panel has its content, loaded or failed, and so its height.
   onReady: () => void;
+  // Told whether the YouTube feature is on, when loaded and after each change.
+  onYouTubeEnabledChange: (enabled: boolean) => void;
+  // Called when the YouTube switch has just been turned on here.
+  onYouTubeSwitchedOn: () => void;
 }
 
 const FEATURE_ORDER: FeatureId[] = ['store', 'bookings', 'video', 'youtube'];
@@ -71,6 +75,8 @@ export default function CapabilitiesPanel({
   notice,
   onOpenModule,
   onReady,
+  onYouTubeEnabledChange,
+  onYouTubeSwitchedOn,
 }: CapabilitiesPanelProps) {
   const [features, setFeatures] = useState<FeaturesState | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -105,11 +111,14 @@ export default function CapabilitiesPanel({
     };
   }, [tenantId]);
 
-  // The YouTube options are stored with the channel, so they are read only while
-  // the channel is connected.
-  const youtubeConnected = features?.modules.youtube === true;
+  // The YouTube options belong to the YouTube feature, so they are read and
+  // shown only while it is on.
+  const youtubeEnabled =
+    features?.features.find((feature) => feature.id === 'youtube')?.enabled ===
+    true;
   useEffect(() => {
-    if (!youtubeConnected) return;
+    onYouTubeEnabledChange(youtubeEnabled);
+    if (!youtubeEnabled) return;
     let cancelled = false;
     getYouTubeSettings(tenantId)
       .then((settings) => {
@@ -121,13 +130,20 @@ export default function CapabilitiesPanel({
     return () => {
       cancelled = true;
     };
-  }, [tenantId, youtubeConnected]);
+  }, [tenantId, youtubeEnabled]);
 
   const handleToggle = async (feature: FeatureId, enabled: boolean) => {
     setSavingFeature(feature);
     setSaveError(null);
     try {
-      setFeatures(await setFeatureEnabled(tenantId, feature, enabled));
+      const saved = await setFeatureEnabled(tenantId, feature, enabled);
+      setFeatures(saved);
+      if (
+        feature === 'youtube' &&
+        saved.features.find((item) => item.id === 'youtube')?.enabled === true
+      ) {
+        onYouTubeSwitchedOn();
+      }
     } catch (error) {
       setSaveError({
         feature,
@@ -158,7 +174,29 @@ export default function CapabilitiesPanel({
         </p>
       );
     }
-    if (id === 'youtube' && youtubeSettings) {
+    // Video works with Bunny alone; transcripts come with AssemblyAI. It is not
+    // needed to switch Video on, so it is shown beside what is.
+    if (id === 'video' && features) {
+      return (
+        <p className="mt-2 text-xs text-gray-700">
+          <span className="font-bold">Transcripts:</span>{' '}
+          {features.modules.aai ? (
+            <span className="text-green-800">
+              {MODULE_NAMES.aai} (connected)
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenModule('aai')}
+              className="font-bold text-blue-600 underline hover:text-gray-700"
+            >
+              {MODULE_NAMES.aai} (not connected)
+            </button>
+          )}
+        </p>
+      );
+    }
+    if (id === 'youtube' && youtubeEnabled && youtubeSettings) {
       return (
         <p className="mt-2 text-xs text-gray-700">
           <span className="font-bold">Auto-import new uploads:</span>{' '}
@@ -181,17 +219,6 @@ export default function CapabilitiesPanel({
       return (
         <div className="mt-3 rounded-md bg-blue-50 p-3 text-xs text-blue-800">
           To take payment for bookings, enable Store. Store needs Shopify.
-        </div>
-      );
-    }
-    if (
-      id === 'video' &&
-      featureById('video')?.enabled &&
-      features?.modules.aai === false
-    ) {
-      return (
-        <div className="mt-3 rounded-md bg-blue-50 p-3 text-xs text-blue-800">
-          To transcribe videos, connect AssemblyAI.
         </div>
       );
     }

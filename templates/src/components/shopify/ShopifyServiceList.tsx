@@ -4,13 +4,16 @@ import { cartStore, addQueue, type CartAction } from '@/stores/shopify';
 import {
   getCartItemKey,
   getServiceVariantIdFromCanonicalProduct,
+  isResourceOffered,
   isSharedFeeService,
-} from '@/custom/shopify/shopifyHelpers';
+  type CommerceFeatures,
+} from '@/components/shopify/shopifyHelpers';
 import { classNames } from '@/utils/helpers';
 import type { ResourceNode } from '@/types/compositorTypes';
 
 interface Props {
   resources: ResourceNode[];
+  features: CommerceFeatures;
   options?: {
     params?: {
       options?: string;
@@ -20,7 +23,11 @@ interface Props {
 
 const HEX_BG_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
-export default function ShopifyServiceList({ resources = [], options }: Props) {
+export default function ShopifyServiceList({
+  resources = [],
+  features,
+  options,
+}: Props) {
   const cart = useStore(cartStore);
 
   const products = resources.filter((r) => r.categorySlug === 'product');
@@ -53,8 +60,10 @@ export default function ShopifyServiceList({ resources = [], options }: Props) {
       .filter((s): s is string => !!s)
   );
 
+  // A service with a Shopify price is not listed while Store is off.
   const displayServices = services
     .filter((s) => !boundServiceSlugs.has(s.slug))
+    .filter((s) => isResourceOffered(s, resources, features))
     .sort((a, b) => a.title.localeCompare(b.title));
 
   const handleCheckedChange = (resource: ResourceNode, checked: boolean) => {
