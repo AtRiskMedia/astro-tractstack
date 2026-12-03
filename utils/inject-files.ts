@@ -1019,6 +1019,10 @@ export async function injectTemplateFiles(
       dest: 'src/pages/api/youtube/getVideos.ts',
     },
     {
+      src: resolve('../templates/src/pages/api/youtube/getCurrentBroadcast.ts'),
+      dest: 'src/pages/api/youtube/getCurrentBroadcast.ts',
+    },
+    {
       src: resolve('../templates/src/pages/api/shopify/createCart.ts'),
       dest: 'src/pages/api/shopify/createCart.ts',
     },
@@ -1762,6 +1766,12 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/storykeep/controls/content/YouTubeSettingsPanel.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/YouTubeSettingsPanel.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/storykeep/controls/content/VideoUploadForm.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/VideoUploadForm.tsx',
@@ -1853,6 +1863,18 @@ export async function injectTemplateFiles(
       dest: 'src/components/codehooks/YouTubeSingleSetup.tsx',
     },
     {
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubeLatestSetup.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubeLatestSetup.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubeLiveSetup.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubeLiveSetup.tsx',
+    },
+    {
       src: resolve('../templates/src/pages/codehooks/featured-article.astro'),
       dest: 'src/pages/codehooks/featured-article.astro',
     },
@@ -1899,6 +1921,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/lib/codeHookHelper.ts'),
       dest: 'src/lib/codeHookHelper.ts',
+    },
+    {
+      src: resolve('../templates/src/lib/youtubeLive.ts'),
+      dest: 'src/lib/youtubeLive.ts',
     },
 
     // Client Scripts
@@ -2775,19 +2801,26 @@ export async function injectTemplateFiles(
       protected: true,
     },
     {
-      src: resolve('../templates/custom/youtube/YouTubeEmbed.tsx'),
-      dest: 'src/custom/youtube/YouTubeEmbed.tsx',
-      protected: true,
+      src: resolve('../templates/src/components/codehooks/YouTubeEmbed.tsx'),
+      dest: 'src/components/codehooks/YouTubeEmbed.tsx',
     },
     {
-      src: resolve('../templates/custom/youtube/YouTubeVideoGrid.tsx'),
-      dest: 'src/custom/youtube/YouTubeVideoGrid.tsx',
-      protected: true,
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubeVideoGrid.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubeVideoGrid.tsx',
     },
     {
-      src: resolve('../templates/custom/youtube/YouTubeSingle.tsx'),
-      dest: 'src/custom/youtube/YouTubeSingle.tsx',
-      protected: true,
+      src: resolve('../templates/src/components/codehooks/YouTubeSingle.tsx'),
+      dest: 'src/components/codehooks/YouTubeSingle.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/YouTubeLatest.tsx'),
+      dest: 'src/components/codehooks/YouTubeLatest.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/YouTubeLive.tsx'),
+      dest: 'src/components/codehooks/YouTubeLive.tsx',
     },
 
     // CodeHook manifest (frontend capability list; hand-maintained, protected)
@@ -2819,12 +2852,18 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/pages/codehooks/youtube-video-grid.astro'),
       dest: 'src/pages/codehooks/youtube-video-grid.astro',
-      protected: true,
     },
     {
       src: resolve('../templates/src/pages/codehooks/youtube-single.astro'),
       dest: 'src/pages/codehooks/youtube-single.astro',
-      protected: true,
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/youtube-latest.astro'),
+      dest: 'src/pages/codehooks/youtube-latest.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/youtube-live.astro'),
+      dest: 'src/pages/codehooks/youtube-live.astro',
     },
 
     // Example Components (Conditional)

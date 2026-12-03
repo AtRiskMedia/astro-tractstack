@@ -167,6 +167,8 @@ export default function YouTubeLookupTable({
     const isPrivate = video.privacyStatus === 'private';
     const rowBusy = busyKey === video.videoId;
     const badges = youtubeBadgeLabels(video);
+    // The list was read before an import made in this session.
+    const isNew = video.isNew === true && !imported;
 
     return (
       <tr key={video.videoId} className="hover:bg-gray-50">
@@ -200,11 +202,16 @@ export default function YouTubeLookupTable({
               >
                 {video.title}
               </div>
-              {(imported || badges.length > 0) && (
+              {(imported || isNew || badges.length > 0) && (
                 <div className="mt-1 flex flex-wrap gap-1">
                   {imported && (
                     <span className="inline-flex items-center rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-bold text-cyan-700 ring-1 ring-inset ring-cyan-200">
                       Imported ✓
+                    </span>
+                  )}
+                  {isNew && (
+                    <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-0.5 text-xs font-bold text-green-800">
+                      New
                     </span>
                   )}
                   {badges.map((label) => (

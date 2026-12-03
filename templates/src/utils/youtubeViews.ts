@@ -9,6 +9,8 @@ import {
 // The codehook ids of the YouTube views.
 export const YOUTUBE_VIDEO_GRID_HOOK = 'youtube-video-grid';
 export const YOUTUBE_SINGLE_HOOK = 'youtube-single';
+export const YOUTUBE_LATEST_HOOK = 'youtube-latest';
+export const YOUTUBE_LIVE_HOOK = 'youtube-live';
 
 // A resource as the codehook blades and the StoryKeep API both return it.
 interface YouTubeVideoResource {
@@ -34,6 +36,11 @@ export interface YouTubeViewVideo {
   group: string;
   sortOrder: number | null;
   viewCount: number;
+  // 'live', 'upcoming' or 'none', as YouTube last reported it.
+  liveStatus: string;
+  // When a broadcast is scheduled to start, in unix seconds; null when YouTube
+  // gives no time.
+  scheduledStart: number | null;
 }
 
 function toNumber(value: unknown): number {
@@ -57,12 +64,20 @@ export function playableYouTubeVideos(
       const payload = resource.optionsPayload || {};
       let description = '';
       let viewCount = 0;
+      let scheduledStart: number | null = null;
       try {
         const data = payload.youtubeData ? JSON.parse(payload.youtubeData) : {};
         if (typeof data?.snippet?.description === 'string') {
           description = data.snippet.description;
         }
         viewCount = toNumber(data?.statistics?.viewCount);
+        const scheduled = Date.parse(
+          data?.liveStreamingDetails?.scheduledStartTime ?? ''
+        );
+        // YouTube gives the unix epoch for a broadcast with no schedule.
+        if (Number.isFinite(scheduled) && scheduled > 0) {
+          scheduledStart = Math.floor(scheduled / 1000);
+        }
       } catch (e) {
         console.error('Failed to parse YouTube data', resource.id);
       }
@@ -86,6 +101,11 @@ export function playableYouTubeVideos(
             ? null
             : toNumber(payload.sortOrder),
         viewCount,
+        liveStatus:
+          payload.liveStatus === 'live' || payload.liveStatus === 'upcoming'
+            ? payload.liveStatus
+            : 'none',
+        scheduledStart,
       };
     });
 }
@@ -269,6 +289,165 @@ export function buildYouTubeSingleOptions(
 }
 
 // ---------------------------------------------------------------------------
+// youtube-latest
+// ---------------------------------------------------------------------------
+
+export type YouTubeLatestLayout = 'grid' | 'row';
+
+export interface YouTubeLatestOptions {
+  // How many of the newest videos are shown.
+  limit: number;
+  excludeShorts: boolean;
+  layout: YouTubeLatestLayout;
+}
+
+export const YOUTUBE_LATEST_LIMITS: number[] = [1, 2, 3, 4, 6, 8, 9, 12];
+
+export const YOUTUBE_LATEST_LAYOUTS: {
+  id: YouTubeLatestLayout;
+  name: string;
+}[] = [
+  { id: 'grid', name: 'Grid' },
+  { id: 'row', name: 'One row that scrolls sideways' },
+];
+
+export function parseYouTubeLatestOptions(
+  parsed: Record<string, unknown> | null | undefined
+): YouTubeLatestOptions {
+  const result: YouTubeLatestOptions = {
+    limit: 6,
+    excludeShorts: false,
+    layout: 'grid',
+  };
+  if (!parsed) return result;
+  const limit = Math.floor(Number(parsed.limit));
+  if (limit > 0) result.limit = limit;
+  result.excludeShorts =
+    parsed.excludeShorts === true || parsed.excludeShorts === 'true';
+  if (parsed.layout === 'row') result.layout = 'row';
+  return result;
+}
+
+// The options JSON stored on the pane. `category` is what makes the blade load
+// the imported videos.
+export function buildYouTubeLatestOptions(
+  options: YouTubeLatestOptions
+): string {
+  return JSON.stringify({
+    category: YOUTUBE_VIDEO_CATEGORY,
+    limit: options.limit,
+    excludeShorts: options.excludeShorts,
+    layout: options.layout,
+  });
+}
+
+// The newest videos, newest first. A broadcast that is live or still upcoming
+// is never one of them.
+export function selectYouTubeLatestVideos(
+  videos: YouTubeViewVideo[],
+  options: YouTubeLatestOptions
+): YouTubeViewVideo[] {
+  const selected = videos.filter(
+    (video) =>
+      video.liveStatus === 'none' && !(options.excludeShorts && video.isShort)
+  );
+  return sortYouTubeVideos(selected, 'newest').slice(0, options.limit);
+}
+
+// ---------------------------------------------------------------------------
+// youtube-live and the current broadcast
+// ---------------------------------------------------------------------------
+
+// The channel's current broadcast, as the core helper and its public route
+// return it. Nothing else about the video leaves them.
+export interface YouTubeCurrentBroadcast {
+  videoId: string;
+  title: string;
+  thumbnailUrl: string;
+  state: 'live' | 'upcoming';
+  // The scheduled start in unix seconds. An upcoming broadcast always has one;
+  // it is null for a live broadcast YouTube gives no time for.
+  scheduledStart: number | null;
+}
+
+// How long after its scheduled start an upcoming broadcast that has not gone
+// live is still treated as about to start. YouTube keeps a scheduled stream
+// that never started as upcoming, and past this it is no longer shown.
+export const YOUTUBE_UPCOMING_LATE_SECONDS = 3 * 60 * 60;
+
+// The current broadcast among the given playable videos, at the time `now` (in
+// milliseconds): the one that is live. Failing that, the upcoming one that
+// starts soonest; failing that, the one whose start passed most recently, while
+// it is no more than YOUTUBE_UPCOMING_LATE_SECONDS late. Else none.
+//
+// An upcoming broadcast with no scheduled time is never the current one: a
+// channel that has streamed keeps such a broadcast permanently, ready for its
+// next "go live", and it says nothing about when the channel streams next.
+export function currentYouTubeBroadcast(
+  videos: YouTubeViewVideo[],
+  now: number = Date.now()
+): YouTubeCurrentBroadcast | null {
+  const newestFirst = sortYouTubeVideos(videos, 'newest');
+  let current = newestFirst.find((video) => video.liveStatus === 'live');
+  if (!current) {
+    const nowSeconds = Math.floor(now / 1000);
+    const scheduled = newestFirst.filter(
+      (video): video is YouTubeViewVideo & { scheduledStart: number } =>
+        video.liveStatus === 'upcoming' && video.scheduledStart !== null
+    );
+    current =
+      scheduled
+        .filter((video) => video.scheduledStart > nowSeconds)
+        .sort((a, b) => a.scheduledStart - b.scheduledStart)[0] ??
+      scheduled
+        .filter(
+          (video) =>
+            video.scheduledStart <= nowSeconds &&
+            nowSeconds - video.scheduledStart <= YOUTUBE_UPCOMING_LATE_SECONDS
+        )
+        .sort((a, b) => b.scheduledStart - a.scheduledStart)[0];
+  }
+  if (!current) return null;
+  return {
+    videoId: current.videoId,
+    title: current.title,
+    thumbnailUrl: current.thumbnailUrl,
+    state: current.liveStatus === 'live' ? 'live' : 'upcoming',
+    scheduledStart: current.scheduledStart,
+  };
+}
+
+// The current broadcast as a video YouTubeEmbed can play.
+export function youtubeBroadcastVideo(
+  broadcast: YouTubeCurrentBroadcast
+): YouTubeViewVideo {
+  return {
+    id: broadcast.videoId,
+    slug: '',
+    videoId: broadcast.videoId,
+    title: broadcast.title,
+    description: '',
+    thumbnailUrl: broadcast.thumbnailUrl,
+    isShort: false,
+    startSeconds: 0,
+    publishedAt: 0,
+    durationSeconds: 0,
+    group: '',
+    sortOrder: null,
+    viewCount: 0,
+    liveStatus: broadcast.state,
+    scheduledStart: broadcast.scheduledStart,
+  };
+}
+
+// How often an open page asks for the current broadcast again.
+export const YOUTUBE_LIVE_POLL_MS = 20 * 1000;
+
+// The options JSON stored on a youtube-live pane. The view has no settings; a
+// pane needs a payload for its panel to be shown in the editor.
+export const YOUTUBE_LIVE_OPTIONS = JSON.stringify({});
+
+// ---------------------------------------------------------------------------
 
 // Parses the options JSON a blade hands its view.
 export function parseCodeHookOptionsJSON(
@@ -290,6 +469,12 @@ export function youtubeCodeHookDefaultOptions(hookId: string): string | null {
   }
   if (hookId === YOUTUBE_SINGLE_HOOK) {
     return buildYouTubeSingleOptions(parseYouTubeSingleOptions(null));
+  }
+  if (hookId === YOUTUBE_LATEST_HOOK) {
+    return buildYouTubeLatestOptions(parseYouTubeLatestOptions(null));
+  }
+  if (hookId === YOUTUBE_LIVE_HOOK) {
+    return YOUTUBE_LIVE_OPTIONS;
   }
   return null;
 }

@@ -11,4 +11,6 @@ export const availableCodeHookIds: string[] = [
   'shopify-service-list',
   'youtube-video-grid',
   'youtube-single',
+  'youtube-latest',
+  'youtube-live',
 ];

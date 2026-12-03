@@ -8,6 +8,7 @@ import {
 import ResourceForm from './controls/content/ResourceForm';
 import YouTubeLookupTable from './controls/content/YouTubeLookupTable';
 import YouTubeImportedTable from './controls/content/YouTubeImportedTable';
+import YouTubeSettingsPanel from './controls/content/YouTubeSettingsPanel';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
 import { deleteResource } from '@/utils/api/resourceConfig';
 import {
@@ -40,6 +41,7 @@ type MachineState = 'INIT' | 'CONFIG' | 'UPDATE' | 'READY';
 const tabs = [
   { id: 'videos', name: 'Videos' },
   { id: 'imported', name: 'Imported' },
+  { id: 'settings', name: 'Settings' },
 ];
 
 export default function StoryKeepDashboard_YouTube({
@@ -461,6 +463,21 @@ export default function StoryKeepDashboard_YouTube({
               onSync={(videoId) => void handleSync(videoId)}
               onUnlink={(resource) => void handleUnlink(resource)}
               onReconcile={() => void handleReconcile()}
+            />
+          </div>
+        )}
+
+        {activeTab === 'settings' && (
+          <div className="space-y-6">
+            <div className="border-b border-gray-200 pb-4">
+              <h2 className="text-2xl font-bold text-gray-900">Settings</h2>
+              <p className="mt-2 text-sm text-gray-600">
+                What StoryKeep does by itself when your channel changes. Each
+                setting is saved as you change it.
+              </p>
+            </div>
+            <YouTubeSettingsPanel
+              pushStatus={channel?.youtubeWebSubStatus || ''}
             />
           </div>
         )}

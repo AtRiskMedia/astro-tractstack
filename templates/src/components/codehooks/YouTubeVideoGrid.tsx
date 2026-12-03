@@ -4,7 +4,7 @@ import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
 import { formatVideoLength } from '@/constants/bunnyVideo';
 import { formatYouTubeDate } from '@/constants/youtubeVideo';
-import YouTubeEmbed from '@/custom/youtube/YouTubeEmbed';
+import YouTubeEmbed from '@/components/codehooks/YouTubeEmbed';
 import {
   parseCodeHookOptionsJSON,
   parseYouTubeGridOptions,

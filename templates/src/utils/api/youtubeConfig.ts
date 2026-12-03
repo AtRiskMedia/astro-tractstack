@@ -9,6 +9,23 @@ export interface YouTubeChannelCard {
   avatar: string;
   connected: boolean;
   imported: number;
+  youtubeWebSubStatus: string;
+}
+
+// The push subscription at YouTube's hub, as the backend reports it.
+export interface YouTubePushState {
+  // not_subscribed, pending, subscribed or expired.
+  youtubeWebSubStatus: string;
+  // RFC 3339, or empty.
+  youtubeWebSubExpiresAt: string;
+  youtubeWebSubLastNotificationAt: string;
+}
+
+// The owner's choices in the YouTube dashboard's Settings tab.
+export interface YouTubeSettings {
+  autoImport: boolean;
+  autoImportGroup: string;
+  trackBroadcasts: boolean;
 }
 
 export interface YouTubeSkippedVideo {
@@ -130,4 +147,57 @@ export async function getYouTubeVideoResources(
     throw new Error(response.error || 'Failed to load imported videos');
   }
   return response.data.resources || [];
+}
+
+/**
+ * Ask YouTube to send the channel's notifications to this site's backend.
+ * webhookBase is PUBLIC_GO_BACKEND.
+ */
+export async function subscribeYouTubePush(
+  tenantId: string,
+  webhookBase: string
+): Promise<YouTubePushState> {
+  const api = new TractStackAPI(tenantId);
+  const response = await api.post<YouTubePushState>(
+    '/api/v1/youtube/websub/subscribe',
+    { webhookBase }
+  );
+  if (!response.success || !response.data) {
+    throw new Error(
+      response.error || 'Failed to subscribe to YouTube notifications'
+    );
+  }
+  return response.data;
+}
+
+/**
+ * The stored YouTube settings
+ */
+export async function getYouTubeSettings(
+  tenantId: string
+): Promise<YouTubeSettings> {
+  const api = new TractStackAPI(tenantId);
+  const response = await api.get<YouTubeSettings>('/api/v1/youtube/settings');
+  if (!response.success || !response.data) {
+    throw new Error(response.error || 'Failed to load the YouTube settings');
+  }
+  return response.data;
+}
+
+/**
+ * Store the YouTube settings; returns what is stored
+ */
+export async function saveYouTubeSettings(
+  tenantId: string,
+  settings: YouTubeSettings
+): Promise<YouTubeSettings> {
+  const api = new TractStackAPI(tenantId);
+  const response = await api.put<YouTubeSettings>(
+    '/api/v1/youtube/settings',
+    settings
+  );
+  if (!response.success || !response.data) {
+    throw new Error(response.error || 'Failed to save the YouTube settings');
+  }
+  return response.data;
 }

@@ -12,6 +12,8 @@ export interface YouTubeLookupVideo {
   liveStatus: string;
   isShort: boolean;
   imported: { resourceId: string; slug: string } | null;
+  // Not imported and published in the last few days.
+  isNew: boolean;
 }
 
 export const youtubeActiveTabStore = atom<string>('videos');

@@ -1,5 +1,5 @@
 import { formatYouTubeDate } from '@/constants/youtubeVideo';
-import YouTubeEmbed from '@/custom/youtube/YouTubeEmbed';
+import YouTubeEmbed from '@/components/codehooks/YouTubeEmbed';
 import {
   parseCodeHookOptionsJSON,
   parseYouTubeSingleOptions,

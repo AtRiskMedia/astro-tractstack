@@ -203,6 +203,8 @@ export interface BrandConfig {
   HAS_BUNNY?: boolean;
   HAS_YOUTUBE?: boolean;
   HAS_YOUTUBE_CHANNEL?: boolean;
+  // YouTube is active and the owner has live broadcast tracking on.
+  HAS_YOUTUBE_LIVE?: boolean;
   SHOW_SHOPIFY_HELPER?: boolean;
   SHOPIFY_ADMIN_SLUG?: string;
   USER_SETUP_WEBHOOKS?: boolean;
@@ -325,6 +327,12 @@ export interface AdvancedConfigStatus {
   // When the imported YouTube videos will be deleted because access to the
   // channel is gone (RFC 3339); empty while no deletion is pending.
   youtubePurgeAt: string;
+  // The push subscription at YouTube's hub: not_subscribed, pending, subscribed
+  // or expired; when it expires and when the last notification arrived
+  // (RFC 3339, or empty).
+  youtubeWebSubStatus: string;
+  youtubeWebSubExpiresAt: string;
+  youtubeWebSubLastNotificationAt: string;
 }
 
 export interface YouTubeChannelStatus {

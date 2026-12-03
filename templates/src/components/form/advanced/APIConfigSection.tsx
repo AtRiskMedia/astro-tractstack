@@ -5,6 +5,10 @@ import BooleanToggle from '../BooleanToggle';
 import EnumSelect from '../EnumSelect';
 import YouTubePrivacyPolicy from './YouTubePrivacyPolicy';
 import {
+  subscribeYouTubePush,
+  type YouTubePushState,
+} from '@/utils/api/youtubeConfig';
+import {
   getBunnyLibraries,
   getBunnyLibraryStatus,
   applyBunnyRecommendedSettings,
@@ -53,6 +57,11 @@ export default function APIConfigSection({
   const [isYouTubeConnecting, setIsYouTubeConnecting] = useState(false);
   const [isYouTubeDisconnecting, setIsYouTubeDisconnecting] = useState(false);
   const [youtubeConnectError, setYouTubeConnectError] = useState('');
+  // The push subscription as last answered by a subscribe call made here;
+  // until then the page's status holds it.
+  const [youtubePush, setYouTubePush] = useState<YouTubePushState | null>(null);
+  const [isYouTubeSubscribing, setIsYouTubeSubscribing] = useState(false);
+  const [youtubePushError, setYouTubePushError] = useState('');
   const [siteOrigin, setSiteOrigin] = useState('');
   // Sections the admin switched open. A section that is already set is always open.
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
@@ -149,6 +158,15 @@ export default function APIConfigSection({
         YOUTUBE_CONNECT_ERRORS[youtubeStatus] ||
           'YouTube was not connected. Try again.'
       );
+    }
+    if (youtubeStatus === 'connected') {
+      // Drop the callback's status, so a reload does not subscribe again.
+      const url = new URL(window.location.href);
+      url.searchParams.delete('youtube');
+      window.history.replaceState({}, '', url.toString());
+      // A new connection subscribes to the channel's notifications once. In dev
+      // mode YouTube cannot reach the backend, so nothing is asked of it.
+      if (!import.meta.env.DEV) void handleYouTubeSubscribe();
     }
   }, []);
 
@@ -320,6 +338,37 @@ export default function APIConfigSection({
     !youtubeClientPendingSave &&
     !(youtubeChannelStored && youtubeTokensStored);
 
+  // The channel's push notifications: what a subscribe call here last answered,
+  // else what the page loaded with.
+  const youtubePushStatus =
+    youtubePush?.youtubeWebSubStatus ||
+    status?.youtubeWebSubStatus ||
+    'not_subscribed';
+  const youtubePushExpiresAt =
+    youtubePush?.youtubeWebSubExpiresAt ?? status?.youtubeWebSubExpiresAt ?? '';
+  const youtubePushLastNotificationAt =
+    youtubePush?.youtubeWebSubLastNotificationAt ??
+    status?.youtubeWebSubLastNotificationAt ??
+    '';
+  const formatYouTubePushTime = (value: string) =>
+    new Date(value).toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  const youtubePushLabel =
+    youtubePushStatus === 'subscribed'
+      ? youtubePushExpiresAt
+        ? `Subscribed until ${formatYouTubePushTime(youtubePushExpiresAt)}; renewed automatically`
+        : 'Subscribed'
+      : youtubePushStatus === 'pending'
+        ? 'Pending verification'
+        : youtubePushStatus === 'expired'
+          ? 'Expired'
+          : 'Not subscribed';
+
   // Calendar and YouTube are offered once the shared Google OAuth client is saved.
   const googleClientSaved = youtubeCredentialsSaved;
   // An unset section is collapsed behind its switch; a set one is always shown.
@@ -430,6 +479,24 @@ export default function APIConfigSection({
       );
     } finally {
       setIsYouTubeConnecting(false);
+    }
+  };
+
+  const handleYouTubeSubscribe = async () => {
+    setIsYouTubeSubscribing(true);
+    setYouTubePushError('');
+    try {
+      const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
+      setYouTubePush(await subscribeYouTubePush(tenantId, goBackend));
+    } catch (error) {
+      console.error('Failed to subscribe to YouTube notifications:', error);
+      setYouTubePushError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to subscribe to YouTube notifications'
+      );
+    } finally {
+      setIsYouTubeSubscribing(false);
     }
   };
 
@@ -1456,6 +1523,55 @@ export default function APIConfigSection({
                             youtube.com/channel/{youtubeChannel.id}
                           </a>
                         </div>
+                      </div>
+                    )}
+                    {youtubeConnected && (
+                      <div className="space-y-2 rounded-md border border-gray-200 bg-white p-3 text-xs text-gray-700">
+                        <p className="text-sm font-bold text-gray-900">
+                          Notifications from YouTube
+                        </p>
+                        <p>
+                          YouTube tells this site when a video is uploaded or
+                          its title or description changes, so it shows here at
+                          once. Without notifications, imported videos are still
+                          kept up to date several times a day.
+                        </p>
+                        <p>
+                          <span className="font-bold">Status:</span>{' '}
+                          {youtubePushLabel}
+                        </p>
+                        <p>
+                          <span className="font-bold">Last notification:</span>{' '}
+                          {youtubePushLastNotificationAt
+                            ? formatYouTubePushTime(
+                                youtubePushLastNotificationAt
+                              )
+                            : 'none yet'}
+                        </p>
+                        {youtubePushError && (
+                          <div className="rounded-md border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-800">
+                            {youtubePushError}
+                          </div>
+                        )}
+                        {isDevMode ? (
+                          <div className="rounded-md bg-blue-50 p-3 text-xs text-blue-800">
+                            <span className="font-bold">Development mode.</span>{' '}
+                            YouTube cannot reach this backend address (
+                            {goBackend}), so this site does not subscribe to
+                            notifications here.
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleYouTubeSubscribe}
+                            disabled={isYouTubeSubscribing}
+                            className="rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                          >
+                            {isYouTubeSubscribing
+                              ? 'Subscribing...'
+                              : 'Subscribe again'}
+                          </button>
+                        )}
                       </div>
                     )}
                     {youtubePurgeDate && (
