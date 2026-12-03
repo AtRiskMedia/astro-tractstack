@@ -25,6 +25,11 @@ interface NativeBookingCalendarProps {
   onSlotSelected: (start: Date, end: Date, timeZone: string) => void;
 }
 
+// Shown when the times cannot be read, whatever the reason: the visitor can
+// only try again.
+const AVAILABILITY_UNREADABLE =
+  "Appointment times can't be shown right now. Please try again in a few minutes.";
+
 function getUtcFromWallTime(wallTimeIso: string, timeZone: string): Date {
   const [datePart, timePart] = wallTimeIso.split('T');
   const [year, month, day] = datePart.split('-').map(Number);
@@ -171,10 +176,10 @@ export const NativeBookingCalendar = ({
           }
           setError(null);
         } else {
-          setError(response.message || 'Failed to load availability.');
+          setError(AVAILABILITY_UNREADABLE);
         }
       } catch (err) {
-        setError('A network error occurred while fetching availability.');
+        setError(AVAILABILITY_UNREADABLE);
       } finally {
         setLoading(false);
       }

@@ -1,0 +1,29 @@
+---
+export const partial = true;
+import YouTubePlaylist from '@/components/codehooks/YouTubePlaylist';
+import {
+  parseCodeHookBladeContext,
+  resolveCodeHookResources,
+} from '@/lib/codeHookHelper';
+import { getFeatureFlags } from '@/lib/featureFlags';
+
+const { tenantId, paneId, optionsStr, options } = parseCodeHookBladeContext(
+  Astro.url.searchParams
+);
+// With YouTube switched off the pane shows nothing.
+const { youtubeViews } = await getFeatureFlags(tenantId);
+const resources = youtubeViews
+  ? await resolveCodeHookResources(tenantId, optionsStr, 'youtube-playlist')
+  : [];
+---
+
+{
+  youtubeViews && (
+    <YouTubePlaylist
+      options={options}
+      resources={resources}
+      paneId={paneId}
+      client:only="react"
+    />
+  )
+}

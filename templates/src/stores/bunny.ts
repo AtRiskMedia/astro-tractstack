@@ -12,7 +12,7 @@ export interface BunnyLibraryVideo {
   encodeProgress?: number;
 }
 
-export const videosActiveTabStore = atom<string>('imported');
+export const transcriptsActiveTabStore = atom<string>('imported');
 
 export const bunnyData = atom<{
   videos: BunnyLibraryVideo[];

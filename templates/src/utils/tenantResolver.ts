@@ -2,7 +2,7 @@ const VERBOSE = true;
 
 interface TenantResolution {
   id: string;
-  source: 'regex' | 'cache' | 'fetch' | 'default';
+  source: 'env' | 'regex' | 'cache' | 'fetch' | 'default';
 }
 
 interface CacheEntry {
@@ -16,6 +16,15 @@ const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 export async function resolveTenantId(
   request: Request
 ): Promise<TenantResolution> {
+  // A site that is not multi-tenant has exactly one tenant, named at build
+  // time: there is nothing to resolve and no lookup is made.
+  if (import.meta.env.PUBLIC_ENABLE_MULTI_TENANT !== 'true') {
+    return {
+      id: import.meta.env.PUBLIC_TENANTID || 'default',
+      source: 'env',
+    };
+  }
+
   const hostname =
     request.headers.get('x-forwarded-host') || request.headers.get('host');
 

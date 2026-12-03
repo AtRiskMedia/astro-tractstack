@@ -1,23 +1,29 @@
 ---
 export const partial = true;
-import ShopifyServiceList from '@/custom/shopify/ShopifyServiceList';
+import ShopifyServiceList from '@/components/shopify/ShopifyServiceList';
 import {
   parseCodeHookBladeContext,
   resolveCodeHookResources,
 } from '@/lib/codeHookHelper';
+import { getFeatureFlags } from '@/lib/featureFlags';
 
 const { tenantId, optionsStr, options } = parseCodeHookBladeContext(
   Astro.url.searchParams
 );
-const resources = await resolveCodeHookResources(
-  tenantId,
-  optionsStr,
-  'shopify-service-list'
-);
+// With Bookings switched off the pane shows nothing.
+const { store, bookings } = await getFeatureFlags(tenantId);
+const resources = bookings
+  ? await resolveCodeHookResources(tenantId, optionsStr, 'shopify-service-list')
+  : [];
 ---
 
-<ShopifyServiceList
-  options={options}
-  resources={resources}
-  client:only="react"
-/>
+{
+  bookings && (
+    <ShopifyServiceList
+      options={options}
+      resources={resources}
+      features={{ store, bookings }}
+      client:only="react"
+    />
+  )
+}

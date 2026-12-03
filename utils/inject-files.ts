@@ -57,6 +57,14 @@ export async function injectTemplateFiles(
       dest: 'src/constants/bunnyVideo.ts',
     },
     {
+      src: resolve('../templates/src/constants/youtubeVideo.ts'),
+      dest: 'src/constants/youtubeVideo.ts',
+    },
+    {
+      src: resolve('../templates/src/constants/codehooks.ts'),
+      dest: 'src/constants/codehooks.ts',
+    },
+    {
       src: resolve('../templates/src/constants/spanTypes.ts'),
       dest: 'src/constants/spanTypes.ts',
     },
@@ -626,6 +634,10 @@ export async function injectTemplateFiles(
       src: resolve('../templates/src/stores/bunny.ts'),
       dest: 'src/stores/bunny.ts',
     },
+    {
+      src: resolve('../templates/src/stores/youtube.ts'),
+      dest: 'src/stores/youtube.ts',
+    },
 
     // Compositor stores
     {
@@ -845,6 +857,22 @@ export async function injectTemplateFiles(
       dest: 'src/utils/api/bunnyConfig.ts',
     },
     {
+      src: resolve('../templates/src/utils/api/youtubeConfig.ts'),
+      dest: 'src/utils/api/youtubeConfig.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/api/featuresConfig.ts'),
+      dest: 'src/utils/api/featuresConfig.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/youtubeViews.ts'),
+      dest: 'src/utils/youtubeViews.ts',
+    },
+    {
+      src: resolve('../templates/src/hooks/useImportedYouTubeVideos.ts'),
+      dest: 'src/hooks/useImportedYouTubeVideos.ts',
+    },
+    {
       src: resolve('../templates/src/utils/api/advancedHelpers.ts'),
       dest: 'src/utils/api/advancedHelpers.ts',
     },
@@ -939,24 +967,32 @@ export async function injectTemplateFiles(
       dest: 'src/pages/storykeep/shopify.astro',
     },
     {
-      src: resolve('../templates/src/pages/storykeep/videos.astro'),
-      dest: 'src/pages/storykeep/videos.astro',
+      src: resolve('../templates/src/pages/storykeep/bookings.astro'),
+      dest: 'src/pages/storykeep/bookings.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/storykeep/transcripts.astro'),
+      dest: 'src/pages/storykeep/transcripts.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/storykeep/youtube.astro'),
+      dest: 'src/pages/storykeep/youtube.astro',
     },
     {
       src: resolve('../templates/src/pages/maint.astro'),
       dest: 'src/pages/maint.astro',
     },
     {
-      src: resolve('../templates/custom/shopify/cart.astro'),
+      src: resolve('../templates/src/pages/cart.astro'),
       dest: 'src/pages/cart.astro',
     },
     {
-      src: resolve('../templates/custom/shopify/cart-reset.astro'),
+      src: resolve('../templates/src/pages/cart/reset.astro'),
       dest: 'src/pages/cart/reset.astro',
     },
     {
-      src: resolve('../templates/custom/shopify/CartReset.tsx'),
-      dest: 'src/custom/shopify/CartReset.tsx',
+      src: resolve('../templates/src/components/shopify/CartReset.tsx'),
+      dest: 'src/components/shopify/CartReset.tsx',
     },
     {
       src: resolve('../templates/src/pages/privacy.astro'),
@@ -989,6 +1025,14 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/pages/api/bunny/getVideos.ts'),
       dest: 'src/pages/api/bunny/getVideos.ts',
+    },
+    {
+      src: resolve('../templates/src/pages/api/youtube/getVideos.ts'),
+      dest: 'src/pages/api/youtube/getVideos.ts',
+    },
+    {
+      src: resolve('../templates/src/pages/api/youtube/getCurrentBroadcast.ts'),
+      dest: 'src/pages/api/youtube/getCurrentBroadcast.ts',
     },
     {
       src: resolve('../templates/src/pages/api/shopify/createCart.ts'),
@@ -1304,6 +1348,18 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/form/advanced/CapabilitiesPanel.tsx'
+      ),
+      dest: 'src/components/form/advanced/CapabilitiesPanel.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/form/advanced/YouTubePrivacyPolicy.tsx'
+      ),
+      dest: 'src/components/form/advanced/YouTubePrivacyPolicy.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/form/advanced/SiteUserManagementSection.tsx'
       ),
       dest: 'src/components/form/advanced/SiteUserManagementSection.tsx',
@@ -1420,15 +1476,39 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/Dashboard_Videos.tsx'
+        '../templates/src/components/storykeep/Dashboard_Bookings.tsx'
       ),
-      dest: 'src/components/storykeep/Dashboard_Videos.tsx',
+      dest: 'src/components/storykeep/Dashboard_Bookings.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/Dashboard_Transcripts.tsx'
+      ),
+      dest: 'src/components/storykeep/Dashboard_Transcripts.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/Dashboard_YouTube.tsx'
+      ),
+      dest: 'src/components/storykeep/Dashboard_YouTube.tsx',
     },
     {
       src: resolve(
         '../templates/src/components/storykeep/shopify/ShopifyDashboard.tsx'
       ),
       dest: 'src/components/storykeep/shopify/ShopifyDashboard.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/shopify/ShopifyDashboard_BookingFunnel.tsx'
+      ),
+      dest: 'src/components/storykeep/shopify/ShopifyDashboard_BookingFunnel.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/shopify/PaidBookingsAlert.tsx'
+      ),
+      dest: 'src/components/storykeep/shopify/PaidBookingsAlert.tsx',
     },
     {
       src: resolve(
@@ -1698,15 +1778,45 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/controls/content/VideosTable.tsx'
+        '../templates/src/components/storykeep/controls/content/TranscriptsTable.tsx'
       ),
-      dest: 'src/components/storykeep/controls/content/VideosTable.tsx',
+      dest: 'src/components/storykeep/controls/content/TranscriptsTable.tsx',
     },
     {
       src: resolve(
         '../templates/src/components/storykeep/controls/content/BunnyLibraryTable.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/BunnyLibraryTable.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/YouTubeLookupTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/YouTubeLookupTable.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/YouTubeImportedTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/YouTubeImportedTable.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/YouTubeSettingsPanel.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/YouTubeSettingsPanel.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/YouTubeLookupRows.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/YouTubeLookupRows.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/YouTubePlaylistsTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/YouTubePlaylistsTable.tsx',
     },
     {
       src: resolve(
@@ -1789,6 +1899,36 @@ export async function injectTemplateFiles(
 
     // CodeHook Blades (partial routes; core hooks overwritable)
     {
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubeVideoGridSetup.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubeVideoGridSetup.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubeSingleSetup.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubeSingleSetup.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubeLatestSetup.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubeLatestSetup.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubeLiveSetup.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubeLiveSetup.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubePlaylistSetup.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubePlaylistSetup.tsx',
+    },
+    {
       src: resolve('../templates/src/pages/codehooks/featured-article.astro'),
       dest: 'src/pages/codehooks/featured-article.astro',
     },
@@ -1835,6 +1975,14 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/lib/codeHookHelper.ts'),
       dest: 'src/lib/codeHookHelper.ts',
+    },
+    {
+      src: resolve('../templates/src/lib/youtubeLive.ts'),
+      dest: 'src/lib/youtubeLive.ts',
+    },
+    {
+      src: resolve('../templates/src/lib/featureFlags.ts'),
+      dest: 'src/lib/featureFlags.ts',
     },
 
     // Client Scripts
@@ -2651,64 +2799,84 @@ export async function injectTemplateFiles(
       protected: true,
     },
     {
-      src: resolve('../templates/custom/shopify/shopifyCustomHelper.ts'),
-      dest: 'src/custom/shopify/shopifyCustomHelper.ts',
-      protected: true,
+      src: resolve(
+        '../templates/src/components/shopify/shopifyCustomHelper.ts'
+      ),
+      dest: 'src/components/shopify/shopifyCustomHelper.ts',
     },
     {
-      src: resolve('../templates/custom/shopify/shopifyHelpers.ts'),
-      dest: 'src/custom/shopify/shopifyHelpers.ts',
-      protected: true,
+      src: resolve('../templates/src/components/shopify/shopifyHelpers.ts'),
+      dest: 'src/components/shopify/shopifyHelpers.ts',
     },
     {
-      src: resolve('../templates/custom/shopify/appointmentMode.ts'),
-      dest: 'src/custom/shopify/appointmentMode.ts',
-      protected: true,
+      src: resolve('../templates/src/components/shopify/appointmentMode.ts'),
+      dest: 'src/components/shopify/appointmentMode.ts',
     },
     {
-      src: resolve('../templates/custom/shopify/ShopifyProductGrid.tsx'),
-      dest: 'src/custom/shopify/ShopifyProductGrid.tsx',
-      protected: true,
+      src: resolve(
+        '../templates/src/components/shopify/ShopifyProductGrid.tsx'
+      ),
+      dest: 'src/components/shopify/ShopifyProductGrid.tsx',
     },
     {
-      src: resolve('../templates/custom/shopify/ShopifyServiceList.tsx'),
-      dest: 'src/custom/shopify/ShopifyServiceList.tsx',
-      protected: true,
+      src: resolve(
+        '../templates/src/components/shopify/ShopifyServiceList.tsx'
+      ),
+      dest: 'src/components/shopify/ShopifyServiceList.tsx',
     },
     {
-      src: resolve('../templates/custom/shopify/CartIcon.tsx'),
-      dest: 'src/custom/shopify/CartIcon.tsx',
-      protected: true,
+      src: resolve('../templates/src/components/shopify/CartIcon.tsx'),
+      dest: 'src/components/shopify/CartIcon.tsx',
     },
     {
-      src: resolve('../templates/custom/shopify/ShopifyCartManager.tsx'),
-      dest: 'src/custom/shopify/ShopifyCartManager.tsx',
-      protected: true,
+      src: resolve(
+        '../templates/src/components/shopify/ShopifyCartManager.tsx'
+      ),
+      dest: 'src/components/shopify/ShopifyCartManager.tsx',
     },
     {
-      src: resolve('../templates/custom/shopify/CartModal.tsx'),
-      dest: 'src/custom/shopify/CartModal.tsx',
-      protected: true,
+      src: resolve('../templates/src/components/shopify/CartModal.tsx'),
+      dest: 'src/components/shopify/CartModal.tsx',
     },
     {
-      src: resolve('../templates/custom/shopify/CheckoutModal.tsx'),
-      dest: 'src/custom/shopify/CheckoutModal.tsx',
-      protected: true,
+      src: resolve('../templates/src/components/shopify/CheckoutModal.tsx'),
+      dest: 'src/components/shopify/CheckoutModal.tsx',
     },
     {
-      src: resolve('../templates/custom/shopify/Cart.tsx'),
-      dest: 'src/custom/shopify/Cart.tsx',
-      protected: true,
+      src: resolve('../templates/src/components/shopify/Cart.tsx'),
+      dest: 'src/components/shopify/Cart.tsx',
     },
     {
-      src: resolve('../templates/custom/shopify/ShopifyCheckout.tsx'),
-      dest: 'src/custom/shopify/ShopifyCheckout.tsx',
-      protected: true,
+      src: resolve(
+        '../templates/src/components/shopify/NativeBookingCalendar.tsx'
+      ),
+      dest: 'src/components/shopify/NativeBookingCalendar.tsx',
     },
     {
-      src: resolve('../templates/custom/shopify/NativeBookingCalendar.tsx'),
-      dest: 'src/custom/shopify/NativeBookingCalendar.tsx',
-      protected: true,
+      src: resolve('../templates/src/components/codehooks/YouTubeEmbed.tsx'),
+      dest: 'src/components/codehooks/YouTubeEmbed.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubeVideoGrid.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubeVideoGrid.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/YouTubeSingle.tsx'),
+      dest: 'src/components/codehooks/YouTubeSingle.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/YouTubeLatest.tsx'),
+      dest: 'src/components/codehooks/YouTubeLatest.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/YouTubeLive.tsx'),
+      dest: 'src/components/codehooks/YouTubeLive.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/YouTubePlaylist.tsx'),
+      dest: 'src/components/codehooks/YouTubePlaylist.tsx',
     },
 
     // CodeHook manifest (frontend capability list; hand-maintained, protected)
@@ -2722,20 +2890,38 @@ export async function injectTemplateFiles(
       protected: true,
     },
 
-    // CodeHook Blades (userland hooks; protected once installed)
+    // CodeHook Blades (core feature hooks; overwritten by every install)
     {
       src: resolve(
         '../templates/src/pages/codehooks/shopify-product-grid.astro'
       ),
       dest: 'src/pages/codehooks/shopify-product-grid.astro',
-      protected: true,
     },
     {
       src: resolve(
         '../templates/src/pages/codehooks/shopify-service-list.astro'
       ),
       dest: 'src/pages/codehooks/shopify-service-list.astro',
-      protected: true,
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/youtube-video-grid.astro'),
+      dest: 'src/pages/codehooks/youtube-video-grid.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/youtube-single.astro'),
+      dest: 'src/pages/codehooks/youtube-single.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/youtube-latest.astro'),
+      dest: 'src/pages/codehooks/youtube-latest.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/youtube-live.astro'),
+      dest: 'src/pages/codehooks/youtube-live.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/youtube-playlist.astro'),
+      dest: 'src/pages/codehooks/youtube-playlist.astro',
     },
 
     // Example Components (Conditional)

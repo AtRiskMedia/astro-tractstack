@@ -2,7 +2,7 @@
 import Layout from '@/layouts/Layout.astro';
 import StoryKeepBackdrop from '@/components/storykeep/StoryKeepBackdrop.astro';
 import StoryKeepDashboard from '@/components/storykeep/Dashboard';
-import StoryKeepDashboard_Videos from '@/components/storykeep/Dashboard_Videos';
+import StoryKeepDashboard_Transcripts from '@/components/storykeep/Dashboard_Transcripts';
 import { requireAdminOrEditor, isAuthenticated, isAdmin } from '@/utils/auth';
 import { getFullContentMap } from '@/stores/analytics';
 import { getBrandConfig } from '@/utils/api/brandConfig';
@@ -24,7 +24,7 @@ if (authCheck) {
 // Fetch configuration early to check enablement
 const brandConfig = await getBrandConfig(tenantId);
 
-if (!brandConfig.HAS_BUNNY) {
+if (!brandConfig.FEATURE_VIDEO) {
   return Astro.redirect('/storykeep');
 }
 
@@ -38,14 +38,14 @@ if (initializing) {
   return Astro.redirect('/storykeep/branding');
 }
 
-const title = 'Videos | StoryKeep';
+const title = 'Transcripts | StoryKeep';
 let fullContentMap = [];
 const homeSlug = brandConfig.HOME_SLUG || 'hello';
 
 try {
   fullContentMap = await getFullContentMap(tenantId);
 } catch (error) {
-  console.error('Failed to load content map for videos:', error);
+  console.error('Failed to load content map for transcripts:', error);
   return Astro.redirect(
     `/maint?from=${encodeURIComponent(Astro.url.pathname)}`
   );
@@ -60,15 +60,16 @@ try {
         client:only="react"
         fullContentMap={fullContentMap}
         homeSlug={homeSlug}
-        activeTab="videos"
+        activeTab="transcripts"
         role={role}
         initializing={initializing}
         brandConfig={brandConfig}
       />
-      <StoryKeepDashboard_Videos
+      <StoryKeepDashboard_Transcripts
         client:only="react"
         brandConfig={brandConfig}
         fullContentMap={fullContentMap}
+        isAdmin={userIsAdmin}
       />
     </div>
   </main>

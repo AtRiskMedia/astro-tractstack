@@ -24,6 +24,53 @@ export type SharedFeeChargeLineSummary = DepositSummary & {
   description?: string;
 };
 
+// Which of the two features that sell through the cart are on for the site.
+export type CommerceFeatures = {
+  store: boolean;
+  bookings: boolean;
+};
+
+/**
+ * Whether the site can sell a resource right now: every feature it needs is on.
+ * A product, and a service linked to a Shopify product, are paid for through
+ * Store. A service, and a product that comes with a booking, are booked through
+ * Bookings.
+ */
+export function isResourceOffered(
+  resource: ResourceNode,
+  resources: ResourceNode[],
+  features: CommerceFeatures
+): boolean {
+  const gid = resource.optionsPayload?.gid;
+  const needsStore =
+    resource.categorySlug === 'product' || (typeof gid === 'string' && !!gid);
+  const serviceBound = resource.optionsPayload?.serviceBound;
+  const needsBookings =
+    resource.categorySlug === 'service' ||
+    !!resource.optionsPayload?.needsBooking ||
+    (typeof serviceBound === 'string' &&
+      !!serviceBound &&
+      resources.some(
+        (r) => r.categorySlug === 'service' && r.slug === serviceBound
+      ));
+  return (
+    (!needsStore || features.store) && (!needsBookings || features.bookings)
+  );
+}
+
+/** The same for an item already in a visitor's cart. */
+export function isCartItemOffered(
+  item: CartItemState,
+  resources: ResourceNode[],
+  features: CommerceFeatures
+): boolean {
+  // An item whose resource is gone is not shown and not sold, as before.
+  const resource = resources.find((r) => r.id === item.resourceId);
+  if (!resource) return true;
+  if (item.boundResourceId && !features.bookings) return false;
+  return isResourceOffered(resource, resources, features);
+}
+
 export function calculateCartDuration(
   cart: Record<string, CartItemState>,
   resources: ResourceNode[]

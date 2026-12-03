@@ -1,8 +1,11 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useStore } from '@nanostores/react';
-import { videosActiveTabStore, type BunnyLibraryVideo } from '@/stores/bunny';
+import {
+  transcriptsActiveTabStore,
+  type BunnyLibraryVideo,
+} from '@/stores/bunny';
 import ResourceForm from './controls/content/ResourceForm';
-import VideosTable from './controls/content/VideosTable';
+import TranscriptsTable from './controls/content/TranscriptsTable';
 import BunnyLibraryTable from './controls/content/BunnyLibraryTable';
 import VideoUploadForm from './controls/content/VideoUploadForm';
 import RecipeList from './recipe-builder/RecipeList';
@@ -38,9 +41,11 @@ import type {
 import type { RecipeListEntry } from '@/types/pageRecipe';
 import type { VideoPageInstances } from '@/utils/compositor/videoPageAssembler';
 
-interface DashboardVideosProps {
+interface DashboardTranscriptsProps {
   brandConfig: BrandConfig;
   fullContentMap: FullContentMapItem[];
+  // The Advanced page is for admins, so only they get the link to it.
+  isAdmin: boolean;
 }
 
 // A video a page can be made from has a transcript that is ready.
@@ -58,11 +63,12 @@ type MachineState = 'INIT' | 'CONFIG' | 'UPDATE' | 'READY';
 // How often the Imported list is reloaded while a video is still in progress.
 const VIDEOS_POLL_INTERVAL_MS = 10000;
 
-export default function StoryKeepDashboard_Videos({
+export default function StoryKeepDashboard_Transcripts({
   brandConfig,
   fullContentMap,
-}: DashboardVideosProps) {
-  const activeTab = useStore(videosActiveTabStore);
+  isAdmin,
+}: DashboardTranscriptsProps) {
+  const activeTab = useStore(transcriptsActiveTabStore);
 
   const [machineState, setMachineState] = useState<MachineState>('INIT');
   const [internalBrandConfig, setInternalBrandConfig] =
@@ -104,8 +110,6 @@ export default function StoryKeepDashboard_Videos({
   const [momentsLoaded, setMomentsLoaded] = useState(false);
 
   const hasAAI = Boolean(brandConfig?.HAS_AAI);
-  // Chosen when the site is installed; it loads the player script on pages.
-  const bunnyPlayersEnabled = import.meta.env.PUBLIC_ENABLE_BUNNY === 'true';
 
   // The slug of every existing page, by storyfragment id, and every slug in
   // use.
@@ -369,7 +373,7 @@ export default function StoryKeepDashboard_Videos({
           clearStoredVideoPageWizard();
           return;
         }
-        videosActiveTabStore.set('create');
+        transcriptsActiveTabStore.set('create');
         setWizard({
           setup: {
             resource,
@@ -397,13 +401,13 @@ export default function StoryKeepDashboard_Videos({
       recipesLoaded &&
       momentsLoaded
     ) {
-      videosActiveTabStore.set('imported');
+      transcriptsActiveTabStore.set('imported');
     }
   }, [activeTab, showCreateTab, videosLoaded, recipesLoaded, momentsLoaded]);
 
   const handleCreatePage = (resourceId: string) => {
     setCreateResourceId(resourceId);
-    videosActiveTabStore.set('create');
+    transcriptsActiveTabStore.set('create');
   };
 
   const handleEditResource = (resourceId: string) => {
@@ -454,7 +458,7 @@ export default function StoryKeepDashboard_Videos({
     return (
       <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <div className="mb-6 border-b border-gray-100 pb-4">
-          <h2 className="text-xl font-bold text-gray-900">Videos Setup</h2>
+          <h2 className="text-xl font-bold text-gray-900">Transcripts Setup</h2>
           <p className="mt-1 text-sm text-gray-500">
             Configure how your Bunny Stream videos are kept in StoryKeep.
           </p>
@@ -504,15 +508,25 @@ export default function StoryKeepDashboard_Videos({
   return (
     <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
       <div className="mb-6 border-b border-gray-100 pb-4">
-        <h2 className="text-xl font-bold text-gray-900">Videos</h2>
+        <h2 className="text-xl font-bold text-gray-900">Transcripts</h2>
         <p className="mt-1 text-sm text-gray-500">
           Manage the videos of your connected Bunny Stream library.
         </p>
-        {!bunnyPlayersEnabled && (
-          <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
-            Video players are turned off for this site, so videos will not play
-            on its pages. Ask whoever installed the site to turn on Bunny video.
-          </p>
+        {!hasAAI && (
+          <div className="mt-3 rounded-md bg-blue-50 p-3 text-xs text-blue-800">
+            To transcribe videos, connect AssemblyAI.
+            {isAdmin && (
+              <>
+                {' '}
+                <a
+                  href="/storykeep/advanced#api-section-aai"
+                  className="font-bold underline"
+                >
+                  Open the AssemblyAI section
+                </a>
+              </>
+            )}
+          </div>
         )}
       </div>
 
@@ -522,7 +536,7 @@ export default function StoryKeepDashboard_Videos({
           {tabs.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => videosActiveTabStore.set(tab.id)}
+              onClick={() => transcriptsActiveTabStore.set(tab.id)}
               className={`whitespace-nowrap border-b-2 px-1 py-4 text-sm font-bold ${
                 activeTab === tab.id
                   ? 'border-cyan-500 text-cyan-600'
@@ -558,7 +572,7 @@ export default function StoryKeepDashboard_Videos({
                 title and one-liner; everything else is kept in step with Bunny.
               </p>
             </div>
-            <VideosTable
+            <TranscriptsTable
               videos={videos}
               isLoading={isLoadingVideos}
               error={videosError}

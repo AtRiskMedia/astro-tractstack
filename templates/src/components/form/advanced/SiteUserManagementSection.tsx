@@ -197,8 +197,14 @@ export default function SiteUserManagementSection({
         {!hasResend && (
           <div className="mt-4 rounded-md border border-dashed border-orange-200 bg-orange-50 p-4">
             <div className="text-sm text-mydarkgrey">
-              Password reset by email is unavailable until Resend is configured.
-              Share initial passwords with new users directly.
+              Password reset by email needs Resend.{' '}
+              <a
+                href="#api-section-resend"
+                className="font-bold text-blue-600 underline hover:text-gray-700"
+              >
+                Open the Resend section
+              </a>
+              . Share initial passwords with new users directly.
             </div>
           </div>
         )}

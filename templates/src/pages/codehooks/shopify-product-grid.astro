@@ -1,23 +1,29 @@
 ---
 export const partial = true;
-import ShopifyProductGrid from '@/custom/shopify/ShopifyProductGrid';
+import ShopifyProductGrid from '@/components/shopify/ShopifyProductGrid';
 import {
   parseCodeHookBladeContext,
   resolveCodeHookResources,
 } from '@/lib/codeHookHelper';
+import { getFeatureFlags } from '@/lib/featureFlags';
 
 const { tenantId, optionsStr, options } = parseCodeHookBladeContext(
   Astro.url.searchParams
 );
-const resources = await resolveCodeHookResources(
-  tenantId,
-  optionsStr,
-  'shopify-product-grid'
-);
+// With Store switched off the pane shows nothing.
+const { store, bookings } = await getFeatureFlags(tenantId);
+const resources = store
+  ? await resolveCodeHookResources(tenantId, optionsStr, 'shopify-product-grid')
+  : [];
 ---
 
-<ShopifyProductGrid
-  options={options}
-  resources={resources}
-  client:only="react"
-/>
+{
+  store && (
+    <ShopifyProductGrid
+      options={options}
+      resources={resources}
+      features={{ store, bookings }}
+      client:only="react"
+    />
+  )
+}

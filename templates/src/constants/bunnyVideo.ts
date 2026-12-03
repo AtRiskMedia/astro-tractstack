@@ -4,7 +4,7 @@ import type { FieldDefinition } from '@/types/tractstack';
 // It is a separate namespace from the `bunny-video` codehook id.
 export const BUNNY_VIDEO_CATEGORY = 'bunny-video';
 
-// Schema written to knownResources by the Videos area CONFIG step.
+// Schema written to knownResources by the Transcripts area CONFIG step.
 // Every field later video features need is defined here, up front.
 export const BUNNY_VIDEO_SCHEMA: Record<string, FieldDefinition> = {
   guid: { type: 'string', optional: false },

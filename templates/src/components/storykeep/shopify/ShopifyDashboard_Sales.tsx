@@ -8,7 +8,7 @@ import {
   getServiceLinkedProduct,
   isSharedFeeService,
   parsePrimaryShopifyProductData,
-} from '@/custom/shopify/shopifyHelpers';
+} from '@/components/shopify/shopifyHelpers';
 
 interface ShopifyDashboardSalesProps {
   existingResources: ResourceNode[];

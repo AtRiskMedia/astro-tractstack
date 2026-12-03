@@ -6,6 +6,7 @@ import Header from '@/components/Header.astro';
 import { getFullContentMap } from '@/stores/analytics';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 import { availableCodeHookIds } from '@/custom/codehooks';
+import { offeredCodeHooks } from '@/constants/codehooks';
 import StoryKeepHeader from '@/components/edit/Header';
 import StoryKeepToolBar from '@/components/edit/ToolBar';
 import StoryKeepToolMode from '@/components/edit/ToolMode';
@@ -26,6 +27,7 @@ if (healthCheckRedirect !== undefined) {
 }
 
 const brandConfig = await getBrandConfig(tenantId);
+const availableCodeHooks = offeredCodeHooks(availableCodeHookIds, brandConfig);
 const emptyStoryFragment = {
   id: ulid(),
   nodeType: 'StoryFragment' as const,
@@ -104,7 +106,7 @@ const sandboxToken = `${timestamp}.${signature}`;
             fullContentMap={fullContentMap}
             fullCanonicalURL="/sandbox"
             urlParams={urlParams}
-            availableCodeHooks={availableCodeHookIds}
+            availableCodeHooks={availableCodeHooks}
             isSandboxMode={true}
             sandboxToken={sandboxToken}
             client:only="react"
@@ -126,7 +128,7 @@ const sandboxToken = `${timestamp}.${signature}`;
 
     <div class="pointer-events-auto max-h-full">
       <SettingsPanel
-        availableCodeHooks={availableCodeHookIds}
+        availableCodeHooks={availableCodeHooks}
         client:only="react"
       />
     </div>

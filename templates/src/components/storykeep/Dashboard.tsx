@@ -84,7 +84,7 @@ export default function StoryKeepDashboard({
               },
             ]
           : []),
-        ...(currentBrandConfig?.HAS_SHOPIFY
+        ...(currentBrandConfig?.FEATURE_STORE
           ? [
               {
                 id: 'shopify',
@@ -93,12 +93,30 @@ export default function StoryKeepDashboard({
               },
             ]
           : []),
-        ...(currentBrandConfig?.HAS_BUNNY
+        ...(currentBrandConfig?.FEATURE_BOOKINGS
           ? [
               {
-                id: 'videos',
-                name: 'Videos',
-                current: activeTab === 'videos',
+                id: 'bookings',
+                name: 'Bookings',
+                current: activeTab === 'bookings',
+              },
+            ]
+          : []),
+        ...(currentBrandConfig?.FEATURE_VIDEO
+          ? [
+              {
+                id: 'transcripts',
+                name: 'Transcripts',
+                current: activeTab === 'transcripts',
+              },
+            ]
+          : []),
+        ...(currentBrandConfig?.FEATURE_YOUTUBE
+          ? [
+              {
+                id: 'youtube',
+                name: 'YouTube',
+                current: activeTab === 'youtube',
               },
             ]
           : []),

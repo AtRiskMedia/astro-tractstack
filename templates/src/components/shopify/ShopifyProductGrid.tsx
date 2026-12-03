@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import { useStore } from '@nanostores/react';
 import { cartStore, addQueue, type CartAction } from '@/stores/shopify';
-import { collectServiceGids } from '@/custom/shopify/shopifyHelpers';
+import {
+  collectServiceGids,
+  isResourceOffered,
+  type CommerceFeatures,
+} from '@/components/shopify/shopifyHelpers';
 import { getShopifyImage } from '@/utils/helpers';
 import type { ResourceNode } from '@/types/compositorTypes';
 
 interface Props {
   resources: ResourceNode[];
+  features: CommerceFeatures;
   options?: {
     params?: {
       options?: string;
@@ -218,7 +223,11 @@ function ProductCard({ resource, allServices }: ProductCardProps) {
 
 const HEX_BG_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
-export default function ShopifyProductGrid({ resources = [], options }: Props) {
+export default function ShopifyProductGrid({
+  resources = [],
+  features,
+  options,
+}: Props) {
   let products = resources.filter((r) => r.categorySlug === 'product');
   const services = resources.filter((r) => r.categorySlug === 'service');
 
@@ -247,6 +256,8 @@ export default function ShopifyProductGrid({ resources = [], options }: Props) {
       typeof p.optionsPayload?.gid === 'string' ? p.optionsPayload.gid : '';
     return gid === '' || !serviceGids.has(gid);
   });
+  // A product that comes with a booking is not listed while Bookings is off.
+  products = products.filter((p) => isResourceOffered(p, resources, features));
 
   if (products.length === 0) return null;
 

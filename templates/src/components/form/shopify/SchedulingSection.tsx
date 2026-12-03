@@ -150,15 +150,13 @@ export default function SchedulingSection({
 
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-      <h3 className="mb-6 text-xl font-extrabold text-gray-900">
-        Shopify Store
-      </h3>
+      <h3 className="mb-6 text-xl font-extrabold text-gray-900">Schedule</h3>
       <div className="space-y-10 divide-y divide-gray-100">
         <div className="pt-2">
           <div className="grid grid-cols-1 gap-x-6 gap-y-8 md:grid-cols-6 xl:grid-cols-12">
             <div className="md:col-span-3 xl:col-span-4">
               <label className="block text-xs font-black uppercase tracking-widest text-gray-500">
-                Store Timezone
+                Timezone
               </label>
               <select
                 value={config.timezone}

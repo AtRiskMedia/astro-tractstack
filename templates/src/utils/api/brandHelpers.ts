@@ -46,15 +46,25 @@ export function convertToLocalState(
     hasHydrationToken: brandConfig.HAS_HYDRATION_TOKEN ?? false,
     adminEmail: brandConfig.ADMIN_EMAIL ?? '',
     adminEmailName: brandConfig.ADMIN_EMAIL_NAME ?? '',
-    scheduling: brandConfig.SCHEDULING ?? {
-      timezone: 'UTC',
-      bufferGapsMinutes: 15,
-      maxLengthMinutes: 0,
-      allowRemote: false,
-      remoteOnly: false,
-      businessHours: {},
-      unavailableHours: [],
-    },
+    // A schedule that has never been saved arrives from the backend with an
+    // empty timezone and no business hours or blackout dates at all (null).
+    // The Schedule form reads all three, so each gets its empty value here.
+    scheduling: brandConfig.SCHEDULING
+      ? {
+          ...brandConfig.SCHEDULING,
+          timezone: brandConfig.SCHEDULING.timezone || 'UTC',
+          businessHours: brandConfig.SCHEDULING.businessHours ?? {},
+          unavailableHours: brandConfig.SCHEDULING.unavailableHours ?? [],
+        }
+      : {
+          timezone: 'UTC',
+          bufferGapsMinutes: 15,
+          maxLengthMinutes: 0,
+          allowRemote: false,
+          remoteOnly: false,
+          businessHours: {},
+          unavailableHours: [],
+        },
   };
 }
 

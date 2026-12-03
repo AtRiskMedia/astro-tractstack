@@ -7,25 +7,28 @@ import {
   transactionTraceId,
 } from '@/stores/shopify';
 import { bookingHelpers } from '@/utils/api/bookingHelpers';
-import { RESTRICTION_MESSAGES } from '@/custom/shopify/shopifyCustomHelper';
+import { RESTRICTION_MESSAGES } from '@/components/shopify/shopifyCustomHelper';
 import {
   calculateCartDuration,
   getCartItemKey,
   isSharedFeeService,
-} from '@/custom/shopify/shopifyHelpers';
-import { wouldCartHaveImpossibleRemoteMix } from '@/custom/shopify/appointmentMode';
+  type CommerceFeatures,
+} from '@/components/shopify/shopifyHelpers';
+import { wouldCartHaveImpossibleRemoteMix } from '@/components/shopify/appointmentMode';
 import type { ResourceNode } from '@/types/compositorTypes';
 import type { CartItemState } from '@/stores/shopify';
-import type { BrandConfigState } from '@/types/tractstack';
 
 interface ShopifyCartManagerProps {
   resources?: ResourceNode[];
-  brandConfig?: BrandConfigState;
+  // The longest appointment a cart may add up to, from Schedule, in minutes.
+  maxLength: number;
+  features: CommerceFeatures;
 }
 
 export default function ShopifyCartManager({
   resources = [],
-  brandConfig,
+  maxLength,
+  features,
 }: ShopifyCartManagerProps) {
   const queue = useStore(addQueue);
   const productResources = resources.filter(
@@ -75,8 +78,9 @@ export default function ShopifyCartManager({
             resource?.optionsPayload?.needsBooking ||
             mergedCurrentItem?.boundResourceId
           ) {
+            // A hold exists only while Bookings is on.
             const traceId = transactionTraceId.get();
-            if (traceId) {
+            if (traceId && features.bookings) {
               bookingHelpers
                 .releaseHold(traceId)
                 .catch((err) =>
@@ -190,13 +194,12 @@ export default function ShopifyCartManager({
           const interval = 15;
           const snappedDuration = Math.ceil(rawDuration / interval) * interval;
 
-          const dynamicMax = brandConfig?.scheduling?.maxLengthMinutes || 180;
-          if (snappedDuration > dynamicMax) {
+          if (snappedDuration > maxLength) {
             modalState.set({
               isOpen: true,
               type: 'restriction',
               title: 'Appointment Length Limit Reached',
-              message: RESTRICTION_MESSAGES.MAX_DURATION(dynamicMax),
+              message: RESTRICTION_MESSAGES.MAX_DURATION(maxLength),
               restrictionReason: 'maxDuration',
             });
           } else {
@@ -244,7 +247,7 @@ export default function ShopifyCartManager({
         addQueue.set(remaining);
       }
     }
-  }, [queue, resources, brandConfig]);
+  }, [queue, resources, maxLength, features.bookings]);
 
   return null;
 }

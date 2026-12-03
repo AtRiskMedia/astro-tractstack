@@ -7,6 +7,7 @@ import { getBrandConfig } from '@/utils/api/brandConfig';
 import { joinUrlPaths } from '@/utils/helpers';
 import { handleFailedResponse } from '@/utils/backend';
 import { availableCodeHookIds } from '@/custom/codehooks';
+import { offeredCodeHooks } from '@/constants/codehooks';
 import StoryKeepHeader from '@/components/edit/Header';
 import StoryKeepToolBar from '@/components/edit/ToolBar';
 import StoryKeepToolMode from '@/components/edit/ToolMode';
@@ -35,6 +36,7 @@ if (authCheck) {
 const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 
 const brandConfig = await getBrandConfig(tenantId);
+const availableCodeHooks = offeredCodeHooks(availableCodeHookIds, brandConfig);
 if (!brandConfig.SITE_INIT) {
   return Astro.redirect('/storykeep');
 }
@@ -175,7 +177,7 @@ for (const [key, value] of Astro.url.searchParams) {
             fullContentMap={fullContentMap}
             fullCanonicalURL={canonicalURL}
             urlParams={urlParams}
-            availableCodeHooks={availableCodeHookIds}
+            availableCodeHooks={availableCodeHooks}
             client:only="react"
           />
         </div>
@@ -201,7 +203,7 @@ for (const [key, value] of Astro.url.searchParams) {
     <div class="pointer-events-auto max-h-full">
       <SettingsPanel
         config={brandConfig}
-        availableCodeHooks={availableCodeHookIds}
+        availableCodeHooks={availableCodeHooks}
         client:only="react"
       />
     </div>

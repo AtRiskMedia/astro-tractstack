@@ -18,6 +18,12 @@ import {
   BUNNY_VIDEO_CATEGORY,
   BUNNY_VIDEO_READONLY_FIELDS,
 } from '@/constants/bunnyVideo';
+import {
+  YOUTUBE_PLAYLIST_CATEGORY,
+  YOUTUBE_PLAYLIST_READONLY_FIELDS,
+  YOUTUBE_VIDEO_CATEGORY,
+  YOUTUBE_VIDEO_READONLY_FIELDS,
+} from '@/constants/youtubeVideo';
 import type {
   ResourceConfig,
   ResourceState,
@@ -200,6 +206,10 @@ export default function ResourceForm({
   const isServiceCategory = categorySlug === 'service';
   const isProductCategory = categorySlug === 'product';
   const isBunnyVideoCategory = categorySlug === BUNNY_VIDEO_CATEGORY;
+  const isYouTubeVideoCategory = categorySlug === YOUTUBE_VIDEO_CATEGORY;
+  const isYouTubePlaylistCategory = categorySlug === YOUTUBE_PLAYLIST_CATEGORY;
+  // What a YouTube resource is called where the form explains itself.
+  const youtubeResourceNoun = isYouTubePlaylistCategory ? 'playlist' : 'video';
   const serviceRemoteOnly = Boolean(state.optionsPayload?.remoteOnly);
   const effectiveServiceRemoteOnly = tenantRemoteOnly || serviceRemoteOnly;
   const serviceGid =
@@ -289,14 +299,26 @@ export default function ResourceForm({
       return null;
     }
 
-    // bunny-video system fields are owned by the backend: show them read-only.
+    // bunny-video, youtube-video and youtube-playlist system fields are owned
+    // by the backend: show them read-only.
     if (
-      isBunnyVideoCategory &&
-      BUNNY_VIDEO_READONLY_FIELDS.includes(fieldName)
+      (isBunnyVideoCategory &&
+        BUNNY_VIDEO_READONLY_FIELDS.includes(fieldName)) ||
+      (isYouTubeVideoCategory &&
+        YOUTUBE_VIDEO_READONLY_FIELDS.includes(fieldName)) ||
+      (isYouTubePlaylistCategory &&
+        YOUTUBE_PLAYLIST_READONLY_FIELDS.includes(fieldName))
     ) {
       const rawValue = state.optionsPayload?.[fieldName];
+      // A date field holds unix seconds.
       const displayValue =
-        rawValue === undefined || rawValue === null ? '' : String(rawValue);
+        rawValue === undefined || rawValue === null
+          ? ''
+          : fieldDef.type === 'date' && typeof rawValue === 'number'
+            ? rawValue > 0
+              ? new Date(rawValue * 1000).toLocaleString()
+              : ''
+            : String(rawValue);
       const fieldLabel = fieldName.charAt(0).toUpperCase() + fieldName.slice(1);
       const readOnlyClasses =
         'block w-full cursor-default rounded-md border-0 bg-gray-50 px-3 py-1.5 text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 md:text-sm md:leading-6';
@@ -308,7 +330,7 @@ export default function ResourceForm({
           >
             {fieldLabel}
           </label>
-          {fieldName === 'bunnyData' ? (
+          {fieldName === 'bunnyData' || fieldName === 'youtubeData' ? (
             <textarea
               id={`field-${fieldName}-readonly`}
               rows={6}
@@ -623,16 +645,40 @@ export default function ResourceForm({
 
       <div className="space-y-6">
         {/* Core resource fields */}
-        <StringInput
-          label="Title"
-          value={state.title}
-          onChange={(value: string) => updateField('title', value)}
-          error={errors?.title}
-          placeholder="Enter title"
-          required
-        />
+        {isYouTubeVideoCategory || isYouTubePlaylistCategory ? (
+          <div className="space-y-2">
+            <label
+              htmlFor="field-title-readonly"
+              className="block text-sm font-bold text-gray-700"
+            >
+              Title
+            </label>
+            <input
+              id="field-title-readonly"
+              type="text"
+              value={state.title}
+              readOnly
+              className="block w-full cursor-default rounded-md border-0 bg-gray-50 px-3 py-1.5 text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 md:text-sm md:leading-6"
+            />
+            <p className="text-xs text-gray-500">
+              The title is the {youtubeResourceNoun}'s title on YouTube. Change
+              it in YouTube Studio.
+            </p>
+          </div>
+        ) : (
+          <StringInput
+            label="Title"
+            value={state.title}
+            onChange={(value: string) => updateField('title', value)}
+            error={errors?.title}
+            placeholder="Enter title"
+            required
+          />
+        )}
 
-        {isBunnyVideoCategory ? (
+        {isBunnyVideoCategory ||
+        isYouTubeVideoCategory ||
+        isYouTubePlaylistCategory ? (
           <div className="space-y-2">
             <label
               htmlFor="field-slug-readonly"
@@ -648,7 +694,8 @@ export default function ResourceForm({
               className="block w-full cursor-default rounded-md border-0 bg-gray-50 px-3 py-1.5 text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 md:text-sm md:leading-6"
             />
             <p className="text-xs text-gray-500">
-              Set when the video is imported. It does not change.
+              Set when the {youtubeResourceNoun} is imported. It does not
+              change.
             </p>
           </div>
         ) : (

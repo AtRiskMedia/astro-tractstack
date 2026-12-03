@@ -4,6 +4,18 @@ import { viewportKeyStore } from '@/stores/storykeep';
 import { RenderChildren } from './RenderChildren';
 import FeaturedArticleSetup from '@/components/codehooks/FeaturedArticleSetup';
 import ListContentSetup from '@/components/codehooks/ListContentSetup';
+import YouTubeVideoGridSetup from '@/components/codehooks/YouTubeVideoGridSetup';
+import YouTubeSingleSetup from '@/components/codehooks/YouTubeSingleSetup';
+import YouTubeLatestSetup from '@/components/codehooks/YouTubeLatestSetup';
+import YouTubeLiveSetup from '@/components/codehooks/YouTubeLiveSetup';
+import YouTubePlaylistSetup from '@/components/codehooks/YouTubePlaylistSetup';
+import {
+  YOUTUBE_LATEST_HOOK,
+  YOUTUBE_LIVE_HOOK,
+  YOUTUBE_PLAYLIST_HOOK,
+  YOUTUBE_SINGLE_HOOK,
+  YOUTUBE_VIDEO_GRID_HOOK,
+} from '@/utils/youtubeViews';
 import { PaneOverlay } from '@/components/compositor/tools/PaneOverlay';
 import type {
   PaneNode,
@@ -169,6 +181,22 @@ const Pane = memo(
             />
           ) : codeHookPayload && codeHookTarget === 'list-content' ? (
             <ListContentSetup nodeId={props.nodeId} params={codeHookParams} />
+          ) : codeHookPayload && codeHookTarget === YOUTUBE_VIDEO_GRID_HOOK ? (
+            <YouTubeVideoGridSetup
+              nodeId={props.nodeId}
+              params={codeHookParams}
+            />
+          ) : codeHookPayload && codeHookTarget === YOUTUBE_SINGLE_HOOK ? (
+            <YouTubeSingleSetup nodeId={props.nodeId} params={codeHookParams} />
+          ) : codeHookPayload && codeHookTarget === YOUTUBE_LATEST_HOOK ? (
+            <YouTubeLatestSetup nodeId={props.nodeId} params={codeHookParams} />
+          ) : codeHookPayload && codeHookTarget === YOUTUBE_LIVE_HOOK ? (
+            <YouTubeLiveSetup />
+          ) : codeHookPayload && codeHookTarget === YOUTUBE_PLAYLIST_HOOK ? (
+            <YouTubePlaylistSetup
+              nodeId={props.nodeId}
+              params={codeHookParams}
+            />
           ) : codeHookPayload && codeHookTarget ? (
             <CodeHookContainer
               payload={{ target: codeHookTarget, params: codeHookParams }}

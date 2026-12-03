@@ -9,7 +9,7 @@ import type {
   RecipeSectionKind,
 } from '@/types/pageRecipe';
 
-// The resource category the Videos area edits recipes for.
+// The resource category the Transcripts area edits recipes for.
 export const RECIPE_RESOURCE_CATEGORY = BUNNY_VIDEO_CATEGORY;
 
 // Section kinds, each with the input sources it accepts. A kind with no

@@ -26,7 +26,7 @@ if (authCheck) {
 // Fetch configuration early to check enablement
 const brandConfig = await getBrandConfig(tenantId);
 
-if (!brandConfig.HAS_SHOPIFY) {
+if (!brandConfig.FEATURE_STORE) {
   return Astro.redirect('/storykeep');
 }
 

@@ -19,7 +19,7 @@ import {
 import type { ResourceConfig } from '@/types/tractstack';
 import type { MouseEvent } from 'react';
 
-interface VideosTableProps {
+interface TranscriptsTableProps {
   videos: ResourceConfig[];
   isLoading: boolean;
   error: string | null;
@@ -50,7 +50,7 @@ const pipelineStatusClasses: Record<string, string> = {
   error: 'bg-red-100 text-red-800',
 };
 
-export default function VideosTable({
+export default function TranscriptsTable({
   videos,
   isLoading,
   error,
@@ -62,7 +62,7 @@ export default function VideosTable({
   onCreatePage,
   onRefresh,
   onChanged,
-}: VideosTableProps) {
+}: TranscriptsTableProps) {
   const goBackend =
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 

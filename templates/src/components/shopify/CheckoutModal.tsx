@@ -25,7 +25,7 @@ import {
   deriveAppointmentConstraints,
   pickInitialAppointmentMode,
   type AppointmentMode,
-} from '@/custom/shopify/appointmentMode';
+} from '@/components/shopify/appointmentMode';
 import { NativeBookingCalendar } from './NativeBookingCalendar';
 import { ProfileStorage } from '@/utils/profileStorage';
 import {
@@ -34,9 +34,11 @@ import {
   getServiceVariantIdFromCanonicalProduct,
   getSharedFeeChargeLineSummary,
   hasGidBackedCheckout,
+  isCartItemOffered,
   isSharedFeeService,
   parsePrimaryShopifyProductData,
-} from '@/custom/shopify/shopifyHelpers';
+  type CommerceFeatures,
+} from '@/components/shopify/shopifyHelpers';
 import type { ResourceNode } from '@/types/compositorTypes';
 
 type CheckoutState =
@@ -52,6 +54,7 @@ interface CheckoutModalProps {
   allowRemote?: boolean;
   remoteOnly?: boolean;
   resources?: ResourceNode[];
+  features: CommerceFeatures;
 }
 
 export default function CheckoutModal({
@@ -59,6 +62,7 @@ export default function CheckoutModal({
   allowRemote = false,
   remoteOnly = false,
   resources = [],
+  features,
 }: CheckoutModalProps) {
   const $globalCartState = useStore(cartState);
   const $cartItems = useStore(cartStore);
@@ -103,10 +107,22 @@ export default function CheckoutModal({
   );
   const [error, setError] = useState<string | null>(null);
 
+  // Checkout opens only on a cart the site can sell whole: the booking step
+  // needs Bookings and the payment step needs Store, and an item is offered
+  // only while every feature it needs is on. The cart page says which item
+  // holds it back.
+  const cartOffered = useMemo(
+    () =>
+      Object.values($cartItems).every((item) =>
+        isCartItemOffered(item, resources, features)
+      ),
+    [$cartItems, resources, features.store, features.bookings]
+  );
   const isOpen =
-    $globalCartState === CART_STATES.CHECKOUT ||
-    $globalCartState === CART_STATES.BOOKING ||
-    $globalCartState === CART_STATES.SHOPIFY_HANDOFF;
+    cartOffered &&
+    ($globalCartState === CART_STATES.CHECKOUT ||
+      $globalCartState === CART_STATES.BOOKING ||
+      $globalCartState === CART_STATES.SHOPIFY_HANDOFF);
 
   const enrichedCart = useMemo(() => {
     return Object.values($cartItems).map((item: any) => {
@@ -307,8 +323,10 @@ export default function CheckoutModal({
   const handleClose = async () => {
     const redirect = internalState === 'SUCCESS';
     const currentTraceId = transactionTraceId.get();
+    // A hold exists only while Bookings is on.
     if (
       currentTraceId &&
+      features.bookings &&
       internalState !== 'SUCCESS' &&
       !isShopifyHandoff.get()
     ) {
@@ -445,7 +463,9 @@ export default function CheckoutModal({
   };
 
   const handleFinalCheckout = async () => {
-    if (!needsPayment) {
+    // A free booking is confirmed here; there is a hold to confirm only when
+    // the cart has a booking in it.
+    if (!needsPayment && needsBooking) {
       setError(null);
       setInternalState('PROCESSING');
       try {
