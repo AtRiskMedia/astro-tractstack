@@ -209,6 +209,14 @@ export interface BrandConfig {
   SHOPIFY_ADMIN_SLUG?: string;
   USER_SETUP_WEBHOOKS?: boolean;
   HAS_RESEND?: boolean;
+  // Google Calendar is connected (a module flag, like the HAS_ flags above).
+  HAS_CALENDAR?: boolean;
+  // A feature is in use: its Enable switch is on and every module it needs is
+  // connected.
+  FEATURE_STORE?: boolean;
+  FEATURE_BOOKINGS?: boolean;
+  FEATURE_VIDEO?: boolean;
+  FEATURE_YOUTUBE?: boolean;
   HAS_HYDRATION_TOKEN?: boolean;
   SCHEDULING?: SchedulingConfig;
   ADMIN_EMAIL?: string;

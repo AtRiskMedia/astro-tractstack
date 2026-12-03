@@ -4,6 +4,8 @@ import StringInput from '../StringInput';
 import BooleanToggle from '../BooleanToggle';
 import EnumSelect from '../EnumSelect';
 import YouTubePrivacyPolicy from './YouTubePrivacyPolicy';
+import CapabilitiesPanel, { CAPABILITIES_PANEL_ID } from './CapabilitiesPanel';
+import type { ModuleId } from '@/utils/api/featuresConfig';
 import {
   subscribeYouTubePush,
   type YouTubePushState,
@@ -20,12 +22,18 @@ import type { FormStateReturn } from '@/hooks/useFormState';
 import type {
   AdvancedConfigState,
   AdvancedConfigStatus,
+  SchedulingConfig,
 } from '@/types/tractstack';
 
 interface APIConfigSectionProps {
   formState: FormStateReturn<AdvancedConfigState>;
   status: AdvancedConfigStatus | null;
+  // The Schedule settings, shown read-only in the Capabilities panel.
+  scheduling: SchedulingConfig | undefined;
 }
+
+const API_INTEGRATIONS_ID = 'api-integrations';
+const sectionElementId = (key: string) => `api-section-${key}`;
 
 const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
@@ -44,9 +52,27 @@ const YOUTUBE_CONNECT_ERRORS: Record<string, string> = {
     'YouTube did not return your channel. Check that YouTube Data API v3 is enabled in the Google Cloud project, then try again.',
   persist_failed: 'The connection could not be saved. Try again.',
 };
+// The `?google=` status the OAuth callback redirects back with, when Google Calendar
+// was not connected.
+const CALENDAR_CONNECT_ERRORS: Record<string, string> = {
+  oauth_error:
+    'Google did not grant access, so Google Calendar was not connected. Click Connect Google to try again.',
+  token_exchange_failed:
+    'Google rejected the sign-in. Check the Google OAuth Client ID, Client Secret and Authorized redirect URI, then try again.',
+  persist_failed: 'The connection could not be saved. Try again.',
+};
+// The `?google=` statuses of a round trip that could not be matched to Calendar or
+// YouTube.
+const GOOGLE_RETURN_ERRORS: Record<string, string> = {
+  invalid_state:
+    'The Google sign-in expired before it finished, so nothing was connected. Click Connect again.',
+  invalid_callback:
+    'Google returned without a sign-in, so nothing was connected. Click Connect again.',
+};
 export default function APIConfigSection({
   formState,
   status,
+  scheduling,
 }: APIConfigSectionProps) {
   const { state, updateField, errors, isDirty, saveState } = formState;
 
@@ -57,6 +83,15 @@ export default function APIConfigSection({
   const [isYouTubeConnecting, setIsYouTubeConnecting] = useState(false);
   const [isYouTubeDisconnecting, setIsYouTubeDisconnecting] = useState(false);
   const [youtubeConnectError, setYouTubeConnectError] = useState('');
+  const [calendarError, setCalendarError] = useState('');
+  // A Google round trip that failed before it could be matched to an integration.
+  const [googleReturnError, setGoogleReturnError] = useState('');
+  // The line the Capabilities panel shows when Google returns with a new connection.
+  const [connectNotice, setConnectNotice] = useState('');
+  // The element the page scrolls to, once the Capabilities panel above the sections
+  // has loaded and the page has its final height.
+  const [scrollTargetId, setScrollTargetId] = useState('');
+  const [capabilitiesReady, setCapabilitiesReady] = useState(false);
   // The push subscription as last answered by a subscribe call made here;
   // until then the page's status holds it.
   const [youtubePush, setYouTubePush] = useState<YouTubePushState | null>(null);
@@ -75,6 +110,7 @@ export default function APIConfigSection({
   const bunnyTenantId =
     (typeof window !== 'undefined' && window.TRACTSTACK_CONFIG?.tenantId) ||
     'default';
+  const tenantId = bunnyTenantId;
   const bunnyKeyConfigured = status?.bunnyApiKeySet;
   const bunnyStoredLibraryId = status?.bunnyLibraryId || '';
   const bunnyStoredLibraryName = status?.bunnyLibraryName || '';
@@ -145,30 +181,64 @@ export default function APIConfigSection({
   }, [bunnyKeyConfigured, bunnyStoredLibraryId]);
 
   // The address StoryKeep is open at (for the redirect URI in the setup notes), and
-  // the status the Google OAuth callback came back with.
+  // the status the Google OAuth callback came back with. A new connection lands on the
+  // Capabilities panel; a failure lands on the section where it is fixed.
   useEffect(() => {
     setSiteOrigin(window.location.origin);
-    const youtubeStatus = new URLSearchParams(window.location.search).get(
-      'youtube'
-    );
+    const params = new URLSearchParams(window.location.search);
+    const youtubeStatus = params.get('youtube');
+    const googleStatus = params.get('google');
+
+    // Drop a successful callback's status, so a reload does not repeat it.
+    const dropStatus = (key: string) => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete(key);
+      window.history.replaceState({}, '', url.toString());
+    };
+
     if (youtubeStatus && youtubeStatus !== 'connected') {
-      // Show the failed connect where it happened.
       setSectionOpen('youtube', true);
       setYouTubeConnectError(
         YOUTUBE_CONNECT_ERRORS[youtubeStatus] ||
           'YouTube was not connected. Try again.'
       );
+      setScrollTargetId(sectionElementId('youtube'));
     }
     if (youtubeStatus === 'connected') {
-      // Drop the callback's status, so a reload does not subscribe again.
-      const url = new URL(window.location.href);
-      url.searchParams.delete('youtube');
-      window.history.replaceState({}, '', url.toString());
+      dropStatus('youtube');
+      setConnectNotice('YouTube is connected.');
+      setScrollTargetId(CAPABILITIES_PANEL_ID);
       // A new connection subscribes to the channel's notifications once. In dev
       // mode YouTube cannot reach the backend, so nothing is asked of it.
       if (!import.meta.env.DEV) void handleYouTubeSubscribe();
     }
+
+    if (googleStatus === 'connected') {
+      dropStatus('google');
+      setConnectNotice(
+        'Google Calendar is connected. Bookings can now be enabled.'
+      );
+      setScrollTargetId(CAPABILITIES_PANEL_ID);
+    } else if (googleStatus && GOOGLE_RETURN_ERRORS[googleStatus]) {
+      setGoogleReturnError(GOOGLE_RETURN_ERRORS[googleStatus]);
+      setScrollTargetId(API_INTEGRATIONS_ID);
+    } else if (googleStatus) {
+      setSectionOpen('calendar', true);
+      setCalendarError(
+        CALENDAR_CONNECT_ERRORS[googleStatus] ||
+          'Google Calendar was not connected. Try again.'
+      );
+      setScrollTargetId(sectionElementId('calendar'));
+    }
   }, []);
+
+  useEffect(() => {
+    if (!scrollTargetId || !capabilitiesReady) return;
+    document
+      .getElementById(scrollTargetId)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setScrollTargetId('');
+  }, [scrollTargetId, capabilitiesReady]);
 
   const bunnyLibraryOptions = [
     ...bunnyLibraries.map((library) => ({
@@ -392,6 +462,18 @@ export default function APIConfigSection({
   const isSectionOpen = (key: string) =>
     sectionSet[key] || openSections[key] === true;
 
+  // Opens the section where a module is connected and scrolls to it. Calendar and
+  // YouTube have no section until the Google OAuth client is saved, so before that
+  // they lead to the client's section.
+  const openModuleSection = (module: ModuleId) => {
+    const key =
+      (module === 'calendar' || module === 'youtube') && !googleClientSaved
+        ? 'google'
+        : module;
+    setSectionOpen(key, true);
+    setScrollTargetId(sectionElementId(key));
+  };
+
   const renderYouTubeBadge = () => {
     if (status === null) {
       return renderStatusBadge(undefined);
@@ -446,6 +528,7 @@ export default function APIConfigSection({
 
   const handleGoogleConnect = async () => {
     setIsGoogleConnecting(true);
+    setCalendarError('');
     try {
       const response = await fetch('/api/google/oauth/start');
       const payload = await response.json();
@@ -455,7 +538,9 @@ export default function APIConfigSection({
       window.location.href = payload.authorization;
     } catch (error) {
       console.error('Failed to start Google OAuth:', error);
-      alert(error instanceof Error ? error.message : 'Google OAuth failed');
+      setCalendarError(
+        error instanceof Error ? error.message : 'Failed to start Google OAuth'
+      );
     } finally {
       setIsGoogleConnecting(false);
     }
@@ -533,6 +618,7 @@ export default function APIConfigSection({
 
   const handleGoogleDisconnect = async () => {
     setIsGoogleDisconnecting(true);
+    setCalendarError('');
     try {
       const response = await fetch('/api/google/oauth/disconnect', {
         method: 'POST',
@@ -541,10 +627,11 @@ export default function APIConfigSection({
       if (!response.ok) {
         throw new Error(payload?.error || 'Failed to disconnect Google OAuth');
       }
-      window.location.reload();
+      // Reload without the callback's ?google= status.
+      window.location.href = window.location.pathname;
     } catch (error) {
       console.error('Failed to disconnect Google OAuth:', error);
-      alert(
+      setCalendarError(
         error instanceof Error ? error.message : 'Failed to disconnect Google'
       );
     } finally {
@@ -553,7 +640,7 @@ export default function APIConfigSection({
   };
 
   return (
-    <div className="bg-white shadow md:rounded-lg">
+    <div id={API_INTEGRATIONS_ID} className="bg-white shadow md:rounded-lg">
       <div className="px-4 py-5 md:p-6">
         <h3 className="text-base font-bold leading-6 text-gray-900">
           API Integrations
@@ -565,9 +652,26 @@ export default function APIConfigSection({
           </p>
         </div>
 
+        {googleReturnError && (
+          <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-800">
+            {googleReturnError}
+          </div>
+        )}
+
         <div className="mt-6 space-y-8">
+          <CapabilitiesPanel
+            tenantId={tenantId}
+            scheduling={scheduling}
+            notice={connectNotice}
+            onOpenModule={openModuleSection}
+            onReady={() => setCapabilitiesReady(true)}
+          />
+
           {/* AssemblyAI Section */}
-          <div className="border-t border-gray-100 pt-6">
+          <div
+            id={sectionElementId('aai')}
+            className="border-t border-gray-100 pt-6"
+          >
             <div className="mb-4 flex items-center justify-between">
               <h4 className="text-sm font-bold text-gray-900">
                 AssemblyAI (Audio Intelligence)
@@ -606,7 +710,10 @@ export default function APIConfigSection({
           </div>
 
           {/* Bunny Stream Section */}
-          <div className="border-t border-gray-100 pt-6">
+          <div
+            id={sectionElementId('bunny')}
+            className="border-t border-gray-100 pt-6"
+          >
             <div className="mb-4 flex items-center justify-between">
               <h4 className="text-sm font-bold text-gray-900">
                 Bunny Stream (Video)
@@ -910,7 +1017,10 @@ export default function APIConfigSection({
           </div>
 
           {/* Shopify Section */}
-          <div className="border-t border-gray-100 pt-6">
+          <div
+            id={sectionElementId('shopify')}
+            className="border-t border-gray-100 pt-6"
+          >
             <div className="mb-4 flex items-center justify-between">
               <h4 className="text-sm font-bold text-gray-900">
                 Shopify (Commerce)
@@ -1069,7 +1179,10 @@ export default function APIConfigSection({
           </div>
 
           {/* Resend Section */}
-          <div className="border-t border-gray-100 pt-6">
+          <div
+            id={sectionElementId('resend')}
+            className="border-t border-gray-100 pt-6"
+          >
             <div className="mb-4 flex items-center justify-between">
               <h4 className="text-sm font-bold text-gray-900">
                 Resend (Transactional Email)
@@ -1086,6 +1199,10 @@ export default function APIConfigSection({
             )}
             {isSectionOpen('resend') && (
               <>
+                <p className="mb-4 text-xs text-gray-700">
+                  Bookings, password reset and user invites need Resend: it
+                  sends their emails.
+                </p>
                 <StringInput
                   label="API Key"
                   value={state.resendApiKey}
@@ -1123,7 +1240,10 @@ export default function APIConfigSection({
           </div>
 
           {/* Google OAuth client (shared by Calendar and YouTube) */}
-          <div className="border-t border-gray-100 pt-6">
+          <div
+            id={sectionElementId('google')}
+            className="border-t border-gray-100 pt-6"
+          >
             <div className="mb-4 flex items-center justify-between">
               <h4 className="text-sm font-bold text-gray-900">
                 Google (OAuth client)
@@ -1314,10 +1434,13 @@ export default function APIConfigSection({
 
           {/* Google Calendar / Meet Section */}
           {googleClientSaved && (
-            <div className="border-t border-gray-100 pt-6">
+            <div
+              id={sectionElementId('calendar')}
+              className="border-t border-gray-100 pt-6"
+            >
               <div className="mb-4 flex items-center justify-between">
                 <h4 className="text-sm font-bold text-gray-900">
-                  Google Calendar + Meet (Remote Sync)
+                  Google Calendar + Meet (Bookings)
                 </h4>
                 {renderStatusBadge(googleHasSync)}
               </div>
@@ -1333,8 +1456,16 @@ export default function APIConfigSection({
                 <>
                   <div className="space-y-4">
                     <p className="text-xs text-gray-700">
-                      Optional. Uses the Google OAuth client above.
+                      Bookings needs this. Your calendar blocks the times that
+                      are already taken, each booking is added to it, and remote
+                      bookings get their Google Meet link from it. Uses the
+                      Google OAuth client above.
                     </p>
+                    {calendarError && (
+                      <div className="rounded-md border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-800">
+                        {calendarError}
+                      </div>
+                    )}
                     <StringInput
                       label="Google Calendar ID"
                       value={state.googleCalendarId}
@@ -1439,7 +1570,10 @@ export default function APIConfigSection({
 
           {/* YouTube Section */}
           {googleClientSaved && (
-            <div className="border-t border-gray-100 pt-6">
+            <div
+              id={sectionElementId('youtube')}
+              className="border-t border-gray-100 pt-6"
+            >
               <div className="mb-4 flex items-center justify-between">
                 <h4 className="text-sm font-bold text-gray-900">
                   YouTube (Channel)

@@ -218,7 +218,11 @@ export default function StoryKeepDashboard_Advanced({
           currentSub={currentSub}
           hasResend={status?.hasResend === true}
         />
-        <APIConfigSection formState={formState} status={status} />
+        <APIConfigSection
+          formState={formState}
+          status={status}
+          scheduling={brandConfig.SCHEDULING}
+        />
       </div>
     </div>
   );

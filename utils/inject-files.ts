@@ -857,6 +857,10 @@ export async function injectTemplateFiles(
       dest: 'src/utils/api/youtubeConfig.ts',
     },
     {
+      src: resolve('../templates/src/utils/api/featuresConfig.ts'),
+      dest: 'src/utils/api/featuresConfig.ts',
+    },
+    {
       src: resolve('../templates/src/utils/youtubeViews.ts'),
       dest: 'src/utils/youtubeViews.ts',
     },
@@ -1333,6 +1337,12 @@ export async function injectTemplateFiles(
         '../templates/src/components/form/advanced/APIConfigSection.tsx'
       ),
       dest: 'src/components/form/advanced/APIConfigSection.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/form/advanced/CapabilitiesPanel.tsx'
+      ),
+      dest: 'src/components/form/advanced/CapabilitiesPanel.tsx',
     },
     {
       src: resolve(
