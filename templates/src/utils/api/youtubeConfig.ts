@@ -1,6 +1,12 @@
 import { TractStackAPI } from '../api';
-import { YOUTUBE_VIDEO_CATEGORY } from '@/constants/youtubeVideo';
-import type { YouTubeLookupVideo } from '@/stores/youtube';
+import {
+  YOUTUBE_PLAYLIST_CATEGORY,
+  YOUTUBE_VIDEO_CATEGORY,
+} from '@/constants/youtubeVideo';
+import type {
+  YouTubeLookupPlaylist,
+  YouTubeLookupVideo,
+} from '@/stores/youtube';
 import type { ResourceConfig } from '@/types/tractstack';
 
 export interface YouTubeChannelCard {
@@ -38,10 +44,25 @@ export interface YouTubeImportResult {
   skipped: YouTubeSkippedVideo[];
 }
 
+// A playlist import also returns the playlist's own resource.
+export interface YouTubePlaylistImportResult extends YouTubeImportResult {
+  playlist: ResourceConfig;
+}
+
+// One page of the connected channel's playlists.
+export interface YouTubePlaylistPage {
+  playlists: YouTubeLookupPlaylist[];
+  total: number;
+  // Passed back as the cursor of the next page; empty on the last page.
+  nextCursor: string;
+}
+
 export interface YouTubeReconcileResult {
   verified: number;
   updated: number;
   removed: number;
+  // How many imported playlists were checked.
+  playlists: number;
 }
 
 /**
@@ -200,4 +221,67 @@ export async function saveYouTubeSettings(
     throw new Error(response.error || 'Failed to save the YouTube settings');
   }
   return response.data;
+}
+
+/**
+ * One page of the connected channel's playlists, read from YouTube
+ */
+export async function getYouTubePlaylists(
+  tenantId: string,
+  cursor: string = ''
+): Promise<YouTubePlaylistPage> {
+  const api = new TractStackAPI(tenantId);
+  const response = await api.get<YouTubePlaylistPage>(
+    `/api/v1/youtube/playlists${
+      cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''
+    }`
+  );
+  if (!response.success || !response.data) {
+    throw new Error(response.error || 'Failed to load the playlists');
+  }
+  return {
+    playlists: response.data.playlists || [],
+    total: response.data.total || 0,
+    nextCursor: response.data.nextCursor || '',
+  };
+}
+
+/**
+ * Import a playlist as a youtube-playlist resource together with its videos.
+ * Importing an imported playlist again brings it in step with YouTube.
+ */
+export async function importYouTubePlaylist(
+  tenantId: string,
+  playlistId: string
+): Promise<YouTubePlaylistImportResult> {
+  const api = new TractStackAPI(tenantId);
+  const response = await api.post<YouTubePlaylistImportResult>(
+    '/api/v1/youtube/import',
+    { playlistId }
+  );
+  if (!response.success || !response.data || !response.data.playlist) {
+    throw new Error(response.error || 'Failed to import the playlist');
+  }
+  return {
+    playlist: response.data.playlist,
+    imported: response.data.imported || [],
+    skipped: response.data.skipped || [],
+  };
+}
+
+/**
+ * Load every imported YouTube playlist resource, with its full optionsPayload
+ */
+export async function getYouTubePlaylistResources(
+  tenantId: string
+): Promise<ResourceConfig[]> {
+  const api = new TractStackAPI(tenantId);
+  const response = await api.post<{ resources: ResourceConfig[] }>(
+    '/api/v1/nodes/resources',
+    { categories: [YOUTUBE_PLAYLIST_CATEGORY] }
+  );
+  if (!response.success || !response.data) {
+    throw new Error(response.error || 'Failed to load imported playlists');
+  }
+  return response.data.resources || [];
 }

@@ -13,7 +13,7 @@ export const GET: APIRoute = async ({ request }) => {
 
   const url = new URL(request.url);
   const backendUrl = new URL(`${getBackendUrl()}/api/v1/youtube/videos`);
-  for (const key of ['q', 'filter', 'cursor', 'refresh']) {
+  for (const key of ['q', 'filter', 'cursor', 'refresh', 'playlistId']) {
     const value = url.searchParams.get(key) || '';
     if (value) {
       backendUrl.searchParams.set(key, value);

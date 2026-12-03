@@ -10,14 +10,16 @@ import {
   type YouTubeLookupVideo,
 } from '@/stores/youtube';
 import { resolveYouTubeVideo } from '@/utils/api/youtubeConfig';
-import { formatVideoLength } from '@/constants/bunnyVideo';
 import {
-  YOUTUBE_EMBEDDING_HINT,
   YOUTUBE_IMPORT_LATEST_COUNTS,
   YOUTUBE_LOOKUP_FILTERS,
-  formatYouTubeDate,
-  youtubeBadgeLabels,
 } from '@/constants/youtubeVideo';
+import {
+  YouTubeLookupHead,
+  YouTubeLookupRow,
+  youtubeLookupPrimaryButton as primaryButton,
+  youtubeLookupSecondaryButton as secondaryButton,
+} from './YouTubeLookupRows';
 import type { ResourceConfig } from '@/types/tractstack';
 
 interface YouTubeLookupTableProps {
@@ -35,11 +37,6 @@ interface YouTubeLookupTableProps {
 }
 
 const PAGE_SIZE = 50;
-
-const secondaryButton =
-  'rounded border border-gray-300 bg-white px-3 py-1 text-xs font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50';
-const primaryButton =
-  'rounded bg-cyan-600 px-3 py-1 text-xs font-bold text-white shadow-sm hover:bg-cyan-500 disabled:opacity-50';
 
 export default function YouTubeLookupTable({
   importedByVideoId,
@@ -162,159 +159,25 @@ export default function YouTubeLookupTable({
   const firstShown = data.total === 0 ? 0 : data.cursor + 1;
   const lastShown = data.cursor + data.videos.length;
 
-  const renderRow = (video: YouTubeLookupVideo, withCheckbox: boolean) => {
-    const imported = importedByVideoId.get(video.videoId);
-    const isPrivate = video.privacyStatus === 'private';
-    const rowBusy = busyKey === video.videoId;
-    const badges = youtubeBadgeLabels(video);
-    // The list was read before an import made in this session.
-    const isNew = video.isNew === true && !imported;
-
-    return (
-      <tr key={video.videoId} className="hover:bg-gray-50">
-        <td className="px-3 py-4">
-          {withCheckbox && canSelect(video) && (
-            <input
-              type="checkbox"
-              checked={selected.includes(video.videoId)}
-              onChange={() => toggleSelected(video.videoId)}
-              aria-label={`Select ${video.title}`}
-              className="h-4 w-4 cursor-pointer rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
-            />
-          )}
-        </td>
-        <td className="px-3 py-4">
-          <div className="flex items-center gap-3">
-            {video.thumbnailUrl ? (
-              <img
-                src={video.thumbnailUrl}
-                alt=""
-                loading="lazy"
-                className="h-12 w-20 flex-shrink-0 rounded bg-gray-100 object-cover"
-              />
-            ) : (
-              <div className="h-12 w-20 flex-shrink-0 rounded bg-gray-100" />
-            )}
-            <div className="min-w-0">
-              <div
-                className="max-w-xs truncate font-bold text-gray-900"
-                title={video.title}
-              >
-                {video.title}
-              </div>
-              {(imported || isNew || badges.length > 0) && (
-                <div className="mt-1 flex flex-wrap gap-1">
-                  {imported && (
-                    <span className="inline-flex items-center rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-bold text-cyan-700 ring-1 ring-inset ring-cyan-200">
-                      Imported ✓
-                    </span>
-                  )}
-                  {isNew && (
-                    <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-0.5 text-xs font-bold text-green-800">
-                      New
-                    </span>
-                  )}
-                  {badges.map((label) => (
-                    <span
-                      key={label}
-                      className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-700"
-                    >
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {!video.embeddable && (
-                <p className="mt-1 max-w-xs text-xs text-amber-800">
-                  This video will not play on your site.{' '}
-                  {YOUTUBE_EMBEDDING_HINT}
-                </p>
-              )}
-            </div>
-          </div>
-        </td>
-        <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
-          {formatYouTubeDate(video.publishedAt)}
-        </td>
-        <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
-          {video.liveStatus === 'none'
-            ? formatVideoLength(video.durationSeconds)
-            : '-'}
-        </td>
-        <td className="whitespace-nowrap px-3 py-4 text-right text-sm font-bold">
-          {imported ? (
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => onEdit(imported.id)}
-                disabled={isBusy}
-                className={secondaryButton}
-              >
-                Edit
-              </button>
-              <button
-                onClick={() => onSync(video.videoId)}
-                disabled={isBusy}
-                className={secondaryButton}
-                title="Fetch this video again from YouTube and update its resource"
-              >
-                {rowBusy ? 'Working...' : 'Re-sync'}
-              </button>
-              <button
-                onClick={() => onUnlink(imported)}
-                disabled={isBusy}
-                className={secondaryButton}
-                title="Remove this video from StoryKeep. Nothing changes on YouTube."
-              >
-                Unlink
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => onImport([video.videoId], true)}
-              disabled={isBusy || isPrivate}
-              className={primaryButton}
-              title={
-                isPrivate
-                  ? 'Private videos cannot be imported: they do not play for site visitors'
-                  : 'Import this video as a resource'
-              }
-            >
-              {rowBusy ? 'Importing...' : 'Import'}
-            </button>
-          )}
-        </td>
-      </tr>
-    );
-  };
-
-  const tableHead = (withCheckbox: boolean) => (
-    <thead className="bg-gray-50">
-      <tr>
-        <th className="px-3 py-3">
-          {withCheckbox && selectable.length > 0 && (
-            <input
-              type="checkbox"
-              checked={allSelected}
-              onChange={toggleAll}
-              aria-label="Select every video on this page that is not imported"
-              className="h-4 w-4 cursor-pointer rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
-            />
-          )}
-        </th>
-        <th className="px-3 py-3 text-left text-xs font-bold uppercase tracking-wide text-gray-500">
-          Video
-        </th>
-        <th className="px-3 py-3 text-left text-xs font-bold uppercase tracking-wide text-gray-500">
-          Published
-        </th>
-        <th className="px-3 py-3 text-left text-xs font-bold uppercase tracking-wide text-gray-500">
-          Length
-        </th>
-        <th className="relative px-3 py-3">
-          <span className="sr-only">Actions</span>
-        </th>
-      </tr>
-    </thead>
+  const row = (video: YouTubeLookupVideo, withCheckbox: boolean) => (
+    <YouTubeLookupRow
+      key={video.videoId}
+      video={video}
+      imported={importedByVideoId.get(video.videoId)}
+      busyKey={busyKey}
+      selection={
+        withCheckbox && canSelect(video)
+          ? {
+              checked: selected.includes(video.videoId),
+              onToggle: () => toggleSelected(video.videoId),
+            }
+          : undefined
+      }
+      onImport={onImport}
+      onEdit={onEdit}
+      onSync={onSync}
+      onUnlink={onUnlink}
+    />
   );
 
   return (
@@ -350,9 +213,9 @@ export default function YouTubeLookupTable({
         <div className="space-y-2">
           <div className="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
             <table className="min-w-full divide-y divide-gray-300">
-              {tableHead(false)}
+              <YouTubeLookupHead />
               <tbody className="divide-y divide-gray-200 bg-white">
-                {renderRow(resolved, false)}
+                {row(resolved, false)}
               </tbody>
             </table>
           </div>
@@ -446,7 +309,13 @@ export default function YouTubeLookupTable({
 
       <div className="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
         <table className="min-w-full divide-y divide-gray-300">
-          {tableHead(true)}
+          <YouTubeLookupHead
+            selectAll={
+              selectable.length > 0
+                ? { checked: allSelected, onToggle: toggleAll }
+                : undefined
+            }
+          />
           <tbody className="divide-y divide-gray-200 bg-white">
             {status.error ? (
               <tr>
@@ -475,7 +344,7 @@ export default function YouTubeLookupTable({
                 </td>
               </tr>
             ) : (
-              data.videos.map((video) => renderRow(video, true))
+              data.videos.map((video) => row(video, true))
             )}
           </tbody>
         </table>

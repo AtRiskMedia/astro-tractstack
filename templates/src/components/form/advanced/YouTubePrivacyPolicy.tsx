@@ -53,9 +53,11 @@ export default function YouTubePrivacyPolicy({
         <li>
           The site owner connects their own YouTube channel to this site with
           read-only access. Through YouTube API Services this site reads and
-          stores information about that channel and its videos, such as the
-          channel name and image, and each video's title, description,
-          thumbnail, publication date, duration and view counts.
+          stores information about that channel, its videos and its playlists:
+          the channel name and image; each video's title, description,
+          thumbnail, publication date, duration and view counts; and each
+          playlist's title, description, thumbnail, number of videos and the
+          order of its videos.
         </li>
         <li>
           This site does not access, collect or store any information from
@@ -65,9 +67,9 @@ export default function YouTubePrivacyPolicy({
       <h3 style={subheadingStyle}>How it is used and shared</h3>
       <ul style={listStyle}>
         <li>
-          The stored channel and video information is used only to list and
-          present the channel's videos on this site, and is kept up to date with
-          YouTube.
+          The stored channel, video and playlist information is used only to
+          list and present the channel's videos on this site, and is kept up to
+          date with YouTube.
         </li>
         <li>
           It is not sold, and it is not shared with other parties beyond being
@@ -104,10 +106,10 @@ export default function YouTubePrivacyPolicy({
           .
         </li>
         <li>
-          When the site owner disconnects the channel, the stored channel and
-          video information is deleted from this site immediately. If access is
-          revoked on the Google security settings page instead, it is deleted
-          within 30 days.
+          When the site owner disconnects the channel, the stored channel, video
+          and playlist information is deleted from this site immediately. If
+          access is revoked on the Google security settings page instead, it is
+          deleted within 30 days.
         </li>
       </ul>
       <p style={paragraphStyle}>

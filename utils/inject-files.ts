@@ -1772,6 +1772,18 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/storykeep/controls/content/YouTubeLookupRows.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/YouTubeLookupRows.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/YouTubePlaylistsTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/YouTubePlaylistsTable.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/storykeep/controls/content/VideoUploadForm.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/VideoUploadForm.tsx',
@@ -1873,6 +1885,12 @@ export async function injectTemplateFiles(
         '../templates/src/components/codehooks/YouTubeLiveSetup.tsx'
       ),
       dest: 'src/components/codehooks/YouTubeLiveSetup.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/codehooks/YouTubePlaylistSetup.tsx'
+      ),
+      dest: 'src/components/codehooks/YouTubePlaylistSetup.tsx',
     },
     {
       src: resolve('../templates/src/pages/codehooks/featured-article.astro'),
@@ -2822,6 +2840,10 @@ export async function injectTemplateFiles(
       src: resolve('../templates/src/components/codehooks/YouTubeLive.tsx'),
       dest: 'src/components/codehooks/YouTubeLive.tsx',
     },
+    {
+      src: resolve('../templates/src/components/codehooks/YouTubePlaylist.tsx'),
+      dest: 'src/components/codehooks/YouTubePlaylist.tsx',
+    },
 
     // CodeHook manifest (frontend capability list; hand-maintained, protected)
     {
@@ -2864,6 +2886,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/pages/codehooks/youtube-live.astro'),
       dest: 'src/pages/codehooks/youtube-live.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/youtube-playlist.astro'),
+      dest: 'src/pages/codehooks/youtube-playlist.astro',
     },
 
     // Example Components (Conditional)

@@ -14,6 +14,20 @@ export interface YouTubeLookupVideo {
   imported: { resourceId: string; slug: string } | null;
   // Not imported and published in the last few days.
   isNew: boolean;
+  // A playlist's video that is not the connected channel's; it cannot be
+  // imported. Always false in the uploads list.
+  otherChannel: boolean;
+}
+
+// One playlist of the connected channel, as the backend's playlist list
+// returns it.
+export interface YouTubeLookupPlaylist {
+  playlistId: string;
+  title: string;
+  thumbnailUrl: string;
+  privacyStatus: string;
+  itemCount: number;
+  imported: { resourceId: string; slug: string } | null;
 }
 
 export const youtubeActiveTabStore = atom<string>('videos');
@@ -96,6 +110,93 @@ export async function fetchYouTubeVideos(
     youtubeStatus.set({
       isLoading: false,
       error: error instanceof Error ? error.message : 'Failed to fetch videos',
+    });
+  }
+}
+
+// The videos of the playlist that is open in the Playlists tab, one page at a
+// time, in playlist order.
+export const youtubePlaylistVideos = atom<{
+  playlistId: string;
+  videos: YouTubeLookupVideo[];
+  total: number;
+  cursor: number;
+  nextCursor: string;
+  isLoading: boolean;
+  error: string | null;
+}>({
+  playlistId: '',
+  videos: [],
+  total: 0,
+  cursor: 0,
+  nextCursor: '',
+  isLoading: false,
+  error: null,
+});
+
+let playlistAbortController: AbortController | null = null;
+
+// Loads one page of a playlist's videos from YouTube.
+export async function fetchYouTubePlaylistVideos(
+  playlistId: string,
+  cursor: number = 0
+) {
+  if (playlistAbortController) {
+    playlistAbortController.abort();
+  }
+  playlistAbortController = new AbortController();
+  const signal = playlistAbortController.signal;
+
+  youtubePlaylistVideos.set({
+    playlistId,
+    videos: [],
+    total: 0,
+    cursor,
+    nextCursor: '',
+    isLoading: true,
+    error: null,
+  });
+
+  try {
+    const params = new URLSearchParams({ playlistId });
+    if (cursor > 0) params.set('cursor', String(cursor));
+
+    const response = await fetch(
+      `/api/youtube/getVideos?${params.toString()}`,
+      { signal }
+    );
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to fetch the playlist videos');
+    }
+
+    youtubePlaylistVideos.set({
+      playlistId,
+      videos: result.videos || [],
+      total: result.total || 0,
+      cursor,
+      nextCursor: result.nextCursor || '',
+      isLoading: false,
+      error: null,
+    });
+  } catch (error: unknown) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return;
+    }
+
+    console.error('YouTube playlist fetch failed:', error);
+    youtubePlaylistVideos.set({
+      playlistId,
+      videos: [],
+      total: 0,
+      cursor,
+      nextCursor: '',
+      isLoading: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : 'Failed to fetch the playlist videos',
     });
   }
 }

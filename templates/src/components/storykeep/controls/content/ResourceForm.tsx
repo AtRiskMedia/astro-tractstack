@@ -19,6 +19,8 @@ import {
   BUNNY_VIDEO_READONLY_FIELDS,
 } from '@/constants/bunnyVideo';
 import {
+  YOUTUBE_PLAYLIST_CATEGORY,
+  YOUTUBE_PLAYLIST_READONLY_FIELDS,
   YOUTUBE_VIDEO_CATEGORY,
   YOUTUBE_VIDEO_READONLY_FIELDS,
 } from '@/constants/youtubeVideo';
@@ -205,6 +207,9 @@ export default function ResourceForm({
   const isProductCategory = categorySlug === 'product';
   const isBunnyVideoCategory = categorySlug === BUNNY_VIDEO_CATEGORY;
   const isYouTubeVideoCategory = categorySlug === YOUTUBE_VIDEO_CATEGORY;
+  const isYouTubePlaylistCategory = categorySlug === YOUTUBE_PLAYLIST_CATEGORY;
+  // What a YouTube resource is called where the form explains itself.
+  const youtubeResourceNoun = isYouTubePlaylistCategory ? 'playlist' : 'video';
   const serviceRemoteOnly = Boolean(state.optionsPayload?.remoteOnly);
   const effectiveServiceRemoteOnly = tenantRemoteOnly || serviceRemoteOnly;
   const serviceGid =
@@ -294,13 +299,15 @@ export default function ResourceForm({
       return null;
     }
 
-    // bunny-video and youtube-video system fields are owned by the backend:
-    // show them read-only.
+    // bunny-video, youtube-video and youtube-playlist system fields are owned
+    // by the backend: show them read-only.
     if (
       (isBunnyVideoCategory &&
         BUNNY_VIDEO_READONLY_FIELDS.includes(fieldName)) ||
       (isYouTubeVideoCategory &&
-        YOUTUBE_VIDEO_READONLY_FIELDS.includes(fieldName))
+        YOUTUBE_VIDEO_READONLY_FIELDS.includes(fieldName)) ||
+      (isYouTubePlaylistCategory &&
+        YOUTUBE_PLAYLIST_READONLY_FIELDS.includes(fieldName))
     ) {
       const rawValue = state.optionsPayload?.[fieldName];
       // A date field holds unix seconds.
@@ -638,7 +645,7 @@ export default function ResourceForm({
 
       <div className="space-y-6">
         {/* Core resource fields */}
-        {isYouTubeVideoCategory ? (
+        {isYouTubeVideoCategory || isYouTubePlaylistCategory ? (
           <div className="space-y-2">
             <label
               htmlFor="field-title-readonly"
@@ -654,8 +661,8 @@ export default function ResourceForm({
               className="block w-full cursor-default rounded-md border-0 bg-gray-50 px-3 py-1.5 text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 md:text-sm md:leading-6"
             />
             <p className="text-xs text-gray-500">
-              The title is the video's title on YouTube. Change it in YouTube
-              Studio.
+              The title is the {youtubeResourceNoun}'s title on YouTube. Change
+              it in YouTube Studio.
             </p>
           </div>
         ) : (
@@ -669,7 +676,9 @@ export default function ResourceForm({
           />
         )}
 
-        {isBunnyVideoCategory || isYouTubeVideoCategory ? (
+        {isBunnyVideoCategory ||
+        isYouTubeVideoCategory ||
+        isYouTubePlaylistCategory ? (
           <div className="space-y-2">
             <label
               htmlFor="field-slug-readonly"
@@ -685,7 +694,8 @@ export default function ResourceForm({
               className="block w-full cursor-default rounded-md border-0 bg-gray-50 px-3 py-1.5 text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 md:text-sm md:leading-6"
             />
             <p className="text-xs text-gray-500">
-              Set when the video is imported. It does not change.
+              Set when the {youtubeResourceNoun} is imported. It does not
+              change.
             </p>
           </div>
         ) : (

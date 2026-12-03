@@ -1,5 +1,7 @@
 import {
+  YOUTUBE_PLAYLIST_CATEGORY,
   YOUTUBE_VIDEO_CATEGORY,
+  isYouTubePlaylistShowable,
   isYouTubeVideoPlayable,
 } from '@/constants/youtubeVideo';
 
@@ -11,6 +13,7 @@ export const YOUTUBE_VIDEO_GRID_HOOK = 'youtube-video-grid';
 export const YOUTUBE_SINGLE_HOOK = 'youtube-single';
 export const YOUTUBE_LATEST_HOOK = 'youtube-latest';
 export const YOUTUBE_LIVE_HOOK = 'youtube-live';
+export const YOUTUBE_PLAYLIST_HOOK = 'youtube-playlist';
 
 // A resource as the codehook blades and the StoryKeep API both return it.
 interface YouTubeVideoResource {
@@ -448,6 +451,129 @@ export const YOUTUBE_LIVE_POLL_MS = 20 * 1000;
 export const YOUTUBE_LIVE_OPTIONS = JSON.stringify({});
 
 // ---------------------------------------------------------------------------
+// youtube-playlist
+// ---------------------------------------------------------------------------
+
+// One youtube-playlist resource, as the playlist view uses it.
+export interface YouTubeViewPlaylist {
+  id: string;
+  slug: string;
+  title: string;
+  // The video ids of the playlist's members, in playlist order.
+  videoIds: string[];
+}
+
+// The playlists of a resource list that can be shown. Resources of other
+// categories, playlists YouTube no longer returns and private playlists are
+// left out.
+export function showableYouTubePlaylists(
+  resources: YouTubeVideoResource[] | null | undefined
+): YouTubeViewPlaylist[] {
+  return (resources || [])
+    .filter(
+      (resource) =>
+        resource.categorySlug === YOUTUBE_PLAYLIST_CATEGORY &&
+        isYouTubePlaylistShowable(resource.optionsPayload)
+    )
+    .map((resource) => {
+      let videoIds: string[] = [];
+      try {
+        const data = resource.optionsPayload?.youtubeData
+          ? JSON.parse(resource.optionsPayload.youtubeData)
+          : {};
+        if (Array.isArray(data?.videoIds)) {
+          videoIds = data.videoIds.filter(
+            (videoId: unknown): videoId is string =>
+              typeof videoId === 'string' && videoId !== ''
+          );
+        }
+      } catch (e) {
+        console.error('Failed to parse YouTube playlist data', resource.id);
+      }
+      return {
+        id: resource.id,
+        slug: resource.slug,
+        title: resource.title,
+        videoIds,
+      };
+    });
+}
+
+export interface YouTubePlaylistOptions {
+  // The slug of the imported playlist to play; empty to play a group.
+  playlist: string;
+  // The group to play when no playlist is chosen.
+  group: string;
+  // Play the next video by itself when one ends.
+  autoAdvance: boolean;
+  // Number the videos in the list beside the player.
+  showIndex: boolean;
+}
+
+export function parseYouTubePlaylistOptions(
+  parsed: Record<string, unknown> | null | undefined
+): YouTubePlaylistOptions {
+  const result: YouTubePlaylistOptions = {
+    playlist: '',
+    group: '',
+    autoAdvance: true,
+    showIndex: true,
+  };
+  if (!parsed) return result;
+  if (typeof parsed.playlist === 'string') result.playlist = parsed.playlist;
+  if (typeof parsed.group === 'string') result.group = parsed.group;
+  result.autoAdvance = !(
+    parsed.autoAdvance === false || parsed.autoAdvance === 'false'
+  );
+  result.showIndex = !(
+    parsed.showIndex === false || parsed.showIndex === 'false'
+  );
+  return result;
+}
+
+// The options JSON stored on the pane. `category` is what makes the blade load
+// the imported videos and playlists; the playlist is picked by its slug in the
+// view.
+export function buildYouTubePlaylistOptions(
+  options: YouTubePlaylistOptions
+): string {
+  return JSON.stringify({
+    category: `${YOUTUBE_VIDEO_CATEGORY}|${YOUTUBE_PLAYLIST_CATEGORY}`,
+    playlist: options.playlist,
+    group: options.group,
+    autoAdvance: options.autoAdvance,
+    showIndex: options.showIndex,
+  });
+}
+
+// The videos a playlist view plays, in order: the chosen playlist's member
+// videos in playlist order, or the chosen group's videos by sort order. A
+// member that is not imported or cannot be played is left out.
+export function selectYouTubePlaylistVideos(
+  videos: YouTubeViewVideo[],
+  playlists: YouTubeViewPlaylist[],
+  options: YouTubePlaylistOptions
+): YouTubeViewVideo[] {
+  if (options.playlist) {
+    const playlist = playlists.find(
+      (candidate) => candidate.slug === options.playlist
+    );
+    if (!playlist) return [];
+    const byVideoId = new Map(videos.map((video) => [video.videoId, video]));
+    return playlist.videoIds
+      .map((videoId) => byVideoId.get(videoId))
+      .filter((video): video is YouTubeViewVideo => video !== undefined);
+  }
+  if (options.group) {
+    return sortYouTubeVideos(
+      videos.filter((video) => video.group === options.group),
+      'sortOrder'
+    );
+  }
+  return [];
+}
+
+// ---------------------------------------------------------------------------
 
 // Parses the options JSON a blade hands its view.
 export function parseCodeHookOptionsJSON(
@@ -475,6 +601,9 @@ export function youtubeCodeHookDefaultOptions(hookId: string): string | null {
   }
   if (hookId === YOUTUBE_LIVE_HOOK) {
     return YOUTUBE_LIVE_OPTIONS;
+  }
+  if (hookId === YOUTUBE_PLAYLIST_HOOK) {
+    return buildYouTubePlaylistOptions(parseYouTubePlaylistOptions(null));
   }
   return null;
 }

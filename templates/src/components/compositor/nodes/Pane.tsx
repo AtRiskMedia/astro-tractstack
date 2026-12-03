@@ -8,9 +8,11 @@ import YouTubeVideoGridSetup from '@/components/codehooks/YouTubeVideoGridSetup'
 import YouTubeSingleSetup from '@/components/codehooks/YouTubeSingleSetup';
 import YouTubeLatestSetup from '@/components/codehooks/YouTubeLatestSetup';
 import YouTubeLiveSetup from '@/components/codehooks/YouTubeLiveSetup';
+import YouTubePlaylistSetup from '@/components/codehooks/YouTubePlaylistSetup';
 import {
   YOUTUBE_LATEST_HOOK,
   YOUTUBE_LIVE_HOOK,
+  YOUTUBE_PLAYLIST_HOOK,
   YOUTUBE_SINGLE_HOOK,
   YOUTUBE_VIDEO_GRID_HOOK,
 } from '@/utils/youtubeViews';
@@ -190,6 +192,11 @@ const Pane = memo(
             <YouTubeLatestSetup nodeId={props.nodeId} params={codeHookParams} />
           ) : codeHookPayload && codeHookTarget === YOUTUBE_LIVE_HOOK ? (
             <YouTubeLiveSetup />
+          ) : codeHookPayload && codeHookTarget === YOUTUBE_PLAYLIST_HOOK ? (
+            <YouTubePlaylistSetup
+              nodeId={props.nodeId}
+              params={codeHookParams}
+            />
           ) : codeHookPayload && codeHookTarget ? (
             <CodeHookContainer
               payload={{ target: codeHookTarget, params: codeHookParams }}

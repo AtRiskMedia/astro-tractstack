@@ -27,8 +27,35 @@ export const YOUTUBE_VIDEO_SCHEMA: Record<string, FieldDefinition> = {
   startSeconds: { type: 'number', optional: true },
 };
 
-// Fields the backend owns on a youtube-video resource: the video id and
-// everything kept in step with YouTube. The editor shows them read-only; the
+// knownResources category holding one resource per imported YouTube playlist.
+export const YOUTUBE_PLAYLIST_CATEGORY = 'youtube-playlist';
+
+// Schema written to knownResources by the Playlists tab's CONFIG step.
+// youtubeData holds the playlist as YouTube returned it and the ids of its
+// videos in playlist order.
+export const YOUTUBE_PLAYLIST_SCHEMA: Record<string, FieldDefinition> = {
+  playlistId: { type: 'string', optional: false },
+  youtubeData: { type: 'string', optional: false },
+  itemCount: { type: 'number', optional: false },
+  thumbnailUrl: { type: 'string', optional: true },
+  privacyStatus: { type: 'string', optional: false, defaultValue: 'public' },
+  removedOnYouTube: { type: 'boolean', optional: true, defaultValue: false },
+};
+
+// Every field of a youtube-playlist resource is the backend's. The title and
+// the slug are read-only too; only the one-liner is the owner's.
+export const YOUTUBE_PLAYLIST_READONLY_FIELDS: string[] = [
+  'playlistId',
+  'youtubeData',
+  'itemCount',
+  'thumbnailUrl',
+  'privacyStatus',
+  'removedOnYouTube',
+];
+
+// Fields the backend owns on a youtube-video resource: the video id,
+// everything kept in step with YouTube, and the playlist the video belongs to,
+// which only the playlist sync writes. The editor shows them read-only; the
 // backend ignores any change to them. The title and the slug are read-only
 // too. The one-liner and the remaining fields are the owner's.
 export const YOUTUBE_VIDEO_READONLY_FIELDS: string[] = [
@@ -41,6 +68,7 @@ export const YOUTUBE_VIDEO_READONLY_FIELDS: string[] = [
   'privacyStatus',
   'liveStatus',
   'removedOnYouTube',
+  'playlist',
 ];
 
 // The kinds the lookup list can be narrowed to.
@@ -99,6 +127,23 @@ export function isYouTubeVideoPlayable(
     return false;
   if (optionsPayload.removedOnYouTube === true) return false;
   if (optionsPayload.embeddable === false) return false;
+  if (optionsPayload.privacyStatus === 'private') return false;
+  return true;
+}
+
+// Whether a youtube-playlist resource can be shown on the site. A playlist
+// YouTube no longer returns and a private one cannot. The playlist view and
+// its setup panel use this rule.
+export function isYouTubePlaylistShowable(
+  optionsPayload: Record<string, unknown> | null | undefined
+): boolean {
+  if (!optionsPayload) return false;
+  if (
+    typeof optionsPayload.playlistId !== 'string' ||
+    !optionsPayload.playlistId
+  )
+    return false;
+  if (optionsPayload.removedOnYouTube === true) return false;
   if (optionsPayload.privacyStatus === 'private') return false;
   return true;
 }

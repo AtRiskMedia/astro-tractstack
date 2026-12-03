@@ -1,0 +1,24 @@
+---
+export const partial = true;
+import YouTubePlaylist from '@/components/codehooks/YouTubePlaylist';
+import {
+  parseCodeHookBladeContext,
+  resolveCodeHookResources,
+} from '@/lib/codeHookHelper';
+
+const { tenantId, paneId, optionsStr, options } = parseCodeHookBladeContext(
+  Astro.url.searchParams
+);
+const resources = await resolveCodeHookResources(
+  tenantId,
+  optionsStr,
+  'youtube-playlist'
+);
+---
+
+<YouTubePlaylist
+  options={options}
+  resources={resources}
+  paneId={paneId}
+  client:only="react"
+/>

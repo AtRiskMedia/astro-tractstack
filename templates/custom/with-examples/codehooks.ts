@@ -13,6 +13,7 @@ export const availableCodeHookIds: string[] = [
   'youtube-single',
   'youtube-latest',
   'youtube-live',
+  'youtube-playlist',
   'custom-hero',
   'get-crafting',
 ];
