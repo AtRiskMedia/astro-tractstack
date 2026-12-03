@@ -337,6 +337,11 @@ export default function APIConfigSection({
   // Only the settings that still need changing are listed. Until the status has
   // loaded (or when it cannot be read) nothing is known, so all are listed.
   const bunnyDevPending = bunnyDevChecklist.filter((item) => item.ok !== true);
+  // How many of the library's settings stand in the way of transcripts, for the
+  // Capabilities panel; null until the library's status has been read.
+  const bunnyLibraryToFix = bunnyLibraryStatus
+    ? bunnyDevChecklist.filter((item) => item.ok === false).length
+    : null;
 
   const handleBunnyLibraryChange = (libraryId: string) => {
     // Empty means "keep the stored library", so that only a real change is sent.
@@ -681,6 +686,7 @@ export default function APIConfigSection({
             notice={connectNotice}
             onOpenModule={openModuleSection}
             onReady={() => setCapabilitiesReady(true)}
+            bunnyLibraryToFix={bunnyLibraryToFix}
             onYouTubeEnabledChange={setYouTubeFeatureEnabled}
             // Switching YouTube on subscribes to the channel's notifications
             // once. In dev mode YouTube cannot reach the backend, so nothing is

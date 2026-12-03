@@ -27,6 +27,10 @@ interface CapabilitiesPanelProps {
   onOpenModule: (module: ModuleId) => void;
   // Called once the panel has its content, loaded or failed, and so its height.
   onReady: () => void;
+  // How many settings of the Bunny library still need changing before a video
+  // can be transcribed (the checklist of the Bunny Stream section); null while
+  // Bunny is not connected or the library's status has not been read.
+  bunnyLibraryToFix: number | null;
   // Told whether the YouTube feature is on, when loaded and after each change.
   onYouTubeEnabledChange: (enabled: boolean) => void;
   // Called when the YouTube switch has just been turned on here.
@@ -75,6 +79,7 @@ export default function CapabilitiesPanel({
   notice,
   onOpenModule,
   onReady,
+  bunnyLibraryToFix,
   onYouTubeEnabledChange,
   onYouTubeSwitchedOn,
 }: CapabilitiesPanelProps) {
@@ -174,8 +179,9 @@ export default function CapabilitiesPanel({
         </p>
       );
     }
-    // Video works with Bunny alone; transcripts come with AssemblyAI. It is not
-    // needed to switch Video on, so it is shown beside what is.
+    // Video works with Bunny alone. Transcripts also need AssemblyAI, and a
+    // Bunny library whose settings let AssemblyAI fetch a video's file. Neither
+    // is needed to switch Video on, so they are shown beside what is.
     if (id === 'video' && features) {
       return (
         <p className="mt-2 text-xs text-gray-700">
@@ -192,6 +198,24 @@ export default function CapabilitiesPanel({
             >
               {MODULE_NAMES.aai} (not connected)
             </button>
+          )}
+          {bunnyLibraryToFix !== null && (
+            <>
+              ,{' '}
+              {bunnyLibraryToFix === 0 ? (
+                <span className="text-green-800">
+                  Bunny library settings (ready)
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpenModule('bunny')}
+                  className="font-bold text-blue-600 underline hover:text-gray-700"
+                >
+                  Bunny library settings ({bunnyLibraryToFix} to fix)
+                </button>
+              )}
+            </>
           )}
         </p>
       );
