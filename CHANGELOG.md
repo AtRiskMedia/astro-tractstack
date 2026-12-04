@@ -5,6 +5,100 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.9.0] - 2026-12-05
+
+### Fixed
+
+- full codebase audit and fixes
+
+#### [2.8.1] - 2026-12-03
+
+### Added
+
+- YouTube integration: connect a channel with Google from Advanced Settings; YouTube dashboard at /storykeep/youtube to look up, import and manage videos and playlists
+- YouTube codehooks: single video, video grid, latest video, playlist and live stream
+- imported YouTube videos and playlists stored as resource nodes; their YouTube fields are read-only on the resource form
+- YouTube widget in the editor picks from imported videos
+- YouTube statement on /privacy and /terms while a channel is stored
+- Features (capabilities) panel in Advanced Settings to switch Store, Bookings and YouTube on or off
+- server-side feature flags; codehooks and the cart only show when their feature is on
+- Bookings dashboard at /storykeep/bookings, with booking funnel and paid bookings alert
+
+### Changed
+
+- Shopify components, /cart and /cart/reset moved from custom into core
+- cart follows the Store and Bookings features instead of HAS_SHOPIFY
+- Videos dashboard renamed Transcripts (/storykeep/transcripts)
+- reworked API config section in Advanced Settings
+
+### Removed
+
+- PUBLIC_ENABLE_BUNNY and the Bunny prompt in create-tractstack
+- ShopifyCheckout component
+
+#### [2.8.0] - 2026-11-30
+
+### Added
+
+- Bunny integration: Bunny API config in Advanced Settings, video library table, video upload and import
+- Videos dashboard at /storykeep/videos
+- transcripts: transcribe a Bunny video, transcript workspace with player, moments and toolbar
+- page recipes: recipe builder with design picker, section panels and test run
+- video page wizard assembles a page from a video, its transcript and a recipe
+- enhanced Bunny video select in the editor widget; pick a video chapter in the bunnyMoment time selector
+- shared button styles, span types and break colours constants
+
+### Changed
+
+- build formats generated .d.ts files with prettier
+- tus-js-client and @tanstack/react-virtual added as dependencies
+
+### Removed
+
+- deprecated bunny-video codehook (BunnyVideoSetup, BunnyVideoWrapper, BunnyVideoHero)
+- @calcom/embed-react dependency
+
+#### [2.7.0] - 2026-11-23
+
+### Added
+
+- site user management in Advanced Settings (create, edit and remove admins and editors)
+- account page at /storykeep/account (display name, email, change password, delete account)
+- forgot password and reset password pages
+- login by username and password
+
+### Fixed
+
+- login forwards every Set-Cookie header from the backend
+
+#### [2.6.0] - 2026-11-14
+
+### Added
+
+- Extend at /storykeep/extend: file tree and code editor for a site's custom code, asset uploads, custom.css editor, publish bar and rebuild
+- Extend guide with agent prompts for each building block
+- file and site backup and restore in Extend
+- editors can access Extend
+- /custom/[...slug] serves custom files
+- build stamp and /api/extend/stamp
+- modal action: open a codehook or a URL in a fullscreen iframe
+- ActionBuilderField form component
+- RESOURCE_TTL_MS in customHelpers for site-owned resource cache TTL
+
+### Changed
+
+- reworked resource loading and caching (lib/resources, resources store)
+- custom, media and codehooks are now reserved slugs
+- create-tractstack tsconfig includes astro.d.ts
+
+### Removed
+
+- CustomRoutes.astro and the example collections route (/collections/[param1]); collection routes are now created in Extend
+
+### Fixed
+
+- videos reload and autoplay after a view transition
+
 #### [2.5.0] - 2026-7-11
 
 ### Changed
