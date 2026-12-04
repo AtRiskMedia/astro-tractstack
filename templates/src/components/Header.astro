@@ -267,7 +267,7 @@ if (hasCart) {
 
       {/* Admin Terminal Icon - Only for admins */}
       {
-        authStatus.isAdmin || authStatus.userRole === 'editor' ? (
+        authStatus.isAdmin ? (
           <button
             id="admin-heart-btn"
             class="text-myblue/80 hover:rotate-6 hover:text-green-500"
@@ -330,7 +330,7 @@ if (hasCart) {
 </header>
 
 {
-  (authStatus.isAdmin || authStatus.userRole === 'editor') && (
+  authStatus.isAdmin && (
     <div
       id="admin-modal"
       class="fixed inset-0 hidden bg-black bg-opacity-75"
@@ -367,7 +367,7 @@ if (hasCart) {
         {/* Iframe Container */}
         <iframe
           id="admin-sysop-iframe"
-          src={`${import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080'}/sysop`}
+          src={`${import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080'}/sysop/?tenant=${encodeURIComponent(tenantId)}`}
           class="h-full w-full border-0"
           title="Admin System Operations Panel"
           sandbox="allow-same-origin allow-scripts allow-forms allow-popups"

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { extendFetch, getTenantId } from './extendFetch';
-import SysopLoginCard from './SysopLoginCard';
 import ExtendGuide from './ExtendGuide';
 import ExtendTree, {
   type HookUsageRow,
@@ -41,7 +40,6 @@ export default function Extend({
   isMultiTenant: boolean;
   isDev: boolean;
 }) {
-  const [sysopToken, setSysopToken] = useState<string | null>(null);
   const [registry, setRegistry] = useState<Registry | null>(null);
   const [sourceNodes, setSourceNodes] = useState<TreeNode[]>([]);
   const [assetNodes, setAssetNodes] = useState<TreeNode[]>([]);
@@ -77,7 +75,9 @@ export default function Extend({
   );
   const [fileHistoryLoading, setFileHistoryLoading] = useState(false);
 
-  const sourceReady = !isMultiTenant || !!sysopToken;
+  // Multi-tenant installs refuse the source, rebuild and site-history routes: they edit
+  // the one my-tractstack every tenant builds from.
+  const sourceReady = !isMultiTenant;
 
   const sourceBadgeForMtime = useCallback(
     (mtime: string | undefined): string | null => {
@@ -130,9 +130,7 @@ export default function Extend({
       return;
     }
     try {
-      const res = await extendFetch('/api/v1/extend/rebuild/latest', {
-        sysopToken,
-      });
+      const res = await extendFetch('/api/v1/extend/rebuild/latest');
       if (res.status === 404) {
         setPublishAvailable(false);
         setLatestJob(null);
@@ -154,7 +152,7 @@ export default function Extend({
       setPublishAvailable(false);
       setLatestJob(null);
     }
-  }, [isDev, sourceReady, sysopToken]);
+  }, [isDev, sourceReady]);
 
   const loadSiteHistory = useCallback(async () => {
     if (isDev || !sourceReady) {
@@ -162,9 +160,7 @@ export default function Extend({
       return;
     }
     try {
-      const res = await extendFetch('/api/v1/extend/history/site', {
-        sysopToken,
-      });
+      const res = await extendFetch('/api/v1/extend/history/site');
       if (!res.ok) {
         setSiteHistoryPoints([]);
         return;
@@ -176,13 +172,12 @@ export default function Extend({
     } catch {
       setSiteHistoryPoints([]);
     }
-  }, [isDev, sourceReady, sysopToken]);
+  }, [isDev, sourceReady]);
 
   const startRebuild = useCallback(async () => {
     try {
       const res = await extendFetch('/api/v1/extend/rebuild', {
         method: 'POST',
-        sysopToken,
       });
       if (res.status === 409) {
         const data = await res.json().catch(() => ({}));
@@ -204,7 +199,7 @@ export default function Extend({
     } catch (e) {
       setError(e instanceof Error ? e.message : 'rebuild failed');
     }
-  }, [sysopToken]);
+  }, []);
 
   function joinAssetPath(dir: string, rel: string): string {
     const clean = rel.replace(/^\/+/, '');
@@ -223,9 +218,7 @@ export default function Extend({
 
   const loadSource = useCallback(async () => {
     if (!sourceReady) return;
-    const regRes = await extendFetch('/api/v1/extend/source/registry', {
-      sysopToken,
-    });
+    const regRes = await extendFetch('/api/v1/extend/source/registry');
     if (!regRes.ok) throw new Error(`source/registry ${regRes.status}`);
     const reg = await regRes.json();
     setRegistry({
@@ -235,13 +228,11 @@ export default function Extend({
       ),
     });
 
-    const treeRes = await extendFetch('/api/v1/extend/source/tree', {
-      sysopToken,
-    });
+    const treeRes = await extendFetch('/api/v1/extend/source/tree');
     if (!treeRes.ok) throw new Error(`source/tree ${treeRes.status}`);
     const treeData = await treeRes.json();
     setSourceNodes(treeData.tree || []);
-  }, [sourceReady, sysopToken]);
+  }, [sourceReady]);
 
   useEffect(() => {
     let cancelled = false;
@@ -272,37 +263,32 @@ export default function Extend({
     sourceReady,
   ]);
 
-  const loadFileHistory = useCallback(
-    async (tab: EditorTab) => {
-      setFileHistoryLoading(true);
-      try {
-        let url = '';
-        let token: string | null = null;
-        if (tab.kind === 'source') {
-          url = `/api/v1/extend/history/source?path=${encodeURIComponent(tab.path)}`;
-          token = sysopToken;
-        } else if (tab.kind === 'asset') {
-          url = `/api/v1/extend/history/assets?path=${encodeURIComponent(tab.path)}`;
-        } else {
-          url = '/api/v1/extend/history/custom-css';
-        }
-        const res = await extendFetch(url, { sysopToken: token });
-        if (!res.ok) {
-          setFileHistorySlots([]);
-          return;
-        }
-        const data = await res.json();
-        setFileHistorySlots(
-          Array.isArray(data.slots) ? (data.slots as FileHistorySlot[]) : []
-        );
-      } catch {
-        setFileHistorySlots([]);
-      } finally {
-        setFileHistoryLoading(false);
+  const loadFileHistory = useCallback(async (tab: EditorTab) => {
+    setFileHistoryLoading(true);
+    try {
+      let url = '';
+      if (tab.kind === 'source') {
+        url = `/api/v1/extend/history/source?path=${encodeURIComponent(tab.path)}`;
+      } else if (tab.kind === 'asset') {
+        url = `/api/v1/extend/history/assets?path=${encodeURIComponent(tab.path)}`;
+      } else {
+        url = '/api/v1/extend/history/custom-css';
       }
-    },
-    [sysopToken]
-  );
+      const res = await extendFetch(url);
+      if (!res.ok) {
+        setFileHistorySlots([]);
+        return;
+      }
+      const data = await res.json();
+      setFileHistorySlots(
+        Array.isArray(data.slots) ? (data.slots as FileHistorySlot[]) : []
+      );
+    } catch {
+      setFileHistorySlots([]);
+    } finally {
+      setFileHistoryLoading(false);
+    }
+  }, []);
 
   const restoreSite = useCallback(
     async (jobId: string) => {
@@ -316,7 +302,7 @@ export default function Extend({
       try {
         const res = await extendFetch(
           `/api/v1/extend/history/site/${encodeURIComponent(jobId)}/restore`,
-          { method: 'POST', sysopToken }
+          { method: 'POST' }
         );
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
@@ -335,14 +321,7 @@ export default function Extend({
         setError(e instanceof Error ? e.message : 'site restore failed');
       }
     },
-    [
-      sysopToken,
-      sourceReady,
-      loadAssets,
-      loadSource,
-      loadSiteHistory,
-      startRebuild,
-    ]
+    [sourceReady, loadAssets, loadSource, loadSiteHistory, startRebuild]
   );
 
   const restoreFileSlot = useCallback(
@@ -360,11 +339,9 @@ export default function Extend({
       try {
         let url = '';
         let body: Record<string, string> = { jobId };
-        let token: string | null = null;
         if (tab.kind === 'source') {
           url = '/api/v1/extend/history/source/restore';
           body = { path: tab.path, jobId };
-          token = sysopToken;
         } else if (tab.kind === 'asset') {
           url = '/api/v1/extend/history/assets/restore';
           body = { path: tab.path, jobId };
@@ -374,7 +351,6 @@ export default function Extend({
         const res = await extendFetch(url, {
           method: 'POST',
           body: JSON.stringify(body),
-          sysopToken: token,
         });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
@@ -400,9 +376,7 @@ export default function Extend({
             tab.kind === 'source'
               ? `/api/v1/extend/source/file?path=${encodeURIComponent(tab.path)}`
               : `/api/v1/extend/assets/file?path=${encodeURIComponent(tab.path)}`;
-          const get = await extendFetch(endpoint, {
-            sysopToken: tab.kind === 'source' ? sysopToken : null,
-          });
+          const get = await extendFetch(endpoint);
           if (get.ok) {
             const data = await get.json();
             const content = data.content ?? '';
@@ -431,7 +405,7 @@ export default function Extend({
         setError(e instanceof Error ? e.message : 'restore failed');
       }
     },
-    [tabs, activeKey, sysopToken, loadSource, loadAssets, loadFileHistory]
+    [tabs, activeKey, loadSource, loadAssets, loadFileHistory]
   );
 
   useEffect(() => {
@@ -484,7 +458,6 @@ export default function Extend({
           ? { content: tab.content }
           : { path: tab.path, content: tab.content }
       ),
-      sysopToken: tab.kind === 'source' ? sysopToken : null,
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -504,7 +477,7 @@ export default function Extend({
       void loadSource();
     }
     window.setTimeout(() => setSaveState('idle'), 2000);
-  }, [tabs, activeKey, sysopToken, isDev, loadSource]);
+  }, [tabs, activeKey, isDev, loadSource]);
 
   const discardActiveTab = useCallback(() => {
     const key = activeKey || tabs[0]?.key;
@@ -551,8 +524,7 @@ export default function Extend({
     }
     setError(null);
     const res = await extendFetch(
-      `/api/v1/extend/source/file?path=${encodeURIComponent(path)}`,
-      { sysopToken }
+      `/api/v1/extend/source/file?path=${encodeURIComponent(path)}`
     );
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -819,7 +791,6 @@ export default function Extend({
     const res = await extendFetch('/api/v1/extend/source/file', {
       method: 'PUT',
       body: JSON.stringify({ path, content: '' }),
-      sysopToken,
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -837,7 +808,6 @@ export default function Extend({
     const res = await extendFetch('/api/v1/extend/source/hooks', {
       method: 'POST',
       body: JSON.stringify({ id, kind }),
-      sysopToken,
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -861,7 +831,7 @@ export default function Extend({
     setRegistryNotice(null);
     const res = await extendFetch(
       `/api/v1/extend/source/hooks/${encodeURIComponent(id)}`,
-      { method: 'DELETE', sysopToken }
+      { method: 'DELETE' }
     );
     const data = await res.json().catch(() => ({}));
     if (res.status === 409 && Array.isArray(data.usages)) {
@@ -898,7 +868,6 @@ export default function Extend({
     const res = await extendFetch('/api/v1/extend/source/routes', {
       method: 'POST',
       body: JSON.stringify({ name }),
-      sysopToken,
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -921,7 +890,7 @@ export default function Extend({
     setRegistryNotice(null);
     const res = await extendFetch(
       `/api/v1/extend/source/routes/${encodeURIComponent(name)}`,
-      { method: 'DELETE', sysopToken }
+      { method: 'DELETE' }
     );
     const data = await res.json().catch(() => ({}));
     if (res.status === 409 && Array.isArray(data.usages)) {
@@ -956,9 +925,6 @@ export default function Extend({
   return (
     <div className="mt-4 pb-24">
       <ExtendGuide />
-      {isMultiTenant && !sysopToken && (
-        <SysopLoginCard onToken={setSysopToken} />
-      )}
       {probeWarn && (
         <p className="mb-3 border border-amber-600 bg-amber-50 px-3 py-2 text-sm text-amber-950">
           {probeWarn}
@@ -1083,7 +1049,6 @@ export default function Extend({
       <RebuildModal
         open={rebuildOpen}
         jobId={rebuildJobId}
-        sysopToken={sysopToken}
         onClose={() => {
           setRebuildOpen(false);
           void loadStamp();

@@ -44,13 +44,11 @@ async function fetchStamp(): Promise<{
 export default function RebuildModal({
   open,
   jobId,
-  sysopToken,
   onClose,
   onRebuild,
 }: {
   open: boolean;
   jobId: string | null;
-  sysopToken: string | null;
   onClose: () => void;
   onRebuild: () => void;
 }) {
@@ -64,9 +62,7 @@ export default function RebuildModal({
   const pollJob = useCallback(async () => {
     if (!jobId) return;
     try {
-      const res = await extendFetch(`/api/v1/extend/rebuild/${jobId}`, {
-        sysopToken,
-      });
+      const res = await extendFetch(`/api/v1/extend/rebuild/${jobId}`);
       if (!res.ok) {
         setError(`job ${res.status}`);
         return;
@@ -102,7 +98,7 @@ export default function RebuildModal({
         setError(e instanceof Error ? e.message : 'job poll failed');
       }
     }
-  }, [jobId, sysopToken, phase]);
+  }, [jobId, phase]);
 
   useEffect(() => {
     if (!open || !jobId) return;

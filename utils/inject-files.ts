@@ -1450,12 +1450,6 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/extend/SysopLoginCard.tsx'
-      ),
-      dest: 'src/components/storykeep/extend/SysopLoginCard.tsx',
-    },
-    {
-      src: resolve(
         '../templates/src/components/storykeep/extend/extendFetch.ts'
       ),
       dest: 'src/components/storykeep/extend/extendFetch.ts',
