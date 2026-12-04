@@ -1,6 +1,7 @@
 ---
 import { lispLexer } from '@/utils/actions/lispLexer';
 import { preParseAction } from '@/utils/actions/preParse_Action';
+import { safeHref } from '@/utils/safeUrl';
 import type { MenuNode } from '@/types/tractstack';
 
 export interface Props {
@@ -105,7 +106,7 @@ const createdDate = created ? new Date(created) : new Date();
           <nav class="flex flex-wrap justify-center gap-4">
             {allLinks.map((item: any) => (
               <a
-                href={item.to}
+                href={safeHref(item.to)}
                 class="z-10 whitespace-nowrap rounded-md bg-brand-7 px-3.5 py-1.5 text-lg text-white shadow-sm transition-colors hover:bg-myblack hover:text-white focus:bg-brand-7 focus:text-white"
                 title={item.description}
               >
@@ -125,7 +126,7 @@ const createdDate = created ? new Date(created) : new Date();
             .filter((social: string[]) => socialIconKeys.includes(social[0]))
             .map((social: string[]) => (
               <a
-                href={social[1]}
+                href={safeHref(social[1])}
                 class="group my-1 inline-block p-2 hover:rotate-6 hover:text-myblue"
                 target="_blank"
                 title={social[2] ?? social[1]}

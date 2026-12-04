@@ -1,4 +1,5 @@
 import type { APIRoute } from '@/types/astro';
+import { safeLocalPath } from '@/utils/safeUrl';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const tenantId =
@@ -65,7 +66,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
           JSON.stringify({
             success: true,
             role: result.role || 'authenticated',
-            redirect: redirect || '/storykeep',
+            redirect: safeLocalPath(redirect, '/storykeep'),
           }),
           {
             status: 200,

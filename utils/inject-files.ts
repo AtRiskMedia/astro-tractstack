@@ -829,6 +829,10 @@ export async function injectTemplateFiles(
       dest: 'src/utils/auth.ts',
     },
     {
+      src: resolve('../templates/src/utils/safeUrl.ts'),
+      dest: 'src/utils/safeUrl.ts',
+    },
+    {
       src: resolve('../templates/src/utils/helpers.ts'),
       dest: 'src/utils/helpers.ts',
     },

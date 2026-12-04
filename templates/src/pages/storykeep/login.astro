@@ -3,6 +3,7 @@ import { isAuthenticated } from '@/utils/auth';
 import { preHealthCheck } from '@/utils/backend';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 import { freshInstallStore } from '@/stores/backend';
+import { safeLocalPath } from '@/utils/safeUrl';
 
 const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
@@ -13,7 +14,10 @@ if (healthCheckRedirect !== undefined) {
 }
 
 const url = new URL(Astro.request.url);
-const redirectPath = url.searchParams.get('redirect') || '/storykeep';
+const redirectPath = safeLocalPath(
+  url.searchParams.get('redirect'),
+  '/storykeep'
+);
 const forceLogin = url.searchParams.get('force') === 'true';
 const resetSuccess = url.searchParams.get('reset') === '1';
 
