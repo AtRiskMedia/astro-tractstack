@@ -7,6 +7,7 @@ import prompts from '@/constants/prompts.json';
 import { htmlToHtmlAst } from '@/utils/compositor/htmlAst';
 import type { TemplatePane } from '@/types/compositorTypes';
 import { callAaiAPI } from '@/utils/compositor/aiGeneration';
+import { sandboxTokenStore } from '@/stores/storykeep';
 import BooleanToggle from '@/components/form/BooleanToggle';
 import { AiDesignStep, type AiDesignConfig } from './AiDesignStep';
 
@@ -125,22 +126,38 @@ export const AiCreativeDesignStep = ({
         import.meta.env.PUBLIC_TENANTID ||
         'default';
 
-      const previewResponse = await fetch(
-        `${goBackend}/api/v1/fragments/ast-preview`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Tenant-ID': tenantId,
-          },
-          body: JSON.stringify({
-            id: 'preview-temp',
-            title: 'Editor Preview',
-            tree: htmlAst.tree,
-            simulateFrontend: true,
-          }),
-        }
-      );
+      // Only the /sandbox editor sets a sandbox token; it has no session, so its
+      // previews go through the sandbox proxy, as callAaiAPI does.
+      const sandboxToken = sandboxTokenStore.get();
+      const previewBody = {
+        id: 'preview-temp',
+        title: 'Editor Preview',
+        tree: htmlAst.tree,
+        simulateFrontend: true,
+      };
+      const previewResponse = sandboxToken
+        ? await fetch(`/api/sandbox`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Tenant-ID': tenantId,
+              'X-Sandbox-Token': sandboxToken,
+            },
+            credentials: 'include',
+            body: JSON.stringify({
+              action: 'ast-preview',
+              payload: previewBody,
+            }),
+          })
+        : await fetch(`${goBackend}/api/v1/fragments/ast-preview`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Tenant-ID': tenantId,
+            },
+            credentials: 'include',
+            body: JSON.stringify(previewBody),
+          });
 
       if (!previewResponse.ok) {
         throw new Error('Failed to generate preview HTML');

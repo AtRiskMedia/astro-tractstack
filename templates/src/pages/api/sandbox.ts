@@ -69,6 +69,33 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const body = await request.json();
     const { action, payload } = body;
 
+    // Editor previews: forwarded as they are, answered with the backend's own status,
+    // body and Content-Type (ast-preview answers HTML).
+    const previewPath =
+      action === 'preview'
+        ? '/api/v1/fragments/preview'
+        : action === 'ast-preview'
+          ? '/api/v1/fragments/ast-preview'
+          : null;
+    if (previewPath) {
+      const previewResponse = await fetch(`${goBackend}${previewPath}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Tenant-ID': tenantId,
+          Authorization: `Bearer ${sharedSecret}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      return new Response(await previewResponse.text(), {
+        status: previewResponse.status,
+        headers: {
+          'Content-Type':
+            previewResponse.headers.get('Content-Type') || 'application/json',
+        },
+      });
+    }
+
     if (action !== 'aai') {
       return new Response(
         JSON.stringify({ success: false, error: 'Invalid action.' }),

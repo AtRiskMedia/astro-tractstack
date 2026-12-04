@@ -6,6 +6,7 @@ import ArrowPathRoundedSquareIcon from '@heroicons/react/24/outline/ArrowPathRou
 import prompts from '@/constants/prompts.json';
 import { htmlToHtmlAst, cleanHtml } from '@/utils/compositor/htmlAst';
 import { callAaiAPI } from '@/utils/compositor/aiGeneration';
+import { sandboxTokenStore } from '@/stores/storykeep';
 import type { TemplatePane } from '@/types/compositorTypes';
 
 interface AiRefineDesignStepProps {
@@ -96,22 +97,38 @@ export const AiRefineDesignStep = ({
         import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 
       // 4. Send AST to backend to get SAFE/Sanitized HTML for preview
-      const response = await fetch(
-        `${goBackend}/api/v1/fragments/ast-preview`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Tenant-ID': tenantId,
-          },
-          body: JSON.stringify({
-            id: 'temp-refine-preview',
-            title: 'Refine Preview',
-            tree: htmlAst.tree,
-            simulateFrontend: true,
-          }),
-        }
-      );
+      // Only the /sandbox editor sets a sandbox token; it has no session, so its
+      // previews go through the sandbox proxy, as callAaiAPI does.
+      const sandboxToken = sandboxTokenStore.get();
+      const previewBody = {
+        id: 'temp-refine-preview',
+        title: 'Refine Preview',
+        tree: htmlAst.tree,
+        simulateFrontend: true,
+      };
+      const response = sandboxToken
+        ? await fetch(`/api/sandbox`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Tenant-ID': tenantId,
+              'X-Sandbox-Token': sandboxToken,
+            },
+            credentials: 'include',
+            body: JSON.stringify({
+              action: 'ast-preview',
+              payload: previewBody,
+            }),
+          })
+        : await fetch(`${goBackend}/api/v1/fragments/ast-preview`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Tenant-ID': tenantId,
+            },
+            credentials: 'include',
+            body: JSON.stringify(previewBody),
+          });
 
       if (!response.ok) {
         const text = await response.text();
