@@ -12,6 +12,7 @@ import {
   removeCustomValue,
   SCALE_OPTIONS,
   getScalePreview,
+  MAX_BELIEF_VALUE_LENGTH,
 } from '@/utils/api/beliefHelpers';
 import { saveBeliefWithStateUpdate } from '@/utils/api/beliefConfig';
 import {
@@ -98,7 +99,9 @@ export default function BeliefForm({
   const handleCustomValueChange = (value: string) => {
     setCustomValue(value);
     const valueRegex = /^[a-zA-Z]([a-zA-Z0-9?!]| (?=[a-zA-Z0-9?!]))*$/;
-    if (value && !valueRegex.test(value)) {
+    if (value.length > MAX_BELIEF_VALUE_LENGTH) {
+      setCustomValueError(`At most ${MAX_BELIEF_VALUE_LENGTH} characters.`);
+    } else if (value && !valueRegex.test(value)) {
       setCustomValueError(
         'Must start with a letter. No double or trailing spaces.'
       );
