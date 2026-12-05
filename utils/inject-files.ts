@@ -631,6 +631,10 @@ export async function injectTemplateFiles(
       dest: 'src/stores/shopify.ts',
     },
     {
+      src: resolve('../templates/src/stores/commerce.ts'),
+      dest: 'src/stores/commerce.ts',
+    },
+    {
       src: resolve('../templates/src/stores/bunny.ts'),
       dest: 'src/stores/bunny.ts',
     },
@@ -897,6 +901,10 @@ export async function injectTemplateFiles(
       dest: 'src/utils/api/bookingHelpers.ts',
     },
     {
+      src: resolve('../templates/src/utils/api/codewordReset.ts'),
+      dest: 'src/utils/api/codewordReset.ts',
+    },
+    {
       src: resolve('../templates/src/utils/api/salesHelpers.ts'),
       dest: 'src/utils/api/salesHelpers.ts',
     },
@@ -995,8 +1003,8 @@ export async function injectTemplateFiles(
       dest: 'src/pages/cart/reset.astro',
     },
     {
-      src: resolve('../templates/src/components/shopify/CartReset.tsx'),
-      dest: 'src/components/shopify/CartReset.tsx',
+      src: resolve('../templates/src/components/commerce/CartReset.tsx'),
+      dest: 'src/components/commerce/CartReset.tsx',
     },
     {
       src: resolve('../templates/src/pages/privacy.astro'),
@@ -1123,10 +1131,6 @@ export async function injectTemplateFiles(
       dest: 'src/pages/api/booking/hold.ts',
     },
     {
-      src: resolve('../templates/src/pages/api/auth/lookup-lead.ts'),
-      dest: 'src/pages/api/auth/lookup-lead.ts',
-    },
-    {
       src: resolve('../templates/src/pages/api/auth/profile.ts'),
       dest: 'src/pages/api/auth/profile.ts',
     },
@@ -1225,6 +1229,14 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/components/profile/ProfileUnlock.tsx'),
       dest: 'src/components/profile/ProfileUnlock.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/profile/ProfileForgot.tsx'),
+      dest: 'src/components/profile/ProfileForgot.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/profile/ProfileReset.tsx'),
+      dest: 'src/components/profile/ProfileReset.tsx',
     },
 
     // Form System
@@ -1332,9 +1344,9 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/form/shopify/SchedulingSection.tsx'
+        '../templates/src/components/form/bookings/SchedulingSection.tsx'
       ),
-      dest: 'src/components/form/shopify/SchedulingSection.tsx',
+      dest: 'src/components/form/bookings/SchedulingSection.tsx',
     },
 
     // Advanced Configuration Components
@@ -1498,27 +1510,27 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/shopify/ShopifyDashboard_BookingFunnel.tsx'
+        '../templates/src/components/storykeep/bookings/BookingsDashboard_BookingFunnel.tsx'
       ),
-      dest: 'src/components/storykeep/shopify/ShopifyDashboard_BookingFunnel.tsx',
+      dest: 'src/components/storykeep/bookings/BookingsDashboard_BookingFunnel.tsx',
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/shopify/PaidBookingsAlert.tsx'
+        '../templates/src/components/storykeep/bookings/PaidBookingsAlert.tsx'
       ),
-      dest: 'src/components/storykeep/shopify/PaidBookingsAlert.tsx',
+      dest: 'src/components/storykeep/bookings/PaidBookingsAlert.tsx',
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/shopify/ShopifyDashboard_Bookings.tsx'
+        '../templates/src/components/storykeep/bookings/BookingsDashboard_Bookings.tsx'
       ),
-      dest: 'src/components/storykeep/shopify/ShopifyDashboard_Bookings.tsx',
+      dest: 'src/components/storykeep/bookings/BookingsDashboard_Bookings.tsx',
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/shopify/ShopifyDashboard_Schedule.tsx'
+        '../templates/src/components/storykeep/bookings/BookingsDashboard_Schedule.tsx'
       ),
-      dest: 'src/components/storykeep/shopify/ShopifyDashboard_Schedule.tsx',
+      dest: 'src/components/storykeep/bookings/BookingsDashboard_Schedule.tsx',
     },
     {
       src: resolve(
@@ -1528,15 +1540,13 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/shopify/ShopifyDashboard_Services.tsx'
+        '../templates/src/components/storykeep/bookings/BookingsDashboard_Services.tsx'
       ),
-      dest: 'src/components/storykeep/shopify/ShopifyDashboard_Services.tsx',
+      dest: 'src/components/storykeep/bookings/BookingsDashboard_Services.tsx',
     },
     {
-      src: resolve(
-        '../templates/src/components/storykeep/shopify/ShopifyDashboard_Emails.tsx'
-      ),
-      dest: 'src/components/storykeep/shopify/ShopifyDashboard_Emails.tsx',
+      src: resolve('../templates/src/components/storykeep/FeatureEmails.tsx'),
+      dest: 'src/components/storykeep/FeatureEmails.tsx',
     },
     {
       src: resolve(
@@ -2797,18 +2807,20 @@ export async function injectTemplateFiles(
       protected: true,
     },
     {
-      src: resolve(
-        '../templates/src/components/shopify/shopifyCustomHelper.ts'
-      ),
-      dest: 'src/components/shopify/shopifyCustomHelper.ts',
+      src: resolve('../templates/src/components/commerce/cartMessages.ts'),
+      dest: 'src/components/commerce/cartMessages.ts',
     },
     {
       src: resolve('../templates/src/components/shopify/shopifyHelpers.ts'),
       dest: 'src/components/shopify/shopifyHelpers.ts',
     },
     {
-      src: resolve('../templates/src/components/shopify/appointmentMode.ts'),
-      dest: 'src/components/shopify/appointmentMode.ts',
+      src: resolve('../templates/src/components/commerce/commerceHelpers.ts'),
+      dest: 'src/components/commerce/commerceHelpers.ts',
+    },
+    {
+      src: resolve('../templates/src/components/commerce/appointmentMode.ts'),
+      dest: 'src/components/commerce/appointmentMode.ts',
     },
     {
       src: resolve(
@@ -2817,38 +2829,34 @@ export async function injectTemplateFiles(
       dest: 'src/components/shopify/ShopifyProductGrid.tsx',
     },
     {
-      src: resolve(
-        '../templates/src/components/shopify/ShopifyServiceList.tsx'
-      ),
-      dest: 'src/components/shopify/ShopifyServiceList.tsx',
+      src: resolve('../templates/src/components/commerce/ServiceList.tsx'),
+      dest: 'src/components/commerce/ServiceList.tsx',
     },
     {
-      src: resolve('../templates/src/components/shopify/CartIcon.tsx'),
-      dest: 'src/components/shopify/CartIcon.tsx',
+      src: resolve('../templates/src/components/commerce/CartIcon.tsx'),
+      dest: 'src/components/commerce/CartIcon.tsx',
     },
     {
-      src: resolve(
-        '../templates/src/components/shopify/ShopifyCartManager.tsx'
-      ),
-      dest: 'src/components/shopify/ShopifyCartManager.tsx',
+      src: resolve('../templates/src/components/commerce/CartManager.tsx'),
+      dest: 'src/components/commerce/CartManager.tsx',
     },
     {
-      src: resolve('../templates/src/components/shopify/CartModal.tsx'),
-      dest: 'src/components/shopify/CartModal.tsx',
+      src: resolve('../templates/src/components/commerce/CartModal.tsx'),
+      dest: 'src/components/commerce/CartModal.tsx',
     },
     {
-      src: resolve('../templates/src/components/shopify/CheckoutModal.tsx'),
-      dest: 'src/components/shopify/CheckoutModal.tsx',
+      src: resolve('../templates/src/components/commerce/CheckoutModal.tsx'),
+      dest: 'src/components/commerce/CheckoutModal.tsx',
     },
     {
-      src: resolve('../templates/src/components/shopify/Cart.tsx'),
-      dest: 'src/components/shopify/Cart.tsx',
+      src: resolve('../templates/src/components/commerce/Cart.tsx'),
+      dest: 'src/components/commerce/Cart.tsx',
     },
     {
       src: resolve(
-        '../templates/src/components/shopify/NativeBookingCalendar.tsx'
+        '../templates/src/components/commerce/NativeBookingCalendar.tsx'
       ),
-      dest: 'src/components/shopify/NativeBookingCalendar.tsx',
+      dest: 'src/components/commerce/NativeBookingCalendar.tsx',
     },
     {
       src: resolve('../templates/src/components/codehooks/YouTubeEmbed.tsx'),
@@ -2896,10 +2904,8 @@ export async function injectTemplateFiles(
       dest: 'src/pages/codehooks/shopify-product-grid.astro',
     },
     {
-      src: resolve(
-        '../templates/src/pages/codehooks/shopify-service-list.astro'
-      ),
-      dest: 'src/pages/codehooks/shopify-service-list.astro',
+      src: resolve('../templates/src/pages/codehooks/service-list.astro'),
+      dest: 'src/pages/codehooks/service-list.astro',
     },
     {
       src: resolve('../templates/src/pages/codehooks/youtube-video-grid.astro'),

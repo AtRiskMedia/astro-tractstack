@@ -19,43 +19,59 @@ import {
   preferredAppointmentMode,
   transactionTraceId,
   isShopifyHandoff,
-} from '@/stores/shopify';
+} from '@/stores/commerce';
 import { bookingHelpers } from '@/utils/api/bookingHelpers';
 import {
   deriveAppointmentConstraints,
   pickInitialAppointmentMode,
   type AppointmentMode,
-} from '@/components/shopify/appointmentMode';
+} from '@/components/commerce/appointmentMode';
 import { NativeBookingCalendar } from './NativeBookingCalendar';
 import { ProfileStorage } from '@/utils/profileStorage';
+import {
+  requestCodewordReset,
+  tooManyAttemptsMessage,
+} from '@/utils/api/codewordReset';
 import {
   buildShopifyCheckoutLines,
   getServiceLinkedProduct,
   getServiceVariantIdFromCanonicalProduct,
   getSharedFeeChargeLineSummary,
   hasGidBackedCheckout,
-  isCartItemOffered,
   isSharedFeeService,
   parsePrimaryShopifyProductData,
-  type CommerceFeatures,
 } from '@/components/shopify/shopifyHelpers';
+import {
+  isCartItemOffered,
+  type CommerceFeatures,
+} from '@/components/commerce/commerceHelpers';
 import type { ResourceNode } from '@/types/compositorTypes';
 
 type CheckoutState =
   | 'IDENTITY_EMAIL'
   | 'IDENTITY_NEW_USER'
+  | 'IDENTITY_FORGOT'
   | 'BOOKING'
   | 'SUMMARY'
   | 'PROCESSING'
   | 'SUCCESS';
 
 interface CheckoutModalProps {
+  // The longest appointment a cart may add up to; 0 means no limit.
   maxLength: number;
   allowRemote?: boolean;
   remoteOnly?: boolean;
   resources?: ResourceNode[];
   features: CommerceFeatures;
+  // Resend is connected, so a forgotten codeword can be reset by email.
+  hasResend?: boolean;
 }
+
+// The sign-in and sign-up steps, before a lead is known.
+const isIdentityState = (state: CheckoutState) =>
+  state === 'IDENTITY_EMAIL' ||
+  state === 'IDENTITY_NEW_USER' ||
+  state === 'IDENTITY_FORGOT';
 
 export default function CheckoutModal({
   maxLength,
@@ -63,6 +79,7 @@ export default function CheckoutModal({
   remoteOnly = false,
   resources = [],
   features,
+  hasResend = false,
 }: CheckoutModalProps) {
   const $globalCartState = useStore(cartState);
   const $cartItems = useStore(cartStore);
@@ -106,6 +123,18 @@ export default function CheckoutModal({
     )
   );
   const [error, setError] = useState<string | null>(null);
+  const [resetSent, setResetSent] = useState(false);
+
+  // A lead id is used only with the lead's profile token: without one (expired,
+  // cleared, another browser's data) the visitor signs in again.
+  useEffect(() => {
+    if (
+      customerDetails.get().leadId &&
+      !localStorage.getItem('tractstack_profile_token')
+    ) {
+      setCustomerDetails({ leadId: '' });
+    }
+  }, []);
 
   // Checkout opens only on a cart the site can sell whole: the booking step
   // needs Bookings and the payment step needs Store, and an item is offered
@@ -192,7 +221,8 @@ export default function CheckoutModal({
         acc + (item.resource?.duration || 0) * (item.quantity || 1),
       0
     );
-    return Math.min(Math.ceil(rawMinutes / 15) * 15, maxLength);
+    const snapped = Math.ceil(rawMinutes / 15) * 15;
+    return maxLength > 0 ? Math.min(snapped, maxLength) : snapped;
   }, [enrichedCart]);
 
   const appointmentConstraints = useMemo(
@@ -273,18 +303,12 @@ export default function CheckoutModal({
       return;
 
     if ($customer.leadId) {
-      if (
-        internalState === 'IDENTITY_EMAIL' ||
-        internalState === 'IDENTITY_NEW_USER'
-      ) {
+      if (isIdentityState(internalState)) {
         if (!transactionTraceId.get()) transactionTraceId.set(ulid());
         setInternalState(needsBooking ? 'BOOKING' : 'SUMMARY');
       }
     } else {
-      if (
-        internalState !== 'IDENTITY_EMAIL' &&
-        internalState !== 'IDENTITY_NEW_USER'
-      ) {
+      if (!isIdentityState(internalState)) {
         setInternalState('IDENTITY_EMAIL');
       }
     }
@@ -295,10 +319,7 @@ export default function CheckoutModal({
       return;
     }
 
-    if (
-      internalState !== 'IDENTITY_EMAIL' &&
-      internalState !== 'IDENTITY_NEW_USER'
-    ) {
+    if (!isIdentityState(internalState)) {
       return;
     }
 
@@ -339,29 +360,64 @@ export default function CheckoutModal({
     transactionTraceId.set('');
     cartState.set(CART_STATES.READY);
     setInternalState('IDENTITY_EMAIL');
+    setResetSent(false);
     setSelectedSlot(null);
     setShopTimeZone(undefined);
     setError(null);
     if (redirect) window.location.href = `/`;
   };
 
-  const handleEmailLookup = async (e: FormEvent) => {
+  // A returning lead signs in with email and codeword; only then does the checkout know
+  // the lead (and hold the profile token a booking hold needs).
+  const handleSignIn = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setInternalState('PROCESSING');
     try {
-      const response: any = await bookingHelpers.lookupLead(email);
-      if (response && response.exists && response.leadId) {
-        if (!transactionTraceId.get()) transactionTraceId.set(ulid());
-        setCustomerDetails({ ...$customer, email, leadId: response.leadId });
-        setInternalState(needsBooking ? 'BOOKING' : 'SUMMARY');
-      } else {
-        setInternalState('IDENTITY_NEW_USER');
+      const handshake = ProfileStorage.prepareHandshakeData();
+      const response = await fetch('/api/auth/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          codeword,
+          sessionId: handshake.sessionId,
+          isUpdate: true,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 429) {
+        setError(tooManyAttemptsMessage(response.headers.get('Retry-After')));
+        setInternalState('IDENTITY_EMAIL');
+        return;
       }
+      if (!response.ok || !data.success || !data.profile?.LeadID) {
+        setError('Email or codeword not recognised.');
+        setInternalState('IDENTITY_EMAIL');
+        return;
+      }
+      ProfileStorage.storeSignIn(data);
+      ProfileStorage.storeLastEmail(data.profile.Email);
+      if (!transactionTraceId.get()) transactionTraceId.set(ulid());
+      setCustomerDetails({
+        ...$customer,
+        email: data.profile.Email,
+        name: data.profile.Firstname,
+        leadId: data.profile.LeadID,
+      });
+      setCodeword('');
+      setInternalState(needsBooking ? 'BOOKING' : 'SUMMARY');
     } catch (err) {
-      setError('Failed to verify email.');
+      setError('Failed to sign in.');
       setInternalState('IDENTITY_EMAIL');
     }
+  };
+
+  const handleForgot = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    await requestCodewordReset(email.trim());
+    setResetSent(true);
   };
 
   const handleCreateLead = async (e: FormEvent) => {
@@ -402,6 +458,12 @@ export default function CheckoutModal({
           leadId: data.profile.LeadID,
         });
         setInternalState(needsBooking ? 'BOOKING' : 'SUMMARY');
+      } else if (response.status === 409) {
+        setError(
+          'This email already has a profile. Sign in with your codeword.'
+        );
+        setCodeword('');
+        setInternalState('IDENTITY_EMAIL');
       } else {
         setError(data.error || 'Registration failed.');
         setInternalState('IDENTITY_NEW_USER');
@@ -430,7 +492,16 @@ export default function CheckoutModal({
         cartResourceIds,
         appointmentModeRef.current
       );
-      if (response && (response.success || response.status === 'PENDING')) {
+      if (response?.httpStatus === 401 || response?.httpStatus === 403) {
+        // The profile token is missing, expired or not this lead's: sign in again.
+        setCustomerDetails({ leadId: '' });
+        setSelectedSlot(null);
+        setError('Please sign in again to hold this time.');
+        setInternalState('IDENTITY_EMAIL');
+      } else if (
+        response &&
+        (response.success || response.status === 'PENDING')
+      ) {
         setInternalState('SUMMARY');
       } else {
         setError(response?.message || 'Slot no longer available.');
@@ -558,7 +629,7 @@ export default function CheckoutModal({
       <Dialog.Root open={isOpen} onOpenChange={(e) => !e.open && handleClose()}>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black bg-opacity-75 backdrop-blur-sm" />
         <Dialog.Positioner className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <Dialog.Content className="w-full max-w-lg overflow-hidden rounded-lg bg-white shadow-xl">
+          <Dialog.Content className="max-h-full w-full max-w-lg overflow-y-auto rounded-lg bg-white shadow-xl">
             <div className="flex items-center justify-between border-b p-6">
               <Dialog.Title className="text-xl font-bold text-gray-900">
                 Checkout
@@ -577,26 +648,107 @@ export default function CheckoutModal({
                 </div>
               )}
               {internalState === 'IDENTITY_EMAIL' && (
-                <form onSubmit={handleEmailLookup} className="space-y-6">
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700">
-                      Email Address
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:ring-1 focus:ring-black"
-                    />
+                <div className="space-y-6">
+                  <form onSubmit={handleSignIn} className="space-y-6">
+                    <div>
+                      <label className="block text-sm font-bold text-gray-700">
+                        Email Address
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:ring-1 focus:ring-black"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-bold text-gray-700">
+                        Codeword
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        value={codeword}
+                        onChange={(e) => setCodeword(e.target.value)}
+                        className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:ring-1 focus:ring-black"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full rounded-md bg-black px-4 py-2 text-sm font-bold text-white hover:bg-gray-800"
+                    >
+                      Continue
+                    </button>
+                  </form>
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setCodeword('');
+                        setInternalState('IDENTITY_NEW_USER');
+                      }}
+                      className="text-sm underline"
+                    >
+                      Create a profile
+                    </button>
+                    {hasResend && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError(null);
+                          setResetSent(false);
+                          setInternalState('IDENTITY_FORGOT');
+                        }}
+                        className="text-sm underline"
+                      >
+                        Forgot your codeword?
+                      </button>
+                    )}
                   </div>
+                </div>
+              )}
+              {internalState === 'IDENTITY_FORGOT' && (
+                <div className="space-y-6">
+                  {resetSent ? (
+                    <p className="text-sm text-gray-700">
+                      If a profile exists for that email, a reset link has been
+                      sent. Open it to choose a new codeword.
+                    </p>
+                  ) : (
+                    <form onSubmit={handleForgot} className="space-y-6">
+                      <div>
+                        <label className="block text-sm font-bold text-gray-700">
+                          Email Address
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:ring-1 focus:ring-black"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="w-full rounded-md bg-black px-4 py-2 text-sm font-bold text-white hover:bg-gray-800"
+                      >
+                        Send reset link
+                      </button>
+                    </form>
+                  )}
                   <button
-                    type="submit"
-                    className="w-full rounded-md bg-black px-4 py-2 text-sm font-bold text-white hover:bg-gray-800"
+                    type="button"
+                    onClick={() => {
+                      setResetSent(false);
+                      setInternalState('IDENTITY_EMAIL');
+                    }}
+                    className="text-sm underline"
                   >
-                    Continue
+                    Back to sign in
                   </button>
-                </form>
+                </div>
               )}
               {internalState === 'IDENTITY_NEW_USER' && (
                 <form onSubmit={handleCreateLead} className="space-y-6">
@@ -606,9 +758,10 @@ export default function CheckoutModal({
                     </label>
                     <input
                       type="email"
-                      disabled
+                      required
                       value={email}
-                      className="block w-full rounded-md border border-gray-300 bg-gray-50 px-3 py-2 text-gray-500 shadow-sm"
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:ring-1 focus:ring-black"
                     />
                   </div>
                   <div className="space-y-1">

@@ -8,7 +8,7 @@ export const featureCodeHooks: {
   feature: 'FEATURE_STORE' | 'FEATURE_BOOKINGS' | 'FEATURE_YOUTUBE';
 }[] = [
   { id: 'shopify-product-grid', feature: 'FEATURE_STORE' },
-  { id: 'shopify-service-list', feature: 'FEATURE_BOOKINGS' },
+  { id: 'service-list', feature: 'FEATURE_BOOKINGS' },
   { id: 'youtube-video-grid', feature: 'FEATURE_YOUTUBE' },
   { id: 'youtube-single', feature: 'FEATURE_YOUTUBE' },
   { id: 'youtube-latest', feature: 'FEATURE_YOUTUBE' },

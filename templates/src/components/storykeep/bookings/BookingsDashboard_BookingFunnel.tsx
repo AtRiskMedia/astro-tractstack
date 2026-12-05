@@ -3,7 +3,7 @@ import { bookingHelpers } from '@/utils/api/bookingHelpers';
 import type { BookingMetricsResponse } from '@/types/tractstack';
 
 // The Bookings area's Dashboard tab.
-export default function ShopifyDashboard_BookingFunnel() {
+export default function BookingsDashboard_BookingFunnel() {
   const [bookingMetrics, setBookingMetrics] =
     useState<BookingMetricsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);

@@ -1,8 +1,5 @@
 import { useEffect } from 'react';
-import {
-  resetShopifyCommerceState,
-  transactionTraceId,
-} from '@/stores/shopify';
+import { clearCommerceState, transactionTraceId } from '@/stores/commerce';
 import { bookingHelpers } from '@/utils/api/bookingHelpers';
 
 interface CartResetProps {
@@ -28,7 +25,7 @@ export default function CartReset({ bookingsEnabled }: CartResetProps) {
         return;
       }
 
-      resetShopifyCommerceState();
+      clearCommerceState();
       window.location.replace('/cart');
     };
 

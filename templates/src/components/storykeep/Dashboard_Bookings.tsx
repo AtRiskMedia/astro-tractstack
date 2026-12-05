@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '@nanostores/react';
-import {
-  bookingsActiveTabStore,
-  PRODUCT_SERVICE_BOUND_FIELD,
-} from '@/stores/shopify';
+import { bookingsActiveTabStore } from '@/stores/storykeep';
+import { PRODUCT_SERVICE_BOUND_FIELD } from '@/stores/commerce';
 import ResourceForm from './controls/content/ResourceForm';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
 import {
@@ -20,11 +18,11 @@ import type {
   ResourceConfig,
 } from '@/types/tractstack';
 import type { ResourceNode } from '@/types/compositorTypes';
-import ShopifyDashboard_BookingFunnel from './shopify/ShopifyDashboard_BookingFunnel';
-import ShopifyDashboard_Bookings from './shopify/ShopifyDashboard_Bookings';
-import ShopifyDashboard_Services from './shopify/ShopifyDashboard_Services';
-import ShopifyDashboard_Schedule from './shopify/ShopifyDashboard_Schedule';
-import ShopifyDashboard_Emails from './shopify/ShopifyDashboard_Emails';
+import BookingsDashboard_BookingFunnel from './bookings/BookingsDashboard_BookingFunnel';
+import BookingsDashboard_Bookings from './bookings/BookingsDashboard_Bookings';
+import BookingsDashboard_Services from './bookings/BookingsDashboard_Services';
+import BookingsDashboard_Schedule from './bookings/BookingsDashboard_Schedule';
+import FeatureEmails from './FeatureEmails';
 
 interface DashboardBookingsProps {
   brandConfig: BrandConfig;
@@ -248,10 +246,10 @@ export default function StoryKeepDashboard_Bookings({
       </div>
 
       <div className="space-y-6">
-        {activeTab === 'dashboards' && <ShopifyDashboard_BookingFunnel />}
+        {activeTab === 'dashboards' && <BookingsDashboard_BookingFunnel />}
 
         {activeTab === 'bookings' && (
-          <ShopifyDashboard_Bookings
+          <BookingsDashboard_Bookings
             existingResources={resources}
             timezone={currentBrandConfig.SCHEDULING?.timezone || ''}
             storeEnabled={storeEnabled}
@@ -260,7 +258,7 @@ export default function StoryKeepDashboard_Bookings({
         )}
 
         {activeTab === 'services' && (
-          <ShopifyDashboard_Services
+          <BookingsDashboard_Services
             resources={resources}
             onEdit={handleEditResource}
             onCreate={() => setResourceForm({ resource: null })}
@@ -271,15 +269,13 @@ export default function StoryKeepDashboard_Bookings({
         )}
 
         {activeTab === 'schedule' && isAdmin && (
-          <ShopifyDashboard_Schedule
+          <BookingsDashboard_Schedule
             brandConfig={currentBrandConfig}
             onBrandConfigUpdate={setCurrentBrandConfig}
           />
         )}
 
-        {activeTab === 'emails' && (
-          <ShopifyDashboard_Emails feature="bookings" />
-        )}
+        {activeTab === 'emails' && <FeatureEmails feature="bookings" />}
       </div>
 
       {resourceForm && (

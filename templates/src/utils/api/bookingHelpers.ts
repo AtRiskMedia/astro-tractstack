@@ -1,20 +1,6 @@
-import { customerDetails } from '@/stores/shopify';
+import { customerDetails } from '@/stores/commerce';
 
 export const bookingHelpers = {
-  /**
-   * Checks if a user profile already exists for a given email via the BFF.
-   */
-  lookupLead: async (email: string) => {
-    const response = await fetch('/api/auth/lookup-lead', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ email }),
-    });
-    return await response.json();
-  },
-
   /**
    * Asks backend for availability slots
    */
@@ -31,6 +17,8 @@ export const bookingHelpers = {
 
   /**
    * Places a temporary hold on a specific slot for the manifest of services and pickup products.
+   * The lead's profile token proves the leadId; httpStatus is 401 or 403 when it is
+   * missing, expired or another lead's.
    */
   holdSlot: async (
     traceId: string,
@@ -40,11 +28,13 @@ export const bookingHelpers = {
     appointmentMode: 'IN_PERSON' | 'REMOTE'
   ) => {
     const details = customerDetails.get();
+    const profileToken = localStorage.getItem('tractstack_profile_token');
 
     const response = await fetch('/api/booking/hold', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...(profileToken && { Authorization: `Bearer ${profileToken}` }),
       },
       body: JSON.stringify({
         traceId,
@@ -55,7 +45,8 @@ export const bookingHelpers = {
         appointmentMode,
       }),
     });
-    return await response.json();
+    const data = await response.json();
+    return { ...data, httpStatus: response.status };
   },
 
   /**

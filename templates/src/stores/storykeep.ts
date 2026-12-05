@@ -19,6 +19,8 @@ import type {
 } from '@/types/nodeProps';
 
 export const fullContentMapStore = atom<FullContentMapItem[]>([]);
+// The Bookings dashboard's open tab.
+export const bookingsActiveTabStore = atom<string>('dashboards');
 export const hasArtpacksStore = map<ArtpacksStore>({});
 export const urlParamsStore = atom<Record<string, string | boolean>>({});
 export const canonicalURLStore = atom<string>('');

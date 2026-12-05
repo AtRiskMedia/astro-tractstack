@@ -1,4 +1,4 @@
-import { clearCommerceState } from '@/stores/shopify';
+import { clearCommerceState } from '@/stores/commerce';
 
 export interface ProfileData {
   firstname?: string;
@@ -136,6 +136,45 @@ export class ProfileStorage {
   }
 
   /**
+   * Store a codeword sign-in's answer (the unlock form, the checkout sign-in and the
+   * codeword reset all answer alike): the profile, the profile token, the fast-pass
+   * credentials and the consent.
+   */
+  static storeSignIn(result: {
+    profile?: {
+      Firstname?: string;
+      ContactPersona?: string;
+      Email?: string;
+      ShortBio?: string;
+    };
+    token?: string;
+    encryptedEmail?: string;
+    encryptedCode?: string;
+    consent?: string;
+  }): void {
+    if (result.profile) {
+      this.setProfileData({
+        firstname: result.profile.Firstname,
+        contactPersona: result.profile.ContactPersona,
+        email: result.profile.Email,
+        shortBio: result.profile.ShortBio,
+      });
+    }
+    if (result.token) {
+      this.storeProfileToken(result.token);
+    }
+    if (result.encryptedEmail && result.encryptedCode) {
+      this.storeEncryptedCredentials(
+        result.encryptedEmail,
+        result.encryptedCode
+      );
+    }
+    if (result.consent) {
+      this.storeConsent(result.consent);
+    }
+  }
+
+  /**
    * Clear encrypted credentials
    */
   static clearEncryptedCredentials(): void {
@@ -150,7 +189,7 @@ export class ProfileStorage {
     StorageManager.set(this.STORAGE_KEYS.profileToken, token);
     StorageManager.set(this.STORAGE_KEYS.hasProfile, '1');
     StorageManager.set(this.STORAGE_KEYS.unlockedProfile, '1');
-    StorageManager.remove('shopify_customer');
+    StorageManager.remove('commerce_customer');
 
     try {
       const maxAge = 60 * 60 * 24;

@@ -5,31 +5,32 @@ import {
   cartStore,
   modalState,
   transactionTraceId,
-} from '@/stores/shopify';
+} from '@/stores/commerce';
 import { bookingHelpers } from '@/utils/api/bookingHelpers';
-import { RESTRICTION_MESSAGES } from '@/components/shopify/shopifyCustomHelper';
+import { RESTRICTION_MESSAGES } from '@/components/commerce/cartMessages';
 import {
   calculateCartDuration,
   getCartItemKey,
-  isSharedFeeService,
   type CommerceFeatures,
-} from '@/components/shopify/shopifyHelpers';
-import { wouldCartHaveImpossibleRemoteMix } from '@/components/shopify/appointmentMode';
+} from '@/components/commerce/commerceHelpers';
+import { isSharedFeeService } from '@/components/shopify/shopifyHelpers';
+import { wouldCartHaveImpossibleRemoteMix } from '@/components/commerce/appointmentMode';
 import type { ResourceNode } from '@/types/compositorTypes';
-import type { CartItemState } from '@/stores/shopify';
+import type { CartItemState } from '@/stores/commerce';
 
-interface ShopifyCartManagerProps {
+interface CartManagerProps {
   resources?: ResourceNode[];
   // The longest appointment a cart may add up to, from Schedule, in minutes.
+  // The longest appointment a cart may add up to; 0 means no limit.
   maxLength: number;
   features: CommerceFeatures;
 }
 
-export default function ShopifyCartManager({
+export default function CartManager({
   resources = [],
   maxLength,
   features,
-}: ShopifyCartManagerProps) {
+}: CartManagerProps) {
   const queue = useStore(addQueue);
   const productResources = resources.filter(
     (r) => r.categorySlug === 'product'
@@ -194,7 +195,7 @@ export default function ShopifyCartManager({
           const interval = 15;
           const snappedDuration = Math.ceil(rawDuration / interval) * interval;
 
-          if (snappedDuration > maxLength) {
+          if (maxLength > 0 && snappedDuration > maxLength) {
             modalState.set({
               isOpen: true,
               type: 'restriction',

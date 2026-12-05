@@ -3,20 +3,20 @@ import {
   emailHelpers,
   type EmailTemplateListEntry,
 } from '@/utils/api/emailHelpers';
-import EmailBuilder from '../email-builder/EmailBuilder';
+import EmailBuilder from './email-builder/EmailBuilder';
 
-interface ShopifyDashboardEmailsProps {
-  // The area the tab is in. The backend keeps the booking mails and the
-  // orphaned-payment alert in one category; each area shows its own.
+interface FeatureEmailsProps {
+  // The area the tab is in: Bookings shows the 'bookings' mails, Store the
+  // 'shopify' ones (the orphaned-payment alert); both show the other categories.
   feature: 'store' | 'bookings';
 }
 
-const COMMERCE_CATEGORY = 'shopify';
-const BOOKING_TEMPLATE_PREFIX = 'booking-';
+const FEATURE_CATEGORIES = {
+  bookings: { category: 'bookings', title: 'Bookings' },
+  store: { category: 'shopify', title: 'Store' },
+} as const;
 
-export default function ShopifyDashboard_Emails({
-  feature,
-}: ShopifyDashboardEmailsProps) {
+export default function FeatureEmails({ feature }: FeatureEmailsProps) {
   const [templates, setTemplates] = useState<
     Record<string, EmailTemplateListEntry[]>
   >({});
@@ -70,20 +70,16 @@ export default function ShopifyDashboard_Emails({
     );
   }
 
+  const own = FEATURE_CATEGORIES[feature];
+  const otherArea =
+    FEATURE_CATEGORIES[feature === 'bookings' ? 'store' : 'bookings'].category;
   const groups = Object.entries(templates)
-    .map(([category, entries]) =>
-      category === COMMERCE_CATEGORY
-        ? {
-            category,
-            title: feature === 'bookings' ? 'Bookings' : 'Store',
-            entries: entries.filter(
-              (entry) =>
-                entry.name.startsWith(BOOKING_TEMPLATE_PREFIX) ===
-                (feature === 'bookings')
-            ),
-          }
-        : { category, title: category, entries }
-    )
+    .filter(([category]) => category !== otherArea)
+    .map(([category, entries]) => ({
+      category,
+      title: category === own.category ? own.title : category,
+      entries,
+    }))
     .filter((group) => group.entries.length > 0);
 
   return (

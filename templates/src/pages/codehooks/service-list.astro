@@ -1,6 +1,6 @@
 ---
 export const partial = true;
-import ShopifyServiceList from '@/components/shopify/ShopifyServiceList';
+import ServiceList from '@/components/commerce/ServiceList';
 import {
   parseCodeHookBladeContext,
   resolveCodeHookResources,
@@ -13,13 +13,13 @@ const { tenantId, optionsStr, options } = parseCodeHookBladeContext(
 // With Bookings switched off the pane shows nothing.
 const { store, bookings } = await getFeatureFlags(tenantId);
 const resources = bookings
-  ? await resolveCodeHookResources(tenantId, optionsStr, 'shopify-service-list')
+  ? await resolveCodeHookResources(tenantId, optionsStr, 'service-list')
   : [];
 ---
 
 {
   bookings && (
-    <ShopifyServiceList
+    <ServiceList
       options={options}
       resources={resources}
       features={{ store, bookings }}

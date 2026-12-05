@@ -6,9 +6,9 @@ import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import {
   shopifyStatus,
   shopifyActiveTabStore,
-  PRODUCT_SERVICE_BOUND_FIELD,
   type ShopifyProduct,
 } from '@/stores/shopify';
+import { PRODUCT_SERVICE_BOUND_FIELD } from '@/stores/commerce';
 import ResourceForm from './controls/content/ResourceForm';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
 import {
@@ -24,7 +24,7 @@ import type { ResourceConfig } from '@/types/tractstack';
 import ShopifyDashboard from './shopify/ShopifyDashboard';
 import ShopifyDashboard_Products from './shopify/ShopifyDashboard_Products';
 import ShopifyDashboard_Search from './shopify/ShopifyDashboard_Search';
-import ShopifyDashboard_Emails from './shopify/ShopifyDashboard_Emails';
+import FeatureEmails from './FeatureEmails';
 import ShopifyDashboard_Sales from './shopify/ShopifyDashboard_Sales';
 
 interface DashboardShopifyProps {
@@ -673,7 +673,7 @@ export default function StoryKeepDashboard_Shopify({
           />
         )}
 
-        {activeTab === 'emails' && <ShopifyDashboard_Emails feature="store" />}
+        {activeTab === 'emails' && <FeatureEmails feature="store" />}
       </div>
 
       {/* Shared Modals */}

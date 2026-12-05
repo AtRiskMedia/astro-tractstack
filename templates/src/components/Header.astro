@@ -6,10 +6,10 @@ import { isAuthenticated, isAdmin, getUserRole } from '@/utils/auth';
 import ImpressionWrapper from '@/components/widgets/ImpressionWrapper';
 import type { ImpressionNode } from '@/types/compositorTypes';
 import { getHeaderResources } from '@/lib/resources';
-import ShopifyCartManager from '@/components/shopify/ShopifyCartManager';
-import CartIcon from '@/components/shopify/CartIcon';
-import CartModal from '@/components/shopify/CartModal';
-import CheckoutModal from '@/components/shopify/CheckoutModal';
+import CartManager from '@/components/commerce/CartManager';
+import CartIcon from '@/components/commerce/CartIcon';
+import CartModal from '@/components/commerce/CartModal';
+import CheckoutModal from '@/components/commerce/CheckoutModal';
 import type { MenuNode, BrandConfig } from '@/types/tractstack';
 import type { ResourceNode } from '@/types/compositorTypes';
 
@@ -69,8 +69,9 @@ const commerceFeatures = {
   bookings: brandConfig?.FEATURE_BOOKINGS === true,
 };
 const hasCart = commerceFeatures.store || commerceFeatures.bookings;
-// The longest appointment a cart may add up to, from Schedule.
-const maxAppointmentMinutes = brandConfig?.SCHEDULING?.maxLengthMinutes || 180;
+// The longest appointment a cart may add up to (Schedule's Max Duration);
+// 0 or unset means no limit.
+const maxAppointmentMinutes = brandConfig?.SCHEDULING?.maxLengthMinutes || 0;
 let shopifyResources: ResourceNode[] = [];
 if (hasCart) {
   shopifyResources = await getHeaderResources(tenantId, ['product', 'service']);
@@ -93,6 +94,7 @@ if (hasCart) {
             allowRemote={brandConfig?.SCHEDULING?.allowRemote || false}
             remoteOnly={brandConfig?.SCHEDULING?.remoteOnly || false}
             features={commerceFeatures}
+            hasResend={brandConfig?.HAS_RESEND === true}
           />
         )}
       </>
@@ -379,7 +381,7 @@ if (hasCart) {
 {
   !isStoryKeep && hasCart && (
     <>
-      <ShopifyCartManager
+      <CartManager
         resources={shopifyResources}
         maxLength={maxAppointmentMinutes}
         features={commerceFeatures}

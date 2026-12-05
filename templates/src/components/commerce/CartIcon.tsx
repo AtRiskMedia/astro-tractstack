@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react';
-import { cartStore } from '@/stores/shopify';
-import { getCartIconCount } from '@/components/shopify/shopifyHelpers';
+import { cartStore } from '@/stores/commerce';
+import { getCartIconCount } from '@/components/commerce/commerceHelpers';
 import type { ResourceNode } from '@/types/compositorTypes';
 
 interface CartIconProps {

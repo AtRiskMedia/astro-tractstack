@@ -14,7 +14,7 @@ interface ShopifyDashboardServicesProps {
   isAdmin: boolean;
 }
 
-export default function ShopifyDashboard_Services({
+export default function BookingsDashboard_Services({
   resources,
   onEdit,
   onCreate,

@@ -26,7 +26,7 @@ interface ShopifyDashboardBookingsProps {
 
 const ITEMS_PER_PAGE = 10;
 
-export default function ShopifyDashboard_Bookings({
+export default function BookingsDashboard_Bookings({
   existingResources,
   timezone,
   storeEnabled,

@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react';
 import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
-import { modalState } from '@/stores/shopify';
+import { modalState } from '@/stores/commerce';
 import { classNames } from '@/utils/helpers';
 
 export default function CartModal() {

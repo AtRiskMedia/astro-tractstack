@@ -10,18 +10,20 @@ import {
   preferredAppointmentMode,
   transactionTraceId,
   type CartItemState,
-} from '@/stores/shopify';
+} from '@/stores/commerce';
 import { getShopifyImage } from '@/utils/helpers';
-import { deriveAppointmentConstraints } from '@/components/shopify/appointmentMode';
+import { deriveAppointmentConstraints } from '@/components/commerce/appointmentMode';
 import {
   getServiceLinkedProduct,
   getServiceVariantIdFromCanonicalProduct,
   getSharedFeeChargeLineSummary,
-  isCartItemOffered,
   isSharedFeeService,
   parsePrimaryShopifyProductData,
-  type CommerceFeatures,
 } from '@/components/shopify/shopifyHelpers';
+import {
+  isCartItemOffered,
+  type CommerceFeatures,
+} from '@/components/commerce/commerceHelpers';
 import type { ResourceNode } from '@/types/compositorTypes';
 
 interface CartProps {

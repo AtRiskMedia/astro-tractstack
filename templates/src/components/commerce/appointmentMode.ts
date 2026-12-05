@@ -1,5 +1,5 @@
 import type { ResourceNode } from '@/types/compositorTypes';
-import type { CartItemState } from '@/stores/shopify';
+import type { CartItemState } from '@/stores/commerce';
 
 export type AppointmentMode = 'IN_PERSON' | 'REMOTE';
 

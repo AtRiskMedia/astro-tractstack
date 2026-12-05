@@ -1,12 +1,14 @@
 import { useStore } from '@nanostores/react';
 import { Switch } from '@ark-ui/react/switch';
-import { cartStore, addQueue, type CartAction } from '@/stores/shopify';
+import { cartStore, addQueue, type CartAction } from '@/stores/commerce';
 import {
   getCartItemKey,
-  getServiceVariantIdFromCanonicalProduct,
   isResourceOffered,
-  isSharedFeeService,
   type CommerceFeatures,
+} from '@/components/commerce/commerceHelpers';
+import {
+  getServiceVariantIdFromCanonicalProduct,
+  isSharedFeeService,
 } from '@/components/shopify/shopifyHelpers';
 import { classNames } from '@/utils/helpers';
 import type { ResourceNode } from '@/types/compositorTypes';
@@ -23,7 +25,7 @@ interface Props {
 
 const HEX_BG_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
-export default function ShopifyServiceList({
+export default function ServiceList({
   resources = [],
   features,
   options,

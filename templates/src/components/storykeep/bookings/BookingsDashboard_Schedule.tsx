@@ -6,7 +6,7 @@ import {
   validateBrandConfig,
 } from '@/utils/api/brandHelpers';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
-import SchedulingSection from '@/components/form/shopify/SchedulingSection';
+import SchedulingSection from '@/components/form/bookings/SchedulingSection';
 import UnsavedChangesBar from '@/components/form/UnsavedChangesBar';
 import type { BrandConfig, BrandConfigState } from '@/types/tractstack';
 
@@ -15,7 +15,7 @@ interface ShopifyDashboardScheduleProps {
   onBrandConfigUpdate?: (config: BrandConfig) => void;
 }
 
-export default function ShopifyDashboard_Schedule({
+export default function BookingsDashboard_Schedule({
   brandConfig,
   onBrandConfigUpdate,
 }: ShopifyDashboardScheduleProps) {
