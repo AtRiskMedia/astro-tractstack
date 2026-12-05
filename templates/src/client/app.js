@@ -69,7 +69,8 @@ if (!window.TractStackApp) {
             log('Reconciliation successful. Switching to local session.', data);
 
             // This function handles updating Cookies AND LocalStorage
-            this.updateSession(data.sessionId, data.fingerprint);
+            // The cookie stores the signed fingerprint token.
+            this.updateSession(data.sessionId, data.fingerprintToken);
             return; // EXIT HERE so we don't overwrite with the server session below
           } else {
             log(

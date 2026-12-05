@@ -44,9 +44,11 @@ export async function createBackendSession(
       console.error('Backend did not return a sessionId on warming', result);
       throw new Error('Backend did not return a sessionId');
     }
+    // The cookie stores the fingerprint id signed by Go; only a signed cookie
+    // restores a session.
     return {
       sessionId: result.sessionId,
-      fingerprintId: result.fingerprint,
+      fingerprintId: result.fingerprintToken,
     };
   } catch (error) {
     console.error('Failed to initialize backend session:', error);
@@ -79,12 +81,7 @@ export async function getOrSetSessionId(
 
   if (sessionId) {
     // Validate session exists in backend before using it
-    // We pass fingerprintId to allow the backend to restore the session from DB if RAM is empty
-    const isValid = await validateSessionWithBackend(
-      sessionId,
-      tenantId,
-      fingerprintId
-    );
+    const isValid = await validateSessionWithBackend(sessionId, tenantId);
 
     if (VERBOSE)
       console.log(`[session.ts] Session Validation Result:`, isValid);
@@ -137,8 +134,7 @@ export async function getOrSetSessionId(
  */
 async function validateSessionWithBackend(
   sessionId: string,
-  tenantId: string,
-  fingerprintId?: string
+  tenantId: string
 ): Promise<boolean> {
   const goBackend =
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
@@ -146,7 +142,6 @@ async function validateSessionWithBackend(
   if (VERBOSE)
     console.log(`[session.ts] Validating session with backend...`, {
       sessionId,
-      fingerprintId,
     });
 
   try {
@@ -156,10 +151,7 @@ async function validateSessionWithBackend(
         'X-Tenant-ID': tenantId,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        sessionId: sessionId,
-        fingerprintId: fingerprintId, // Explicitly pass for restoration (fixes SSR Cookie Gap)
-      }),
+      body: JSON.stringify({ sessionId: sessionId }),
     });
 
     if (!response.ok) {
