@@ -15,8 +15,8 @@ export const POST: APIRoute = async ({ cookies, url, locals }) => {
       sameSite: 'lax',
     };
 
-    cookies.delete('admin_auth', cookieOptions);
-    cookies.delete('editor_auth', cookieOptions);
+    cookies.delete(`admin_auth_${tenantId}`, cookieOptions);
+    cookies.delete(`editor_auth_${tenantId}`, cookieOptions);
 
     const responseHeaders = new Headers({
       'Content-Type': 'application/json',

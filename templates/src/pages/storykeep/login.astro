@@ -25,6 +25,7 @@ if (isAuthenticated(Astro) && !forceLogin) {
   return Astro.redirect(redirectPath);
 }
 
+const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 const isDev = import.meta.env.DEV;
 const isInitialized = !freshInstallStore.get().needsSetup;
 const brandConfig = await getBrandConfig(tenantId);
@@ -156,7 +157,12 @@ const customStylesUrl =
           </div>
 
           <!-- Login form -->
-          <div id="loginForm" class="space-y-6">
+          <div
+            id="loginForm"
+            class="space-y-6"
+            data-go-backend={goBackend}
+            data-tenant-id={tenantId}
+          >
             <div>
               <label
                 for="username"
@@ -290,29 +296,31 @@ const customStylesUrl =
             }
 
             try {
-              const response = await fetch('/api/auth/login', {
+              // Straight to Go, so its limiter sees this browser's address; Go sets
+              // the HttpOnly session cookie on this response.
+              const goBackend = loginFormDiv.dataset.goBackend;
+              const tenantId = loginFormDiv.dataset.tenantId;
+              const response = await fetch(goBackend + '/api/v1/auth/login', {
                 method: 'POST',
+                credentials: 'include',
                 headers: {
                   'Content-Type': 'application/json',
                   Accept: 'application/json',
+                  'X-Tenant-ID': tenantId,
                 },
-                body: JSON.stringify({
-                  username,
-                  password,
-                  redirect: redirectPath,
-                }),
+                body: JSON.stringify({ username, password }),
               });
 
               const result = await response.json();
 
-              if (result.success) {
+              if (response.ok && result.status === 'ok') {
                 if (loginFormDiv) loginFormDiv.style.display = 'none';
                 if (loginSuccessDiv) loginSuccessDiv.style.display = 'block';
                 if (userRoleSpan)
                   userRoleSpan.textContent = result.role || 'authenticated';
 
                 setTimeout(() => {
-                  window.location.href = result.redirect || redirectPath;
+                  window.location.href = redirectPath;
                 }, 1500);
               } else {
                 if (loginErrorDiv) loginErrorDiv.style.display = 'block';

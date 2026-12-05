@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { Dialog } from '@ark-ui/react/dialog';
+import { Portal } from '@ark-ui/react/portal';
 import { useFormState } from '@/hooks/useFormState';
 import UnsavedChangesBar from '@/components/form/UnsavedChangesBar';
 import StringInput from '@/components/form/StringInput';
@@ -184,29 +186,96 @@ export default function StoryKeepDashboard_Account({
 
   const { state, updateField, errors } = formState;
 
+  // A password set by an administrator must be changed before anything else:
+  // a full-screen modal that cannot be closed, holding only the new password and
+  // a way to sign out. Saving it goes on to the dashboard (onSave).
+  if (forceChange) {
+    const saving = formState.saveState === 'saving';
+    return (
+      <Dialog.Root
+        open={true}
+        modal={true}
+        preventScroll={true}
+        closeOnEscape={false}
+        closeOnInteractOutside={false}
+      >
+        <Portal>
+          <Dialog.Backdrop
+            className="fixed inset-0 bg-black bg-opacity-80"
+            style={{ zIndex: 9005 }}
+          />
+          <Dialog.Positioner
+            className="fixed inset-0 flex flex-col"
+            style={{ zIndex: 9006 }}
+          >
+            <Dialog.Content className="flex h-full w-full flex-col overflow-hidden bg-white">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-4 py-3">
+                <Dialog.Title className="truncate text-lg font-bold text-gray-900">
+                  Password change required
+                </Dialog.Title>
+                <a
+                  href="/storykeep/logout"
+                  className="rounded bg-gray-100 px-3 py-1.5 text-sm font-bold text-gray-900 hover:bg-gray-200"
+                >
+                  Logout
+                </a>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                <div className="mx-auto max-w-xl space-y-4">
+                  <Dialog.Description className="text-sm text-gray-600">
+                    {username ? `Signed in as ${username}. ` : ''}
+                    Your password was set by an administrator. Choose a new
+                    password to continue using StoryKeep.
+                  </Dialog.Description>
+                  {formState.errorMessage && (
+                    <div className="rounded-md bg-red-50 p-4">
+                      <div className="text-sm text-red-700">
+                        {formState.errorMessage}
+                      </div>
+                    </div>
+                  )}
+                  <StringInput
+                    label="Current Password"
+                    type="password"
+                    value={state.currentPassword}
+                    onChange={(value) => updateField('currentPassword', value)}
+                    error={errors.currentPassword}
+                  />
+                  <StringInput
+                    label="New Password"
+                    type="password"
+                    value={state.newPassword}
+                    onChange={(value) => updateField('newPassword', value)}
+                    error={errors.newPassword}
+                  />
+                  <StringInput
+                    label="Confirm New Password"
+                    type="password"
+                    value={state.confirmPassword}
+                    onChange={(value) => updateField('confirmPassword', value)}
+                    error={errors.confirmPassword}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => formState.save()}
+                    disabled={
+                      saving || !formState.isValid || !state.newPassword
+                    }
+                    className="rounded-md bg-myblue px-3 py-1.5 text-sm font-bold text-white shadow-sm hover:bg-myorange disabled:opacity-50"
+                  >
+                    {saving ? 'Saving...' : 'Save new password'}
+                  </button>
+                </div>
+              </div>
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
+    );
+  }
+
   return (
     <div className="space-y-8">
-      {forceChange && (
-        <div className="rounded-md border border-dashed border-orange-200 bg-orange-50 p-6">
-          <div className="flex">
-            <div className="flex-shrink-0">
-              <span className="text-2xl">🔑</span>
-            </div>
-            <div className="ml-3">
-              <h3 className="text-lg font-bold text-black">
-                Password change required
-              </h3>
-              <div className="mt-2 text-sm text-mydarkgrey">
-                <p>
-                  Your password was set by an administrator. Choose a new
-                  password below to continue using StoryKeep.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       <UnsavedChangesBar formState={formState} />
 
       <div className="bg-white shadow md:rounded-lg">
@@ -238,23 +307,13 @@ export default function StoryKeepDashboard_Account({
         </div>
       </div>
 
-      <div
-        className={
-          forceChange
-            ? 'bg-white shadow ring-2 ring-orange-300 md:rounded-lg'
-            : 'bg-white shadow md:rounded-lg'
-        }
-      >
+      <div className="bg-white shadow md:rounded-lg">
         <div className="px-4 py-5 md:p-6">
           <h3 className="text-base font-bold leading-6 text-gray-900">
             Change Password
           </h3>
           <div className="mt-2 max-w-xl text-sm text-gray-500">
-            <p>
-              {forceChange
-                ? 'Enter your current password and choose a new one.'
-                : 'Leave blank to keep your current password.'}
-            </p>
+            <p>Leave blank to keep your current password.</p>
           </div>
           <div className="mt-5 space-y-4">
             <StringInput
