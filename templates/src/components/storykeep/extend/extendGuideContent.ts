@@ -158,9 +158,9 @@ Extend → Assets uploads static files served at /custom/<path>. Use it for imag
 
 ## Rules
 - Live on upload; no rebuild.
-- Refused extensions: .astro .ts .tsx .jsx .mjs .cjs .php .sh — code goes in Source, not Assets.
+- Allowed file types: .png .jpg .jpeg .gif .webp .avif .svg .ico .woff .woff2 .ttf .otf .css .js .json .txt .md .csv .pdf .wasm .data .unityweb .glb .mp3 .ogg .zip. Any other type, and a file with no extension, is refused; code goes in Source, not Assets. A zip is refused whole if any file in it is not an allowed type.
 - Path segments: letters, digits, '.', '_' and '-' only.
-- Text files (.js .css .json .txt .md .html .svg .csv) are editable in Extend; zips can be expanded in place.
+- Text files (.js .css .json .txt .md .svg .csv) are editable in Extend; zips can be expanded in place.
 - Reference files by absolute URL: /custom/<path>.
 - /custom/ is not Storykeep's /media/ library and not the build's public/ directory.
 `;
