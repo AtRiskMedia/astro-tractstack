@@ -554,7 +554,9 @@ export default function APIConfigSection({
     setIsGoogleConnecting(true);
     setCalendarError('');
     try {
-      const response = await fetch('/api/google/oauth/start');
+      const response = await fetch('/api/google/oauth/start', {
+        method: 'POST',
+      });
       const payload = await response.json();
       if (!response.ok || !payload.authorization) {
         throw new Error(payload?.error || 'Failed to start Google OAuth');
@@ -574,7 +576,10 @@ export default function APIConfigSection({
     setIsYouTubeConnecting(true);
     try {
       const response = await fetch(
-        '/api/google/oauth/start?purpose=youtube&privacyAccepted=true'
+        '/api/google/oauth/start?purpose=youtube&privacyAccepted=true',
+        {
+          method: 'POST',
+        }
       );
       const payload = await response.json();
       if (!response.ok || !payload?.authorization) {

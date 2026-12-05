@@ -1,6 +1,6 @@
 import type { APIRoute } from '@/types/astro';
 
-export const GET: APIRoute = async ({ request, locals, url }) => {
+export const POST: APIRoute = async ({ request, locals, url }) => {
   const GO_BACKEND =
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
   const tenantId =
@@ -21,7 +21,7 @@ export const GET: APIRoute = async ({ request, locals, url }) => {
   const response = await fetch(
     `${GO_BACKEND}/api/v1/google/oauth/start${query}`,
     {
-      method: 'GET',
+      method: 'POST',
       headers: {
         'X-Tenant-ID': tenantId,
         'X-Forwarded-Proto': forwardedProto,

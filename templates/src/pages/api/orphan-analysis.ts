@@ -23,7 +23,6 @@ export const GET: APIRoute = async ({ request }) => {
             'Content-Type': 'application/json',
             Cookie: cookieHeader,
             'X-Tenant-ID': request.headers.get('X-Tenant-ID') || 'default',
-            Origin: request.headers.get('Origin') || 'http://localhost:4321',
           },
           signal: controller.signal,
         }
