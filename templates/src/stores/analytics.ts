@@ -32,6 +32,41 @@ export interface EpinetFiltersState {
   appliedFilters: AppliedFilter[];
 }
 
+export type HourlyNodeActivity = EpinetFiltersState['hourlyNodeActivity'];
+
+// The hourlyNodeActivity shape the Go analytics endpoints send: each visitor id
+// once in `visitors`, and per hour and content the event counts and the indexes
+// of that content's visitors.
+export interface HourlyNodeActivityPayload {
+  visitors?: string[];
+  hours?: Record<
+    string,
+    Record<string, { events?: Record<string, number>; visitors?: number[] }>
+  >;
+}
+
+// expandHourlyNodeActivity maps the endpoints' indexed shape back to the
+// hour -> content -> { events, visitorIds } shape the table view reads.
+export function expandHourlyNodeActivity(
+  payload: HourlyNodeActivityPayload | null | undefined
+): HourlyNodeActivity {
+  const visitors = payload?.visitors ?? [];
+  const result: HourlyNodeActivity = {};
+  for (const [hourKey, contents] of Object.entries(payload?.hours ?? {})) {
+    const hour: HourlyNodeActivity[string] = {};
+    for (const [contentId, data] of Object.entries(contents)) {
+      hour[contentId] = {
+        events: data.events ?? {},
+        visitorIds: (data.visitors ?? [])
+          .map((index) => visitors[index])
+          .filter((id): id is string => typeof id === 'string'),
+      };
+    }
+    result[hourKey] = hour;
+  }
+  return result;
+}
+
 export interface TenantFullContentMapState {
   data: any[];
   lastUpdated: number;

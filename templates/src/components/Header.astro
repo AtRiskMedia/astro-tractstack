@@ -364,10 +364,10 @@ if (hasCart) {
           </button>
         </div>
 
-        {/* Iframe Container */}
+        {/* Iframe Container: loaded only while the modal is open (see the script) */}
         <iframe
           id="admin-sysop-iframe"
-          src={`${import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080'}/sysop/?tenant=${encodeURIComponent(tenantId)}`}
+          data-src={`${import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080'}/sysop/?tenant=${encodeURIComponent(tenantId)}`}
           class="h-full w-full border-0"
           title="Admin System Operations Panel"
           sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
@@ -462,8 +462,15 @@ if (hasCart) {
         e.preventDefault();
         const modal = document.getElementById('admin-modal');
         const closeBtn = document.getElementById('admin-modal-close');
+        const iframe = document.getElementById(
+          'admin-sysop-iframe'
+        ) as HTMLIFrameElement | null;
 
         if (modal && closeBtn) {
+          // SysOp polls and streams while loaded, so it loads only when shown.
+          if (iframe?.dataset.src) {
+            iframe.src = iframe.dataset.src;
+          }
           modal.classList.remove('hidden');
           modal.setAttribute('aria-hidden', 'false');
           closeBtn.focus();
@@ -494,7 +501,14 @@ if (hasCart) {
     function closeModal() {
       const modal = document.getElementById('admin-modal');
       const heartBtn = document.getElementById('admin-heart-btn');
+      const iframe = document.getElementById(
+        'admin-sysop-iframe'
+      ) as HTMLIFrameElement | null;
 
+      // Unload SysOp so its polling and streams stop while the modal is closed.
+      if (iframe) {
+        iframe.src = 'about:blank';
+      }
       modal?.classList.add('hidden');
       modal?.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';

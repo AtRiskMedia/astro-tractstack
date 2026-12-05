@@ -10,6 +10,7 @@ import {
   epinetCustomFilters,
   getEpinetCustomFilters,
   setEpinetCustomFilters,
+  expandHourlyNodeActivity,
   type AppliedFilter,
 } from '@/stores/analytics';
 import { TractStackAPI } from '@/utils/api';
@@ -239,7 +240,9 @@ const EpinetWrapper = ({
           {
             ...$epinetCustomFilters,
             userCounts: result.userCounts || [],
-            hourlyNodeActivity: result.hourlyNodeActivity || {},
+            hourlyNodeActivity: expandHourlyNodeActivity(
+              result.hourlyNodeActivity
+            ),
             availableFilters: result?.availableFilters || [],
           }
         );

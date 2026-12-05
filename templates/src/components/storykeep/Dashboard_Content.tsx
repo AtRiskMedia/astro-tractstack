@@ -29,6 +29,10 @@ const StoryKeepDashboard_Content = ({
   useEffect(() => {
     let retryCount = 0;
     const maxRetries = 2;
+    // While the server warms the analytics it answers status "loading"; ask
+    // again after 2, 4, 8 and 16 s (30 s in all), then show no counts.
+    const loadingRetryDelaysMs = [2000, 4000, 8000, 16000];
+    let loadingRetries = 0;
 
     const fetchContentSummary = async () => {
       try {
@@ -45,21 +49,39 @@ const StoryKeepDashboard_Content = ({
         }
 
         const data = response.data;
-        const hasData = data.hotContent && data.hotContent.length > 0;
 
+        if (data.status === 'loading') {
+          if (loadingRetries < loadingRetryDelaysMs.length) {
+            setAnalytics({
+              dashboard: null,
+              isLoading: true,
+              status: 'loading',
+              error: null,
+            });
+            setTimeout(
+              fetchContentSummary,
+              loadingRetryDelaysMs[loadingRetries++]
+            );
+          } else {
+            setAnalytics({
+              dashboard: { hotContent: [] },
+              isLoading: false,
+              status: 'empty',
+              error: null,
+            });
+          }
+          return;
+        }
+
+        // A complete answer, or older data while the server refreshes
+        // ("refreshing"): show it, with no retry.
+        const hasData = data.hotContent && data.hotContent.length > 0;
         setAnalytics({
           dashboard: { hotContent: data.hotContent || [] },
           isLoading: false,
           status: hasData ? 'complete' : 'empty',
           error: null,
         });
-
-        // If no data and we have retries left, try again after delay
-        if (!hasData && retryCount < maxRetries) {
-          retryCount++;
-          const delayMs = retryCount === 1 ? 3000 : 6000; // 3s, then 6s
-          setTimeout(fetchContentSummary, delayMs);
-        }
       } catch (error) {
         console.error('Content summary fetch error:', error);
 

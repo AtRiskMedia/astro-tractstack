@@ -4,6 +4,7 @@ import {
   epinetCustomFilters,
   getEpinetCustomFilters,
   setEpinetCustomFilters,
+  expandHourlyNodeActivity,
 } from '@/stores/analytics';
 import { TractStackAPI } from '@/utils/api';
 
@@ -35,6 +36,7 @@ interface AnalyticsState {
   isLoading: boolean;
   status: string;
   error: string | null;
+  refreshing?: boolean;
 }
 
 interface FetchAnalyticsProps {
@@ -56,6 +58,12 @@ class AnalyticsService {
   };
   private readonly FLOOD_WINDOW_MS = 10000;
   private readonly FLOOD_THRESHOLD = 5;
+  // A refreshing answer (older data while the server refreshes) is shown and
+  // re-fetched in the background every 5 s, at most 6 times per filter set.
+  private readonly REFRESH_DELAY_MS = 5000;
+  private readonly MAX_REFRESH_FETCHES = 6;
+  private refreshFetches = new Map<string, number>();
+  private pendingRefreshes = new Set<string>();
 
   static getInstance(): AnalyticsService {
     if (!AnalyticsService.instance) {
@@ -112,9 +120,20 @@ class AnalyticsService {
     }
   }
 
+  private getFiltersKey(filters: any): string {
+    return JSON.stringify({
+      startTimeUTC: filters.startTimeUTC,
+      endTimeUTC: filters.endTimeUTC,
+      visitorType: filters.visitorType,
+      selectedUserId: filters.selectedUserId,
+      appliedFilters: filters.appliedFilters,
+    });
+  }
+
   async fetchAnalytics(
     filters: any,
-    onUpdate: (data: AnalyticsState) => void
+    onUpdate: (data: AnalyticsState) => void,
+    background = false
   ): Promise<void> {
     if (this.isFloodBlocked()) {
       return;
@@ -153,24 +172,31 @@ class AnalyticsService {
       }
 
       const cacheKey = this.getCacheKey(params);
+      const filtersKey = this.getFiltersKey(filters);
+      if (!background) {
+        this.refreshFetches.delete(filtersKey);
+      }
       const cachedData = this.getCachedResponse(cacheKey);
       if (cachedData) {
         onUpdate(cachedData);
         return;
       }
 
-      onUpdate({
-        dashboard: null,
-        leads: null,
-        epinet: null,
-        userCounts: [],
-        hourlyNodeActivity: {},
-        pulse: null,
-        system: null,
-        isLoading: true,
-        status: 'loading',
-        error: null,
-      });
+      // A background re-fetch keeps the data on screen until the answer arrives.
+      if (!background) {
+        onUpdate({
+          dashboard: null,
+          leads: null,
+          epinet: null,
+          userCounts: [],
+          hourlyNodeActivity: {},
+          pulse: null,
+          system: null,
+          isLoading: true,
+          status: 'loading',
+          error: null,
+        });
+      }
 
       const api = new TractStackAPI(
         window.TRACTSTACK_CONFIG?.tenantId || 'default'
@@ -219,7 +245,7 @@ class AnalyticsService {
           leads: data.leads,
           epinet: data.epinet,
           userCounts: data.userCounts || [],
-          hourlyNodeActivity: data.hourlyNodeActivity || {},
+          hourlyNodeActivity: expandHourlyNodeActivity(data.hourlyNodeActivity),
           pulse: pulseResponse.success ? pulseResponse.data?.pulse : null,
           system: systemResponse.success ? systemResponse.data : null,
           status: 'loading',
@@ -240,20 +266,44 @@ class AnalyticsService {
         return;
       }
 
+      const refreshing = data?.refreshing === true;
       const analyticsData = {
         dashboard: data.dashboard,
         leads: data.leads,
         epinet: data.epinet,
         userCounts: data.userCounts || [],
-        hourlyNodeActivity: data.hourlyNodeActivity || {},
+        hourlyNodeActivity: expandHourlyNodeActivity(data.hourlyNodeActivity),
         pulse: pulseResponse.success ? pulseResponse.data?.pulse : null,
         system: systemResponse.success ? systemResponse.data : null,
         status: 'complete',
         error: null,
         isLoading: false,
+        refreshing,
       };
 
-      this.setCachedResponse(cacheKey, analyticsData);
+      if (refreshing) {
+        // Older data while the server refreshes: show it, never cache it (the
+        // re-fetch would get the stale copy), and fetch again shortly.
+        const fetches = this.refreshFetches.get(filtersKey) || 0;
+        if (
+          fetches < this.MAX_REFRESH_FETCHES &&
+          !this.pendingRefreshes.has(filtersKey)
+        ) {
+          this.refreshFetches.set(filtersKey, fetches + 1);
+          this.pendingRefreshes.add(filtersKey);
+          setTimeout(() => {
+            this.pendingRefreshes.delete(filtersKey);
+            // Filters changed meanwhile: their own fetch replaces this one.
+            if (this.getFiltersKey(getEpinetCustomFilters()) !== filtersKey) {
+              return;
+            }
+            this.fetchAnalytics(filters, onUpdate, true);
+          }, this.REFRESH_DELAY_MS);
+        }
+      } else {
+        this.refreshFetches.delete(filtersKey);
+        this.setCachedResponse(cacheKey, analyticsData);
+      }
       onUpdate(analyticsData);
 
       setEpinetCustomFilters(window.TRACTSTACK_CONFIG?.tenantId || 'default', {

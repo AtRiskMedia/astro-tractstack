@@ -108,6 +108,7 @@ interface AnalyticsState {
   isLoading: boolean;
   status: string;
   error: string | null;
+  refreshing?: boolean;
 }
 
 const DurationSelector = ({
@@ -308,6 +309,11 @@ export default function StoryKeepDashboard_Analytics({
           {(analytics.isLoading || analytics.status === 'loading') && (
             <span className="ml-2 text-sm font-normal text-gray-500">
               (Loading data...)
+            </span>
+          )}
+          {analytics.refreshing && (
+            <span className="ml-2 text-sm font-normal text-gray-500">
+              (Updating data...)
             </span>
           )}
         </h2>
