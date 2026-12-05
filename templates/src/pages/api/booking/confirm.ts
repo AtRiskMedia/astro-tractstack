@@ -1,4 +1,5 @@
 import type { APIRoute } from '@/types/astro';
+import { isTraceId } from '@/utils/traceId';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const GO_BACKEND =
@@ -7,8 +8,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
   try {
     const { traceId } = await request.json();
 
-    if (!traceId) {
-      return new Response(JSON.stringify({ error: 'traceId is required' }), {
+    if (!isTraceId(traceId)) {
+      return new Response(JSON.stringify({ error: 'invalid traceId' }), {
         status: 400,
         headers: { 'Content-Type': 'application/json' },
       });

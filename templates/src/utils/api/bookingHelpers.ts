@@ -18,12 +18,12 @@ export const bookingHelpers = {
   /**
    * Places a temporary hold on a specific slot for the manifest of services and pickup products.
    * The lead's profile token proves the leadId; httpStatus is 401 or 403 when it is
-   * missing, expired or another lead's.
+   * missing, expired or another lead's. The server sets the end from the booked services
+   * and returns startTime and endTime.
    */
   holdSlot: async (
     traceId: string,
     startTime: string,
-    endTime: string,
     resourceIds: string[],
     appointmentMode: 'IN_PERSON' | 'REMOTE'
   ) => {
@@ -41,7 +41,6 @@ export const bookingHelpers = {
         leadId: details.leadId,
         resourceIds,
         startTime,
-        endTime,
         appointmentMode,
       }),
     });

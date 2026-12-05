@@ -58,7 +58,7 @@ export function convertToLocalState(
       : {
           timezone: 'UTC',
           bufferGapsMinutes: 15,
-          maxLengthMinutes: 0,
+          maxLengthMinutes: 180,
           allowRemote: false,
           remoteOnly: false,
           businessHours: {},

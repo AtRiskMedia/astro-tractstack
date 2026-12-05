@@ -488,7 +488,6 @@ export default function CheckoutModal({
       const response: any = await bookingHelpers.holdSlot(
         transactionTraceId.get(),
         start.toISOString(),
-        end.toISOString(),
         cartResourceIds,
         appointmentModeRef.current
       );
@@ -502,9 +501,14 @@ export default function CheckoutModal({
         response &&
         (response.success || response.status === 'PENDING')
       ) {
+        // The server's times: its length comes from the booked services.
+        setSelectedSlot({
+          start: new Date(response.startTime),
+          end: new Date(response.endTime),
+        });
         setInternalState('SUMMARY');
       } else {
-        setError(response?.message || 'Slot no longer available.');
+        setError(response?.error || 'Slot no longer available.');
         setInternalState('BOOKING');
       }
     } catch (err) {
@@ -958,7 +962,7 @@ export default function CheckoutModal({
 
                   {needsBooking && (
                     <div className="mb-4 rounded-md bg-amber-50 p-3 text-center text-xs font-bold text-amber-800">
-                      Your appointment time is held for the next 30 minutes.
+                      Your appointment time is held while you complete checkout.
                     </div>
                   )}
                   <div className="flex gap-3">

@@ -837,6 +837,10 @@ export async function injectTemplateFiles(
       dest: 'src/utils/safeUrl.ts',
     },
     {
+      src: resolve('../templates/src/utils/traceId.ts'),
+      dest: 'src/utils/traceId.ts',
+    },
+    {
       src: resolve('../templates/src/utils/helpers.ts'),
       dest: 'src/utils/helpers.ts',
     },

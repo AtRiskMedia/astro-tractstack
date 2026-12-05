@@ -13,11 +13,10 @@ interface SchedulingConfig {
   unavailableHours: TimeBlock[];
 }
 
+// A busy interval: a booking or the owner's Google busy time.
 interface Booking {
-  id: string;
   startTime: string;
   endTime: string;
-  status: string;
 }
 
 interface NativeBookingCalendarProps {
