@@ -2,9 +2,14 @@
 import Layout from '@/layouts/Layout.astro';
 import StoryKeepBackdrop from '@/components/storykeep/StoryKeepBackdrop.astro';
 import BrandingPageWrapper from '@/components/storykeep/state/BrandingWrapper';
-import { requireAdminOrEditor, isAuthenticated, isAdmin } from '@/utils/auth';
+import {
+  requireAdminOrEditor,
+  isAuthenticated,
+  isAdmin,
+  isMainAdmin,
+} from '@/utils/auth';
 import { getFullContentMap } from '@/stores/analytics';
-import { getBrandConfig } from '@/utils/api/brandConfig';
+import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { preHealthCheck } from '@/utils/backend';
 import type { LoadData } from '@/types/compositorTypes';
 
@@ -24,7 +29,11 @@ if (authCheck) {
 const userIsAuthenticated = isAuthenticated(Astro);
 const userIsAdmin = isAdmin(Astro);
 const role = userIsAdmin ? `admin` : userIsAuthenticated ? `editor` : null;
-const brandConfig = await getBrandConfig(tenantId);
+const isMain = isMainAdmin(Astro);
+const brandConfig = await loadStoryKeepBrandConfig(Astro, tenantId);
+if (brandConfig instanceof Response) {
+  return brandConfig;
+}
 const initializing = !brandConfig.SITE_INIT;
 
 let initialSuitcase: LoadData | null = null;
@@ -66,6 +75,7 @@ try {
         fullContentMap={fullContentMap}
         homeSlug={homeSlug}
         role={role}
+        isMain={isMain}
         initializing={initializing}
         initialBrandConfig={brandConfig}
         initialSuitcase={initialSuitcase}

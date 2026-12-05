@@ -65,6 +65,10 @@ export default function StoryKeepDashboard_Bookings({
   } | null>(null);
 
   const storeEnabled = brandConfig.FEATURE_STORE === true;
+  // The schedule governs what the public booking pages offer: admins only.
+  const visibleTabs = isAdmin
+    ? tabs
+    : tabs.filter((tab) => tab.id !== 'schedule');
 
   useEffect(() => {
     const localState = convertToLocalState(brandConfig);
@@ -227,7 +231,7 @@ export default function StoryKeepDashboard_Bookings({
 
       <div className="mb-8 border-b border-gray-200">
         <nav className="-mb-px flex flex-wrap gap-x-8" aria-label="Tabs">
-          {tabs.map((tab) => (
+          {visibleTabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => bookingsActiveTabStore.set(tab.id)}
@@ -266,7 +270,7 @@ export default function StoryKeepDashboard_Bookings({
           />
         )}
 
-        {activeTab === 'schedule' && (
+        {activeTab === 'schedule' && isAdmin && (
           <ShopifyDashboard_Schedule
             brandConfig={currentBrandConfig}
             onBrandConfigUpdate={setCurrentBrandConfig}

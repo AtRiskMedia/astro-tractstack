@@ -30,6 +30,8 @@ interface APIConfigSectionProps {
   status: AdvancedConfigStatus | null;
   // The Schedule settings, shown read-only in the Capabilities panel.
   scheduling: SchedulingConfig | undefined;
+  // From Email and From Name are the main admin's to change.
+  isMain: boolean;
 }
 
 const API_INTEGRATIONS_ID = 'api-integrations';
@@ -74,6 +76,7 @@ export default function APIConfigSection({
   formState,
   status,
   scheduling,
+  isMain,
 }: APIConfigSectionProps) {
   const { state, updateField, errors, isDirty, saveState } = formState;
 
@@ -1255,17 +1258,29 @@ export default function APIConfigSection({
                   onChange={(value) => updateField('adminEmail', value)}
                   type="email"
                   placeholder="admin@example.com"
-                  required={true}
+                  required={isMain}
+                  disabled={!isMain}
                   error={errors.adminEmail}
                 />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
                 <StringInput
                   label="From Name"
                   value={state.adminEmailName}
                   onChange={(value) => updateField('adminEmailName', value)}
                   placeholder="Your Site Name"
-                  required={true}
+                  required={isMain}
+                  disabled={!isMain}
                   error={errors.adminEmailName}
                 />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
               </>
             )}
           </div>

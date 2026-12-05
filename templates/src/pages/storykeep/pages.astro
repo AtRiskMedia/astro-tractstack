@@ -5,7 +5,7 @@ import StoryKeepDashboard from '@/components/storykeep/Dashboard';
 import StoryKeepDashboard_Content from '@/components/storykeep/Dashboard_Content';
 import { requireAdminOrEditor, isAuthenticated, isAdmin } from '@/utils/auth';
 import { getFullContentMap } from '@/stores/analytics';
-import { getBrandConfig } from '@/utils/api/brandConfig';
+import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { preHealthCheck } from '@/utils/backend';
 import type { FullContentMapItem } from '@/types/compositorTypes';
 
@@ -25,7 +25,10 @@ if (authCheck) {
 const userIsAuthenticated = isAuthenticated(Astro);
 const userIsAdmin = isAdmin(Astro);
 const role = userIsAdmin ? `admin` : userIsAuthenticated ? `editor` : null;
-const brandConfig = await getBrandConfig(tenantId);
+const brandConfig = await loadStoryKeepBrandConfig(Astro, tenantId);
+if (brandConfig instanceof Response) {
+  return brandConfig;
+}
 const initializing = !brandConfig.SITE_INIT;
 
 if (initializing) {

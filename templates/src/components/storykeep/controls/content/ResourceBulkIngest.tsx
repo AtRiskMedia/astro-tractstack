@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { saveResourceWithStateUpdate } from '@/utils/api/resourceConfig';
-import { getBrandConfig } from '@/utils/api/brandConfig';
+import { getFullBrandConfig } from '@/utils/api/brandConfig';
 import type { BrandConfig, FullContentMapItem } from '@/types/tractstack';
 
 interface ResourceBulkIngestProps {
@@ -112,7 +112,7 @@ export default function ResourceBulkIngest({
   useEffect(() => {
     if (!brandConfig && !loading) {
       setLoading(true);
-      getBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default')
+      getFullBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default')
         .then(setBrandConfig)
         .catch(console.error)
         .finally(() => setLoading(false));

@@ -814,7 +814,7 @@ export async function executeSavePipeline(
     logDebug(`Updating home page to: ${pendingHomePageSlug}`);
 
     try {
-      const response = await fetch(`${backendUrl}/api/v1/config/brand`, {
+      const response = await fetch(`${backendUrl}/api/v1/config/brand/full`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

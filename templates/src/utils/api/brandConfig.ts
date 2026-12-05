@@ -111,6 +111,74 @@ export async function getBrandConfig(tenantId: string): Promise<BrandConfig> {
 }
 
 /**
+ * Thrown by getFullBrandConfig when the backend refuses the session (401 or 403).
+ */
+export class BrandConfigSessionError extends Error {}
+
+/**
+ * The whole brand config, for StoryKeep and the editor: GET
+ * /api/v1/config/brand/full, which needs a signed-in admin or editor. In the
+ * browser the session cookie goes with credentials: 'include'; on the server the
+ * caller passes the request's cookie header. There is no fallback config: a
+ * writer that echoed one would remove the stored assets.
+ */
+export async function getFullBrandConfig(
+  tenantId: string,
+  cookie?: string
+): Promise<BrandConfig> {
+  const goBackend =
+    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const response = await fetch(`${goBackend}/api/v1/config/brand/full`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Tenant-ID': tenantId,
+      ...(cookie !== undefined && { Cookie: cookie }),
+    },
+  });
+  if (response.status === 401 || response.status === 403) {
+    // In the browser, StoryKeep cannot work without a session: sign in again.
+    if (typeof window !== 'undefined') {
+      window.location.href = `/storykeep/login?redirect=${encodeURIComponent(
+        window.location.pathname + window.location.search
+      )}`;
+    }
+    throw new BrandConfigSessionError('Your session has ended. Sign in again.');
+  }
+  if (!response.ok) {
+    throw new Error(`Failed to get brand configuration: ${response.status}`);
+  }
+  const data = await response.json();
+  return { ...data, TENANT_ID: tenantId };
+}
+
+/**
+ * The whole brand config for a StoryKeep or editor page's server render, with
+ * the request's cookie forwarded. A refused session redirects to sign-in, any
+ * other failure to the maintenance page.
+ */
+export async function loadStoryKeepBrandConfig(
+  astro: any,
+  tenantId: string
+): Promise<BrandConfig | Response> {
+  try {
+    return await getFullBrandConfig(
+      tenantId,
+      astro.request.headers.get('cookie') || ''
+    );
+  } catch (error) {
+    if (error instanceof BrandConfigSessionError) {
+      const target = encodeURIComponent(astro.url.pathname + astro.url.search);
+      return astro.redirect(`/storykeep/login?redirect=${target}`);
+    }
+    return astro.redirect(
+      `/maint?from=${encodeURIComponent(astro.url.pathname)}`
+    );
+  }
+}
+
+/**
  * Handle complete brand config save workflow including state updates
  */
 export async function saveBrandConfigWithStateUpdate(
@@ -124,7 +192,7 @@ export async function saveBrandConfigWithStateUpdate(
     await saveBrandConfig(tenantId, backendFormat);
 
     // Get the complete updated config from backend
-    const freshConfig = await getBrandConfig(tenantId);
+    const freshConfig = await getFullBrandConfig(tenantId);
 
     // Convert updated config back to local state format
     const newLocalState = convertToLocalState(freshConfig);

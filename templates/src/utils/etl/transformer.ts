@@ -1,7 +1,7 @@
 import { extractPaneSubtree, type PaneSubtree } from './extractor';
 import { formatForSave, formatForPreview } from './loader';
 import { storyFragmentTopicsStore } from '@/stores/storykeep';
-import { getBrandConfig } from '@/utils/api/brandConfig';
+import { getFullBrandConfig } from '@/utils/api/brandConfig';
 import { fullContentMapStore } from '@/stores/storykeep';
 import type { NodesContext } from '@/stores/nodes';
 import type {
@@ -300,7 +300,7 @@ export async function transformStoryFragmentForSave(
   const node = ctx.allNodes.get().get(fragmentId) as StoryFragmentNode;
   const seoData = storyFragmentTopicsStore.get()[fragmentId];
 
-  const brandConfig = await getBrandConfig(tenantId);
+  const brandConfig = await getFullBrandConfig(tenantId);
   const defaultTractStackSlug =
     brandConfig?.TRACTSTACK_HOME_SLUG || 'tractstack';
   const contentMap = fullContentMapStore.get();

@@ -220,7 +220,6 @@ export interface BrandConfig {
   // The site's pages show the imported YouTube videos: the YouTube switch is on
   // and a channel is stored, connected or waiting to be reconnected.
   FEATURE_YOUTUBE_VIEWS?: boolean;
-  HAS_HYDRATION_TOKEN?: boolean;
   SCHEDULING?: SchedulingConfig;
   ADMIN_EMAIL?: string;
   ADMIN_EMAIL_NAME?: string;
@@ -260,7 +259,6 @@ export interface BrandConfigState {
   hasShopify: boolean;
   showShopifyHelper: boolean;
   hasResend: boolean;
-  hasHydrationToken: boolean;
   scheduling: SchedulingConfig;
   adminEmail: string;
   adminEmailName: string;

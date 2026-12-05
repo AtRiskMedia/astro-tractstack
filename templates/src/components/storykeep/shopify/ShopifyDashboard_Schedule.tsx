@@ -25,7 +25,10 @@ export default function ShopifyDashboard_Schedule({
 
   const formState = useFormState({
     initialData: initialState,
-    validator: validateBrandConfig,
+    // This form shows only the schedule: Site URL and the sender fields are
+    // not checked here.
+    validator: (state: BrandConfigState) =>
+      validateBrandConfig(state, { mainAdminFields: false }),
     onSave: async (data) => {
       try {
         const updatedState = await saveBrandConfigWithStateUpdate(

@@ -3,7 +3,7 @@ import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import PencilIcon from '@heroicons/react/24/outline/PencilIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import {
-  getBrandConfig,
+  getFullBrandConfig,
   saveBrandConfigWithStateUpdate,
 } from '@/utils/api/brandConfig';
 import { convertToLocalState } from '@/utils/api/brandHelpers';
@@ -31,7 +31,7 @@ const KnownResourceTable = ({
   useEffect(() => {
     if (!brandConfig && !loading) {
       setLoading(true);
-      getBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default')
+      getFullBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default')
         .then(setBrandConfig)
         .catch(console.error)
         .finally(() => setLoading(false));

@@ -17,11 +17,15 @@ import type { BrandConfig, BrandConfigState } from '@/types/tractstack';
 
 interface StoryKeepDashboardBrandingProps {
   brandConfig: BrandConfig;
+  role: string | null;
+  isMain: boolean;
   onBrandConfigUpdate?: (config: BrandConfig) => void;
 }
 
 export default function StoryKeepDashboard_Branding({
   brandConfig,
+  role,
+  isMain,
   onBrandConfigUpdate,
 }: StoryKeepDashboardBrandingProps) {
   const [currentBrandConfig, setCurrentBrandConfig] = useState(brandConfig);
@@ -30,7 +34,8 @@ export default function StoryKeepDashboard_Branding({
 
   const formState = useFormState({
     initialData: initialState,
-    validator: validateBrandConfig,
+    validator: (state: BrandConfigState) =>
+      validateBrandConfig(state, { mainAdminFields: isMain }),
     onSave: async (data) => {
       try {
         const isFirstSave = !currentBrandConfig.SITE_INIT;
@@ -78,7 +83,7 @@ export default function StoryKeepDashboard_Branding({
         </p>
       </div>
 
-      <SiteConfigSection formState={formState} />
+      <SiteConfigSection formState={formState} role={role} isMain={isMain} />
       <BrandColorsSection formState={formState} />
       <BrandAssetsSection formState={formState} />
       <SEOSection formState={formState} />

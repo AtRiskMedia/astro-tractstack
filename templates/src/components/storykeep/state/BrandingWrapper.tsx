@@ -9,6 +9,7 @@ interface BrandingPageWrapperProps {
   fullContentMap: FullContentMapItem[];
   homeSlug: string;
   role: string | null;
+  isMain: boolean;
   initializing: boolean;
   initialBrandConfig: BrandConfig;
   initialSuitcase?: LoadData | null;
@@ -18,6 +19,7 @@ export default function BrandingPageWrapper({
   fullContentMap,
   homeSlug,
   role,
+  isMain,
   initializing,
   initialBrandConfig,
   initialSuitcase,
@@ -25,7 +27,8 @@ export default function BrandingPageWrapper({
   const [brandConfig, setBrandConfig] =
     useState<BrandConfig>(initialBrandConfig);
 
-  if (initialBrandConfig.HAS_HYDRATION_TOKEN && initialSuitcase) {
+  // The suitcase is served only while setup waits on a hydration token.
+  if (initialSuitcase) {
     return (
       <HydrateWizard
         initialSuitcase={initialSuitcase}
@@ -47,6 +50,8 @@ export default function BrandingPageWrapper({
       />
       <StoryKeepDashboard_Branding
         brandConfig={brandConfig}
+        role={role}
+        isMain={isMain}
         onBrandConfigUpdate={setBrandConfig}
       />
     </>

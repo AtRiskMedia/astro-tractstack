@@ -3,7 +3,7 @@ import { ulid } from 'ulid';
 import Layout from '@/layouts/Layout.astro';
 import Header from '@/components/Header.astro';
 import { getFullContentMap } from '@/stores/analytics';
-import { getBrandConfig } from '@/utils/api/brandConfig';
+import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { joinUrlPaths } from '@/utils/helpers';
 import { handleFailedResponse } from '@/utils/backend';
 import { availableCodeHookIds } from '@/custom/codehooks';
@@ -36,7 +36,10 @@ if (authCheck) {
 
 const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 
-const brandConfig = await getBrandConfig(tenantId);
+const brandConfig = await loadStoryKeepBrandConfig(Astro, tenantId);
+if (brandConfig instanceof Response) {
+  return brandConfig;
+}
 const availableCodeHooks = offeredCodeHooks(availableCodeHookIds, brandConfig);
 if (!brandConfig.SITE_INIT) {
   return Astro.redirect('/storykeep');
