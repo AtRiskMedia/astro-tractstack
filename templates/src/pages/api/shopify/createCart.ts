@@ -17,6 +17,12 @@ interface CreateCartPayload {
   traceId?: string;
 }
 
+const checkoutUnavailable = () =>
+  new Response(JSON.stringify({ error: 'checkout unavailable' }), {
+    status: 502,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
 const getBackendUrl = () => {
   return import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 };
@@ -42,10 +48,13 @@ export const POST: APIRoute = async ({ request }) => {
     });
 
     if (!backendResponse.ok) {
+      // The backend's detail stays in the server log; the buyer gets a generic
+      // message.
       const errorText = await backendResponse.text();
-      throw new Error(
-        `Backend Proxy Error: ${backendResponse.status} - ${errorText}`
+      console.error(
+        `Shopify proxy create cart failed: ${backendResponse.status} - ${errorText}`
       );
+      return checkoutUnavailable();
     }
 
     const result = await backendResponse.json();
@@ -56,14 +65,6 @@ export const POST: APIRoute = async ({ request }) => {
     });
   } catch (error) {
     console.error('Shopify proxy create cart failed:', error);
-    return new Response(
-      JSON.stringify({
-        error: error instanceof Error ? error.message : 'Failed to create cart',
-      }),
-      {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    );
+    return checkoutUnavailable();
   }
 };

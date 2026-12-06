@@ -602,7 +602,7 @@ export type GoogleSyncStatus =
   | 'FAILED';
 
 export interface BookingEntity {
-  id: string; // traceId
+  id: string; // Shopify order id; the booking trace id on sales stored before plan 20
   resourceIds: string[];
   leadId: string;
   startTime: string; // ISO-8601 UTC string
@@ -641,7 +641,7 @@ export interface SaleProductLine {
 }
 
 export interface SaleEntity {
-  id: string; // traceId
+  id: string; // Shopify order id; the booking trace id on sales stored before plan 20
   leadId: string;
   leadEmail?: string;
   leadName?: string;
@@ -676,6 +676,15 @@ export interface SaleMetricsResponse {
   productOnlyOrdersMonth: number;
   orphanOrdersMonth: number;
   currencyCode: string;
+  // Totals of sales in any currency other than currencyCode.
+  byCurrency: SaleCurrencyTotals[];
+}
+
+export interface SaleCurrencyTotals {
+  currencyCode: string;
+  paidOrderTotalMonth: string;
+  paidOrderTotalYear: string;
+  paidOrderTotalAllTime: string;
 }
 
 export interface BookingMetricsResponse {

@@ -2034,7 +2034,7 @@ export default function APIConfigSection({
                       <li>
                         <strong>URL:</strong> Enter your backend webhook URL:{' '}
                         <code className="rounded bg-gray-100 px-1 py-0.5 text-xs">
-                          {goBackend}/api/v1/hooks/shopify
+                          {goBackend}/api/v1/hooks/shopify?tenantId={tenantId}
                         </code>
                       </li>
                       <li>
@@ -2066,16 +2066,16 @@ export default function APIConfigSection({
                 </h4>
                 <p className="mb-4">
                   You must create a separate webhook subscription for each of
-                  the following four topics. All of them should point to the
+                  the following three topics. All of them should point to the
                   exact same URL:{' '}
                   <code className="rounded bg-gray-100 px-1 py-0.5 text-xs">
-                    {goBackend}/api/v1/hooks/shopify
+                    {goBackend}/api/v1/hooks/shopify?tenantId={tenantId}
                   </code>
                 </p>
 
                 <div className="space-y-4">
                   <div className="rounded border border-gray-200 bg-gray-50 p-4">
-                    <h5 className="font-bold">1. Order Paid</h5>
+                    <h5 className="font-bold">1. Order Payment</h5>
                     <ul className="mt-2 space-y-1 text-xs">
                       <li>
                         <span className="font-bold text-gray-900">
@@ -2094,7 +2094,7 @@ export default function APIConfigSection({
                   </div>
 
                   <div className="rounded border border-gray-200 bg-gray-50 p-4">
-                    <h5 className="font-bold">3. Product Update</h5>
+                    <h5 className="font-bold">2. Product Update</h5>
                     <ul className="mt-2 space-y-1 text-xs">
                       <li>
                         <span className="font-bold text-gray-900">
@@ -2106,7 +2106,7 @@ export default function APIConfigSection({
                   </div>
 
                   <div className="rounded border border-gray-200 bg-gray-50 p-4">
-                    <h5 className="font-bold">4. Product Deletion</h5>
+                    <h5 className="font-bold">3. Product Deletion</h5>
                     <ul className="mt-2 space-y-1 text-xs">
                       <li>
                         <span className="font-bold text-gray-900">
