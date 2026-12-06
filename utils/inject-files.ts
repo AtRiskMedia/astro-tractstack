@@ -1249,6 +1249,14 @@ export async function injectTemplateFiles(
       dest: 'src/hooks/useFormState.ts',
     },
     {
+      src: resolve('../templates/src/hooks/useUnsavedGuard.ts'),
+      dest: 'src/hooks/useUnsavedGuard.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/unsavedGuard.ts'),
+      dest: 'src/utils/unsavedGuard.ts',
+    },
+    {
       src: resolve('../templates/src/constants/brandThemes.ts'),
       dest: 'src/constants/brandThemes.ts',
     },

@@ -72,6 +72,12 @@ export default function StoryKeepDashboard_Transcripts({
   username,
 }: DashboardTranscriptsProps) {
   const activeTab = useStore(transcriptsActiveTabStore);
+  // Once the Page recipes tab has been opened it stays mounted (hidden on the
+  // other tabs), so a recipe being edited survives a tab switch.
+  const [recipesOpened, setRecipesOpened] = useState(false);
+  useEffect(() => {
+    if (activeTab === 'recipes') setRecipesOpened(true);
+  }, [activeTab]);
 
   const [machineState, setMachineState] = useState<MachineState>('INIT');
   const [internalBrandConfig, setInternalBrandConfig] =
@@ -623,8 +629,8 @@ export default function StoryKeepDashboard_Transcripts({
           <VideoUploadForm hasAAI={hasAAI} onChanged={handleVideosChanged} />
         </div>
 
-        {activeTab === 'recipes' && (
-          <div className="space-y-6">
+        {(recipesOpened || activeTab === 'recipes') && (
+          <div className={activeTab === 'recipes' ? 'space-y-6' : 'hidden'}>
             <div className="border-b border-gray-200 pb-4">
               <h2 className="text-2xl font-bold text-gray-900">Page recipes</h2>
               <p className="mt-2 text-sm text-gray-600">

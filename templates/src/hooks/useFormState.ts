@@ -1,4 +1,5 @@
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 
 // Form validation error types
 export interface FieldErrors {
@@ -11,12 +12,14 @@ export type SaveState = 'idle' | 'saving' | 'success' | 'error';
 // Unsaved changes options
 export interface UnsavedChangesOptions {
   /**
-   * Message to show in browser dialog when user tries to leave
+   * Message to show when the user follows a link with unsaved changes
+   * (reload and tab close show the browser's own text)
    */
   browserWarningMessage?: string;
 
   /**
-   * Whether to show browser warning dialog on page unload
+   * Whether to ask before the page is left with unsaved changes: on reload,
+   * tab close, Back and links
    */
   enableBrowserWarning?: boolean;
 }
@@ -85,28 +88,22 @@ export function useFormState<T>(
     return Object.keys(errors).length === 0;
   }, [errors]);
 
-  // Browser warning for unsaved changes
-  useEffect(() => {
-    if (!unsavedChanges?.enableBrowserWarning) return;
-
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (isDirty && saveState !== 'saving') {
-        const message =
-          unsavedChanges.browserWarningMessage ||
-          'You have unsaved changes. Are you sure you want to leave?';
-        event.preventDefault();
-        return message;
-      }
-    };
-
-    if (isDirty && saveState !== 'saving') {
-      window.addEventListener('beforeunload', handleBeforeUnload);
-    }
-
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
-  }, [isDirty, saveState, unsavedChanges]);
+  // Ask before the page is left with unsaved changes. The refs are read when
+  // the user leaves. While a save runs, and while its success message shows
+  // (isDirty stays true until the baseline moves), nothing is unsaved.
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+  const saveStateRef = useRef(saveState);
+  saveStateRef.current = saveState;
+  const warnOnLeave = unsavedChanges?.enableBrowserWarning === true;
+  useUnsavedGuard(
+    () =>
+      warnOnLeave &&
+      isDirtyRef.current &&
+      saveStateRef.current !== 'saving' &&
+      saveStateRef.current !== 'success',
+    unsavedChanges?.browserWarningMessage
+  );
 
   // Update field with optional interceptor
   const updateField = useCallback(
@@ -155,12 +152,13 @@ export function useFormState<T>(
       // Set success state briefly
       setSaveState('success');
 
-      // Reset to idle after success feedback period
+      // After the success feedback period the saved state becomes the
+      // baseline. The form is reset to it only when nothing was typed since
+      // the save: a change made meanwhile stays, and shows as unsaved.
       setTimeout(() => {
-        // Reset form to the new baseline state
         setOriginalState(updatedState);
-        setState(updatedState);
-        setSaveState('idle');
+        setState((current) => (current === state ? updatedState : current));
+        setSaveState((current) => (current === 'success' ? 'idle' : current));
       }, 2000);
     } catch (error) {
       setSaveState('error');

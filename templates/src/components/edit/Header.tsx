@@ -17,7 +17,12 @@ import {
   pendingHomePageIdStore,
   saasModalOpenStore,
 } from '@/stores/storykeep';
-import { getCtx, ROOT_NODE_NAME } from '@/stores/nodes';
+import {
+  getCtx,
+  hasUnsavedEditorChanges,
+  ROOT_NODE_NAME,
+} from '@/stores/nodes';
+import { confirmLeave, useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import SaveModal from '@/components/edit/state/SaveModal';
 
 interface StoryKeepHeaderProps {
@@ -35,8 +40,15 @@ const StoryKeepHeader = ({
   isSandboxMode = false,
 }: StoryKeepHeaderProps) => {
   const viewport = useStore(viewportModeStore);
-  const pendingHomePageId = useStore(pendingHomePageIdStore);
   const ctx = getCtx();
+  // Read on every change to the nodes or to the pending home page, which is
+  // what hasUnsavedEditorChanges() looks at.
+  useStore(ctx.allNodes);
+  useStore(pendingHomePageIdStore);
+  const hasUnsavedChanges = hasUnsavedEditorChanges();
+  // Reload, tab close, Back and links ask first. The sandbox editor never
+  // saves, so it never asks.
+  useUnsavedGuard(() => !isSandboxMode && hasUnsavedEditorChanges());
   const hasTitle = useStore(ctx.hasTitle);
   const hasPanes = useStore(ctx.hasPanes);
   const [canUndo, setCanUndo] = useState(false);
@@ -103,20 +115,14 @@ const StoryKeepHeader = ({
   };
 
   const handleVisitPage = () => {
-    const hasChanges = canUndo || replayFailed || pendingHomePageId;
-    if (hasChanges) {
-      if (
-        confirm(
-          'You have unsaved changes. Do you want to visit the page anyway?'
-        )
-      ) {
-        const previewUrl = !isContext ? `/${slug}` : `/context/${slug}`;
-        navigate(previewUrl);
-      }
-    } else {
-      const previewUrl = !isContext ? `/${slug}` : `/context/${slug}`;
-      navigate(previewUrl);
+    if (
+      !confirmLeave(
+        'You have unsaved changes. Do you want to visit the page anyway?'
+      )
+    ) {
+      return;
     }
+    navigate(!isContext ? `/${slug}` : `/context/${slug}`);
   };
 
   const activeIconClassName =
@@ -132,9 +138,8 @@ const StoryKeepHeader = ({
     { value: 'desktop', Icon: ComputerDesktopIcon, title: 'Desktop Viewport' },
   ];
 
-  // Show save button if there are undo changes, a frozen history (the work
-  // is still there to save) OR a pending home page change
-  const shouldShowSave = canUndo || replayFailed || pendingHomePageId;
+  // Save shows exactly when there is something the save would write.
+  const shouldShowSave = hasUnsavedChanges;
 
   if (!hasTitle && !hasPanes) return null;
 

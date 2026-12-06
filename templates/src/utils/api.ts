@@ -8,6 +8,8 @@ export interface APIResponse<T = any> {
   data?: T;
   error?: string;
   message?: string;
+  // The HTTP status, when the server answered.
+  status?: number;
 }
 
 export interface TractStackEvent {
@@ -80,6 +82,7 @@ export class TractStackAPI {
           success: false,
           error: data.error || `HTTP ${response.status}`,
           data: data.data,
+          status: response.status,
         };
       }
 
@@ -87,6 +90,7 @@ export class TractStackAPI {
         success: true,
         data: data.data || data,
         message: data.message,
+        status: response.status,
       };
     } catch (error) {
       return {

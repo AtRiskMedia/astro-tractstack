@@ -3536,3 +3536,9 @@ export const getCtx = (
 ): NodesContext => {
   return props?.ctx || globalCtx;
 };
+
+// What "unsaved" means in the page editor: a node changed since the last
+// full save, or a home page switch not yet saved. Save, the mark on Visit
+// Page and the leave prompt all read this.
+export const hasUnsavedEditorChanges = (): boolean =>
+  globalCtx.getDirtyNodes().length > 0 || pendingHomePageIdStore.get() !== null;
