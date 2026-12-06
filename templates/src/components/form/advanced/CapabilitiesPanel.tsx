@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import BooleanToggle from '../BooleanToggle';
+import BookingTimezoneDialog from './BookingTimezoneDialog';
 import {
   getFeatures,
   setFeatureEnabled,
@@ -92,6 +93,8 @@ export default function CapabilitiesPanel({
   } | null>(null);
   const [youtubeSettings, setYouTubeSettings] =
     useState<YouTubeSettings | null>(null);
+  // Open while Bookings is being switched on without a stored time zone.
+  const [askTimezone, setAskTimezone] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -138,6 +141,15 @@ export default function CapabilitiesPanel({
   }, [tenantId, youtubeEnabled]);
 
   const handleToggle = async (feature: FeatureId, enabled: boolean) => {
+    if (
+      feature === 'bookings' &&
+      enabled &&
+      featureById('bookings')?.missingSettings.includes('timezone')
+    ) {
+      setSaveError(null);
+      setAskTimezone(true);
+      return;
+    }
     setSavingFeature(feature);
     setSaveError(null);
     try {
@@ -162,8 +174,12 @@ export default function CapabilitiesPanel({
     }
   };
 
-  const featureById = (id: FeatureId): FeatureStatus | undefined =>
-    features?.features.find((feature) => feature.id === id);
+  // Stores the chosen time zone and switches Bookings on; an error stays in the dialog.
+  const handleEnableBookings = async (timezone: string) => {
+    const saved = await setFeatureEnabled(tenantId, 'bookings', true, timezone);
+    setFeatures(saved);
+    setAskTimezone(false);
+  };
 
   const renderOptions = (id: FeatureId) => {
     if (id === 'bookings') {
@@ -187,14 +203,14 @@ export default function CapabilitiesPanel({
         <p className="mt-2 text-xs text-gray-700">
           <span className="font-bold">Transcripts:</span>{' '}
           {features.modules.aai ? (
-            <span className="text-green-800">
+            <span className="text-green-700">
               {MODULE_NAMES.aai} (connected)
             </span>
           ) : (
             <button
               type="button"
               onClick={() => onOpenModule('aai')}
-              className="font-bold text-blue-600 underline hover:text-gray-700"
+              className="font-bold text-blue-700 underline hover:text-violet-700"
             >
               {MODULE_NAMES.aai} (not connected)
             </button>
@@ -203,14 +219,14 @@ export default function CapabilitiesPanel({
             <>
               ,{' '}
               {bunnyLibraryToFix === 0 ? (
-                <span className="text-green-800">
+                <span className="text-green-700">
                   Bunny library settings (ready)
                 </span>
               ) : (
                 <button
                   type="button"
                   onClick={() => onOpenModule('bunny')}
-                  className="font-bold text-blue-600 underline hover:text-gray-700"
+                  className="font-bold text-blue-700 underline hover:text-violet-700"
                 >
                   Bunny library settings ({bunnyLibraryToFix} to fix)
                 </button>
@@ -241,13 +257,17 @@ export default function CapabilitiesPanel({
       !featureById('store')?.enabled
     ) {
       return (
-        <div className="mt-3 rounded-md bg-blue-50 p-3 text-xs text-blue-800">
+        <div className="mt-3 rounded-md bg-blue-50 p-3 text-xs text-blue-700">
           To take payment for bookings, enable Store. Store needs Shopify.
         </div>
       );
     }
     return null;
   };
+
+  function featureById(id: FeatureId): FeatureStatus | undefined {
+    return features?.features.find((feature) => feature.id === id);
+  }
 
   const renderFeature = (id: FeatureId) => {
     const feature = featureById(id);
@@ -264,16 +284,16 @@ export default function CapabilitiesPanel({
             <p className="text-sm font-bold text-gray-900">
               {text.name}
               {feature.enabled ? (
-                <span className="ml-2 inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">
+                <span className="ml-2 inline-flex items-center rounded-full bg-green-50 px-2 py-0.5 text-xs font-bold text-green-700 ring-1 ring-inset ring-green-200">
                   ✓ On
                 </span>
               ) : (
-                <span className="ml-2 inline-flex items-center rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-bold text-yellow-800">
+                <span className="ml-2 inline-flex items-center rounded-full bg-orange-50 px-2 py-0.5 text-xs font-bold text-orange-700 ring-1 ring-inset ring-orange-200">
                   Off
                 </span>
               )}
             </p>
-            <p className="mt-1 text-xs text-gray-500">{text.description}</p>
+            <p className="mt-1 text-xs text-gray-600">{text.description}</p>
           </div>
           <div className="flex-shrink-0">
             <BooleanToggle
@@ -297,14 +317,14 @@ export default function CapabilitiesPanel({
               <span key={module}>
                 {index > 0 && ', '}
                 {connected ? (
-                  <span className="text-green-800">
+                  <span className="text-green-700">
                     {MODULE_NAMES[module]} (connected)
                   </span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => onOpenModule(module)}
-                    className="font-bold text-blue-600 underline hover:text-gray-700"
+                    className="font-bold text-blue-700 underline hover:text-violet-700"
                   >
                     {MODULE_NAMES[module]} (not connected)
                   </button>
@@ -312,21 +332,49 @@ export default function CapabilitiesPanel({
               </span>
             );
           })}
+          {id === 'bookings' && (
+            <span>
+              {', '}
+              {feature.missingSettings.includes('timezone') ? (
+                <span>Time zone (not set)</span>
+              ) : (
+                <span className="text-green-700">Time zone (set)</span>
+              )}
+            </span>
+          )}
         </p>
 
         {blocked && (
-          <p className="mt-2 text-xs font-bold text-yellow-800">
+          <p className="mt-2 text-xs font-bold text-orange-700">
             {feature.switchOn
               ? `Switched on, but off until ${missingNames} is connected.`
               : `Connect ${missingNames} to enable ${text.name}.`}
           </p>
         )}
 
+        {!blocked &&
+          feature.switchOn &&
+          feature.missingSettings.includes('timezone') && (
+            <p className="mt-2 text-xs font-bold text-orange-700">
+              Switched on, but off until the time zone is set.{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setSaveError(null);
+                  setAskTimezone(true);
+                }}
+                className="font-bold text-blue-700 underline hover:text-violet-700"
+              >
+                Set the time zone
+              </button>
+            </p>
+          )}
+
         {renderOptions(id)}
         {renderAlert(id)}
 
         {saveError?.feature === id && (
-          <div className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-800">
+          <div className="mt-3 rounded-md border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700">
             {saveError.message}
           </div>
         )}
@@ -337,32 +385,39 @@ export default function CapabilitiesPanel({
   return (
     <div
       id={CAPABILITIES_PANEL_ID}
-      className="rounded-md border border-gray-200 bg-gray-50 p-4"
+      className="rounded-md border border-gray-200 bg-white p-4"
     >
       <h4 className="text-sm font-bold text-gray-900">Capabilities</h4>
-      <p className="mt-1 text-xs text-gray-500">
+      <p className="mt-1 text-xs text-gray-600">
         What this site can do. A feature can be enabled once everything it needs
         is connected below.
       </p>
 
       {notice && (
-        <div className="mt-3 rounded-md bg-green-100 p-3 text-xs font-bold text-green-800">
+        <div className="mt-3 rounded-md bg-green-50 p-3 text-xs font-bold text-green-700 ring-1 ring-inset ring-green-200">
           {notice}
         </div>
       )}
 
       {loadError && (
-        <div className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-800">
+        <div className="mt-3 rounded-md border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700">
           {loadError}
         </div>
       )}
 
       {!features && !loadError && (
-        <p className="mt-3 text-xs text-gray-500">Loading...</p>
+        <p className="mt-3 text-xs text-gray-600">Loading...</p>
       )}
 
       {features && (
         <div className="mt-4 space-y-4">{FEATURE_ORDER.map(renderFeature)}</div>
+      )}
+
+      {askTimezone && (
+        <BookingTimezoneDialog
+          onEnable={handleEnableBookings}
+          onCancel={() => setAskTimezone(false)}
+        />
       )}
     </div>
   );

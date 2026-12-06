@@ -1352,6 +1352,10 @@ export async function injectTemplateFiles(
       ),
       dest: 'src/components/form/bookings/SchedulingSection.tsx',
     },
+    {
+      src: resolve('../templates/src/components/form/bookings/timezones.ts'),
+      dest: 'src/components/form/bookings/timezones.ts',
+    },
 
     // Advanced Configuration Components
     {
@@ -1371,6 +1375,12 @@ export async function injectTemplateFiles(
         '../templates/src/components/form/advanced/CapabilitiesPanel.tsx'
       ),
       dest: 'src/components/form/advanced/CapabilitiesPanel.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/form/advanced/BookingTimezoneDialog.tsx'
+      ),
+      dest: 'src/components/form/advanced/BookingTimezoneDialog.tsx',
     },
     {
       src: resolve(
