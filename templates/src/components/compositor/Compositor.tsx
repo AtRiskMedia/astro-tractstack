@@ -29,7 +29,7 @@ import {
   resetSelectionStore,
   type SelectionStoreState,
 } from '@/stores/selection';
-import type { LoadData, FlatNode } from '@/types/compositorTypes';
+import type { LoadData } from '@/types/compositorTypes';
 import type {
   Theme,
   BrandConfig,
@@ -444,33 +444,20 @@ export const Compositor = (props: CompositorProps) => {
         resetSelectionStore();
       } else if ($selection.pendingAction === 'carousel') {
         if (VERBOSE) console.log(LOG_PREFIX + 'useEffect acting on: carousel');
+        // The span is made as a carousel of the selected text in one
+        // history step.
         const newSpanNodeId = await ctx.wrapRangeInSpan(
           range as SelectionStoreState,
-          'span'
+          'span',
+          { wordCarousel: true }
         );
 
         if (newSpanNodeId) {
-          const node = ctx.allNodes.get().get(newSpanNodeId);
-          const childIds = ctx.getChildNodeIDs(newSpanNodeId);
-          let initialText = '';
-          childIds.forEach((childId) => {
-            const child = ctx.allNodes.get().get(childId) as FlatNode;
-            if (child && child.copy) initialText += child.copy;
+          settingsPanelStore.set({
+            action: 'style-word-carousel',
+            nodeId: newSpanNodeId,
+            expanded: true,
           });
-          const words = initialText ? [initialText] : [];
-          if (node) {
-            ctx.modifyNodes([
-              {
-                ...node,
-                wordCarouselPayload: { words, speed: 2 },
-              } as FlatNode,
-            ]);
-            settingsPanelStore.set({
-              action: 'style-word-carousel',
-              nodeId: newSpanNodeId,
-              expanded: true,
-            });
-          }
         }
         resetSelectionStore();
       }

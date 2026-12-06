@@ -225,9 +225,11 @@ export function findLinkDestinationInHtml(html: string): string | null {
   return linkElement ? linkElement.getAttribute('href') : null;
 }
 
+// Moves a node next to another one. Every list, and the moved node, is
+// replaced by a changed copy: nothing that was live is changed in place.
+// `node` is the node as it was before the move (its parentId names the parent
+// it leaves).
 export function moveNodeAtLocationInContext(
-  oldParentNodes: string[],
-  originalIdx: number,
   newLocationNode: BaseNode,
   insertNodeId: string,
   nodeId: string,
@@ -235,36 +237,40 @@ export function moveNodeAtLocationInContext(
   node: BaseNode,
   ctx: NodesContext
 ) {
+  const oldParentId = node.parentId || '';
+  const newParentId = newLocationNode.parentId || '';
+  const parentNodes = new Map(ctx.parentNodes.get());
+
+  const oldParentNodes = parentNodes.get(oldParentId);
   if (oldParentNodes) {
-    oldParentNodes.splice(originalIdx, 1);
+    parentNodes.set(
+      oldParentId,
+      oldParentNodes.filter((id) => id !== nodeId)
+    );
   }
 
-  const newLocationParentNodes = ctx.getChildNodeIDs(
-    newLocationNode.parentId || ''
-  );
   // now grab parent nodes, check if we have inner node
+  const newLocationParentNodes = parentNodes.get(newParentId);
   if (
     insertNodeId &&
     newLocationParentNodes &&
-    newLocationParentNodes?.indexOf(insertNodeId) !== -1
+    newLocationParentNodes.indexOf(insertNodeId) !== -1
   ) {
-    const spliceIdx = newLocationParentNodes.indexOf(nodeId);
-    if (spliceIdx !== -1) {
-      newLocationParentNodes.splice(newLocationParentNodes.indexOf(nodeId), 1);
-    }
-    if (location === 'before') {
-      newLocationParentNodes.splice(
-        newLocationParentNodes.indexOf(insertNodeId),
-        0,
-        nodeId
-      );
-    } else {
-      newLocationParentNodes.splice(
-        newLocationParentNodes.indexOf(insertNodeId) + 1,
-        0,
-        nodeId
-      );
-    }
+    const updated = newLocationParentNodes.filter((id) => id !== nodeId);
+    updated.splice(
+      updated.indexOf(insertNodeId) + (location === 'before' ? 0 : 1),
+      0,
+      nodeId
+    );
+    parentNodes.set(newParentId, updated);
+  }
+  ctx.parentNodes.set(parentNodes);
+
+  const movedNode = ctx.allNodes.get().get(nodeId);
+  if (movedNode && movedNode.parentId !== newLocationNode.parentId) {
+    const allNodes = new Map(ctx.allNodes.get());
+    allNodes.set(nodeId, { ...movedNode, parentId: newLocationNode.parentId });
+    ctx.allNodes.set(allNodes);
   }
 
   if (node.nodeType === 'Pane') {
@@ -276,26 +282,16 @@ export function moveNodeAtLocationInContext(
       .get()
       .get(storyFragmentId) as StoryFragmentNode;
     if (storyFragment) {
-      const spliceIdx = storyFragment.paneIds.indexOf(nodeId);
-      if (spliceIdx !== -1) {
-        storyFragment.paneIds.splice(spliceIdx, 1);
-      }
-      if (location === 'before') {
-        storyFragment.paneIds.splice(
-          storyFragment.paneIds.indexOf(insertNodeId),
-          0,
-          nodeId
-        );
-      } else {
-        storyFragment.paneIds.splice(
-          storyFragment.paneIds.indexOf(insertNodeId) + 1,
-          0,
-          nodeId
-        );
-      }
+      const paneIds = storyFragment.paneIds.filter((id) => id !== nodeId);
+      paneIds.splice(
+        paneIds.indexOf(insertNodeId) + (location === 'before' ? 0 : 1),
+        0,
+        nodeId
+      );
+      const updatedFragment: StoryFragmentNode = { ...storyFragment, paneIds };
+      ctx.modifyNodes([updatedFragment], { recordHistory: false });
     }
   }
-  node.parentId = newLocationNode.parentId;
 }
 
 export function createEmptyStorykeep(id: string) {
@@ -515,20 +511,19 @@ export function extractClassesFromNodes(dirtyNodes: BaseNode[]): string[] {
 
 export function revertFromGrid(gridLayoutId: string) {
   const ctx = getCtx();
-  const originalAllNodes = new Map(ctx.allNodes.get());
-  const originalParentNodes = new Map(ctx.parentNodes.get());
 
-  const gridLayoutNode = originalAllNodes.get(gridLayoutId) as GridLayoutNode;
+  const gridLayoutNode = ctx.allNodes.get().get(gridLayoutId) as GridLayoutNode;
   if (!gridLayoutNode || !gridLayoutNode.parentId) return;
 
-  const paneNode = originalAllNodes.get(gridLayoutNode.parentId) as PaneNode;
+  const paneNode = ctx.allNodes.get().get(gridLayoutNode.parentId) as PaneNode;
   if (!paneNode || !isPaneNode(paneNode)) return;
 
-  const childIds = originalParentNodes.get(gridLayoutId) || [];
+  const paneSnapshot = ctx.snapshotPane(paneNode.id);
+  const childIds = [...(ctx.parentNodes.get().get(gridLayoutId) || [])];
 
   const redoLogic = () => {
-    const newAllNodes = new Map(originalAllNodes);
-    const newParentNodes = new Map(originalParentNodes);
+    const newAllNodes = new Map(ctx.allNodes.get());
+    const newParentNodes = new Map(ctx.parentNodes.get());
 
     if (childIds.length === 0) {
       const paneChildren = [...(newParentNodes.get(paneNode.id) || [])];
@@ -574,8 +569,7 @@ export function revertFromGrid(gridLayoutId: string) {
   };
 
   const undoLogic = () => {
-    ctx.allNodes.set(originalAllNodes);
-    ctx.parentNodes.set(originalParentNodes);
+    ctx.restorePane(paneSnapshot);
     ctx.notifyNode('root');
   };
 
@@ -591,25 +585,23 @@ export function revertFromGrid(gridLayoutId: string) {
 export function convertToGrid(markdownNodeId: string) {
   const ctx = getCtx();
 
-  const originalAllNodes = new Map(ctx.allNodes.get());
-  const originalParentNodes = new Map(ctx.parentNodes.get());
-
-  const markdownNode = originalAllNodes.get(
-    markdownNodeId
-  ) as MarkdownPaneFragmentNode;
+  const markdownNode = ctx.allNodes
+    .get()
+    .get(markdownNodeId) as MarkdownPaneFragmentNode;
   if (!markdownNode || !markdownNode.parentId) return;
 
-  const paneNode = originalAllNodes.get(markdownNode.parentId) as PaneNode & {
+  const paneNode = ctx.allNodes.get().get(markdownNode.parentId) as PaneNode & {
     markdownId?: string;
     markdownBody?: string;
   };
   if (!paneNode || !isPaneNode(paneNode)) return;
 
+  const paneSnapshot = ctx.snapshotPane(paneNode.id);
   const gridLayoutId = ulid();
 
   const redoLogic = () => {
-    const newAllNodes = new Map(originalAllNodes);
-    const newParentNodes = new Map(originalParentNodes);
+    const newAllNodes = new Map(ctx.allNodes.get());
+    const newParentNodes = new Map(ctx.parentNodes.get());
 
     const newGridLayoutNode: GridLayoutNode = {
       id: gridLayoutId,
@@ -660,8 +652,7 @@ export function convertToGrid(markdownNodeId: string) {
   };
 
   const undoLogic = () => {
-    ctx.allNodes.set(originalAllNodes);
-    ctx.parentNodes.set(originalParentNodes);
+    ctx.restorePane(paneSnapshot);
     ctx.notifyNode('root');
   };
 
@@ -676,17 +667,18 @@ export function convertToGrid(markdownNodeId: string) {
 
 export function addColumn(gridLayoutId: string) {
   const ctx = getCtx();
-  const originalAllNodes = new Map(ctx.allNodes.get());
-  const originalParentNodes = new Map(ctx.parentNodes.get());
 
-  const gridLayoutNode = originalAllNodes.get(gridLayoutId);
+  const gridLayoutNode = ctx.allNodes.get().get(gridLayoutId);
   if (!gridLayoutNode) return;
 
+  const paneSnapshot = ctx.snapshotPane(
+    ctx.getClosestNodeTypeFromId(gridLayoutId, 'Pane')
+  );
   const newMarkdownNodeId = ulid();
 
   const redoLogic = () => {
-    const newAllNodes = new Map(originalAllNodes);
-    const newParentNodes = new Map(originalParentNodes);
+    const newAllNodes = new Map(ctx.allNodes.get());
+    const newParentNodes = new Map(ctx.parentNodes.get());
 
     const newColumnNode: MarkdownPaneFragmentNode = {
       id: newMarkdownNodeId,
@@ -715,8 +707,7 @@ export function addColumn(gridLayoutId: string) {
   };
 
   const undoLogic = () => {
-    ctx.allNodes.set(originalAllNodes);
-    ctx.parentNodes.set(originalParentNodes);
+    ctx.restorePane(paneSnapshot);
     ctx.notifyNode('root');
   };
 

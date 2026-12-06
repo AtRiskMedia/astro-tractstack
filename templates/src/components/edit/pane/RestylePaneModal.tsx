@@ -38,7 +38,7 @@ import {
   type PanePreviewRequest,
   type PaneFragmentResult,
 } from '@/components/compositor/preview/PanesPreviewGenerator';
-import { classNames } from '@/utils/helpers';
+import { classNames, cloneDeep } from '@/utils/helpers';
 
 const PAGE_SIZE = 6;
 const VERBOSE = false;
@@ -306,11 +306,13 @@ export const RestylePaneModal = () => {
 
     ctx.addNodes(newNodesToAdd);
 
-    const paneToUpdate = ctx.allNodes.get().get(originalPaneId) as PaneNode;
+    const livePane = ctx.allNodes.get().get(originalPaneId) as PaneNode;
 
-    if (!paneToUpdate) {
+    if (!livePane) {
       return;
     }
+
+    const paneToUpdate = cloneDeep(livePane);
 
     paneToUpdate.bgColour = template.bgColour;
     paneToUpdate.isDecorative = template.isDecorative;

@@ -41,15 +41,22 @@ const StoryKeepHeader = ({
   const hasPanes = useStore(ctx.hasPanes);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  const [replayFailed, setReplayFailed] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
 
   useEffect(() => {
     const updateUndoRedo = () => {
       setCanUndo(ctx.history.canUndo());
       setCanRedo(ctx.history.canRedo());
+      setReplayFailed(ctx.history.replayFailed.get());
     };
-    ctx.history.headIndex.listen(updateUndoRedo);
-    ctx.history.history.listen(updateUndoRedo);
+    updateUndoRedo();
+    const unsubscribes = [
+      ctx.history.headIndex.listen(updateUndoRedo),
+      ctx.history.history.listen(updateUndoRedo),
+      ctx.history.replayFailed.listen(updateUndoRedo),
+    ];
+    return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
   }, [ctx.history]);
 
   useEffect(() => {
@@ -96,7 +103,7 @@ const StoryKeepHeader = ({
   };
 
   const handleVisitPage = () => {
-    const hasChanges = canUndo || pendingHomePageId;
+    const hasChanges = canUndo || replayFailed || pendingHomePageId;
     if (hasChanges) {
       if (
         confirm(
@@ -125,8 +132,9 @@ const StoryKeepHeader = ({
     { value: 'desktop', Icon: ComputerDesktopIcon, title: 'Desktop Viewport' },
   ];
 
-  // Show save button if there are undo changes OR pending home page change
-  const shouldShowSave = canUndo || pendingHomePageId;
+  // Show save button if there are undo changes, a frozen history (the work
+  // is still there to save) OR a pending home page change
+  const shouldShowSave = canUndo || replayFailed || pendingHomePageId;
 
   if (!hasTitle && !hasPanes) return null;
 
@@ -193,6 +201,12 @@ const StoryKeepHeader = ({
               onClick={handleRedo}
             />
           </div>
+        )}
+
+        {replayFailed && (
+          <p className="text-xs text-red-700">
+            Undo failed. Save your work and reload the editor.
+          </p>
         )}
 
         {import.meta.env.DEV && (

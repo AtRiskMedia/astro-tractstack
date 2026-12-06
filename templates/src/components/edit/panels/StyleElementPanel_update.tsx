@@ -181,9 +181,11 @@ const StyleElementUpdatePanel = ({
       styleElementInfoStore.setKey('overrideNodeId', checked ? node.id : null);
       const ctx = getCtx();
       const allNodes = ctx.allNodes.get();
-      const elementNode = allNodes.get(node.id) as FlatNode;
+      const liveElementNode = allNodes.get(node.id) as FlatNode;
 
-      if (!elementNode) return;
+      if (!liveElementNode) return;
+
+      const elementNode = cloneDeep(liveElementNode);
 
       if (checked) {
         // When toggling ON override mode:

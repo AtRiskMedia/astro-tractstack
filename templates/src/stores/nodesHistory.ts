@@ -2,7 +2,8 @@ import { atom, type WritableAtom } from 'nanostores';
 import type { NodesContext } from '@/stores/nodes';
 
 export const VERBOSE = false;
-const COALESCE_WINDOW = 16000;
+// Two patches with the same key merge when they follow each other this closely.
+const KEYED_MERGE_WINDOW = 2000;
 
 export enum PatchOp {
   ADD,
@@ -19,10 +20,18 @@ export type HistoryPatch = {
 export class NodesHistory {
   public history: WritableAtom<HistoryPatch[]> = atom([]);
   public headIndex: WritableAtom<number> = atom(0);
+  // Set when an undo or redo step throws. History is then frozen: the other
+  // steps were recorded on a tree this one no longer leaves behind.
+  public replayFailed: WritableAtom<boolean> = atom(false);
 
   protected _ctx: NodesContext;
   protected _maxBuffer: number;
   public lastPatchTime: number = 0;
+  // True from an action's first patch until the tick ends: the patches one
+  // action records in a row form one entry.
+  private _actionOpen = false;
+  // The key the newest entry was started with, if any.
+  private _lastKey: string | null = null;
 
   constructor(ctx: NodesContext, maxBuffer: number) {
     this._ctx = ctx;
@@ -31,30 +40,44 @@ export class NodesHistory {
 
   canUndo(): boolean {
     return (
+      !this.replayFailed.get() &&
       this.history.get().length > 0 &&
       this.headIndex.get() < this.history.get().length
     );
   }
 
   canRedo(): boolean {
-    return this.history.get().length > 0 && this.headIndex.get() > 0;
+    return (
+      !this.replayFailed.get() &&
+      this.history.get().length > 0 &&
+      this.headIndex.get() > 0
+    );
   }
 
-  addPatch(patch: HistoryPatch, options?: { merge?: boolean }) {
+  // One undo step per user action. A patch joins the newest entry when the
+  // same action recorded that entry earlier in this tick, or when both carry
+  // the same key (a text commit on the same block) and follow each other
+  // within KEYED_MERGE_WINDOW. merge: false always starts a new entry.
+  addPatch(patch: HistoryPatch, options?: { merge?: boolean; key?: string }) {
     const now = Date.now();
-    const timeDelta = now - this.lastPatchTime;
+    const atTip = this.headIndex.get() === 0 && this.history.get().length > 0;
+    const sameAction = this._actionOpen;
+    const sameKey =
+      options?.key !== undefined &&
+      options.key === this._lastKey &&
+      now - this.lastPatchTime < KEYED_MERGE_WINDOW;
     const shouldMerge =
-      options?.merge !== false &&
-      timeDelta < COALESCE_WINDOW &&
-      this.headIndex.get() === 0 && // Only merge if we are at the tip of history
-      this.history.get().length > 0;
+      options?.merge !== false && atTip && (sameAction || sameKey);
+
+    if (!this._actionOpen) {
+      this._actionOpen = true;
+      queueMicrotask(() => {
+        this._actionOpen = false;
+      });
+    }
 
     if (shouldMerge) {
-      if (VERBOSE) {
-        console.log(
-          `[History] Merging patch (Delta: ${timeDelta}ms < ${COALESCE_WINDOW}ms)`
-        );
-      }
+      if (VERBOSE) console.log('[History] Merging patch into the newest entry');
 
       const currentHistory = [...this.history.get()];
       const previousPatch = currentHistory[0];
@@ -76,45 +99,57 @@ export class NodesHistory {
 
       currentHistory[0] = mergedPatch;
       this.history.set(currentHistory);
-      // We do NOT update lastPatchTime on merge. This keeps the window anchored to the start of the "thought".
     } else {
-      if (VERBOSE) {
-        console.log(`[History] Pushing new patch (Delta: ${timeDelta}ms)`);
-      }
+      if (VERBOSE) console.log('[History] Pushing new patch');
 
-      // If we are not at the tip (we undid something), verify we clear the future
-      while (this.headIndex.get() !== 0) {
-        this.history.get().shift();
-        this.headIndex.set(this.headIndex.get() - 1);
-      }
-
-      const newHistory = [patch, ...this.history.get()];
+      // A new action drops the steps that were undone.
+      const newHistory = [
+        patch,
+        ...this.history.get().slice(this.headIndex.get()),
+      ];
       if (newHistory.length > this._maxBuffer) {
         newHistory.pop();
       }
 
+      this.headIndex.set(0);
       this.history.set(newHistory);
-      this.lastPatchTime = now;
+      this._lastKey = options?.key ?? null;
     }
+    this.lastPatchTime = now;
   }
 
   undo() {
-    if (this.headIndex.get() < this.history.get().length) {
-      this.history.get()[this.headIndex.get()].undo(this._ctx);
-      this.headIndex.set(this.headIndex.get() + 1);
+    if (!this.canUndo()) return;
+    const index = this.headIndex.get();
+    try {
+      this.history.get()[index].undo(this._ctx);
+    } catch (error) {
+      console.error('[History] Undo failed; history is frozen.', error);
+      this.replayFailed.set(true);
+      return;
     }
+    this.headIndex.set(index + 1);
   }
 
   redo() {
-    if (this.headIndex.get() > 0) {
-      this.history.get()[this.headIndex.get() - 1].redo(this._ctx);
-      this.headIndex.set(this.headIndex.get() - 1);
+    if (!this.canRedo()) return;
+    const index = this.headIndex.get();
+    try {
+      this.history.get()[index - 1].redo(this._ctx);
+    } catch (error) {
+      console.error('[History] Redo failed; history is frozen.', error);
+      this.replayFailed.set(true);
+      return;
     }
+    this.headIndex.set(index - 1);
   }
 
   clearHistory() {
     this.history.set([]);
     this.headIndex.set(0);
+    this.replayFailed.set(false);
     this.lastPatchTime = 0;
+    this._actionOpen = false;
+    this._lastKey = null;
   }
 }

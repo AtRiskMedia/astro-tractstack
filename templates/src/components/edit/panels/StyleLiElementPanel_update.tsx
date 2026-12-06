@@ -171,9 +171,11 @@ const StyleLiElementUpdatePanel = ({
 
       // Get the correct target node based on whether we're styling container or list item
       const targetNodeId = isContainer ? node.id : childId || node.id;
-      const targetNode = allNodes.get(targetNodeId) as FlatNode;
+      const liveTargetNode = allNodes.get(targetNodeId) as FlatNode;
 
-      if (!targetNode) return;
+      if (!liveTargetNode) return;
+
+      const targetNode = cloneDeep(liveTargetNode);
 
       if (checked) {
         // When toggling ON override mode

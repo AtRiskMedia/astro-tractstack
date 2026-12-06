@@ -164,17 +164,8 @@ export const NodeBasicTag = (props: NodeTagProps) => {
             console.log(
               `[NodeBasicTag] Deleting empty placeholder nodeId: ${nodeId}`
             );
-          const nodeToDelete = ctx.allNodes.get().get(nodeId);
-          if (nodeToDelete) {
-            ctx.deleteNode(nodeId);
-
-            // Add history for auto-deletion
-            ctx.history.addPatch({
-              op: PatchOp.REMOVE,
-              undo: (ctx) => ctx.addNode(nodeToDelete),
-              redo: (ctx) => ctx.deleteNode(nodeId),
-            });
-          }
+          // deleteNode records the removal as its own undo step.
+          ctx.deleteNode(nodeId);
         }
       }, 100);
       return () => clearTimeout(timer);
@@ -467,31 +458,39 @@ export const NodeBasicTag = (props: NodeTagProps) => {
           const originalChildren = ctx.deleteChildren(nodeId);
           ctx.addNodes(parsedNodes);
 
-          // Add history for this operation
-          ctx.history.addPatch({
-            op: PatchOp.REPLACE,
-            undo: (ctx) => {
-              ctx.deleteChildren(nodeId);
-              ctx.addNodes(originalChildren);
+          // Add history for this operation. The key lets a second commit on
+          // this block within two seconds join the same undo step.
+          ctx.history.addPatch(
+            {
+              op: PatchOp.REPLACE,
+              undo: (ctx) => {
+                ctx.deleteChildren(nodeId);
+                ctx.addNodes(originalChildren);
+              },
+              redo: (ctx) => {
+                ctx.deleteChildren(nodeId);
+                ctx.addNodes(parsedNodes);
+              },
             },
-            redo: (ctx) => {
-              ctx.deleteChildren(nodeId);
-              ctx.addNodes(parsedNodes);
-            },
-          });
+            { key: `text:${nodeId}` }
+          );
 
-          // Add history for this operation
-          ctx.history.addPatch({
-            op: PatchOp.REPLACE,
-            undo: (ctx) => {
-              ctx.deleteChildren(nodeId);
-              ctx.addNodes(originalChildren);
+          // Add history for this operation. The key lets a second commit on
+          // this block within two seconds join the same undo step.
+          ctx.history.addPatch(
+            {
+              op: PatchOp.REPLACE,
+              undo: (ctx) => {
+                ctx.deleteChildren(nodeId);
+                ctx.addNodes(originalChildren);
+              },
+              redo: (ctx) => {
+                ctx.deleteChildren(nodeId);
+                ctx.addNodes(parsedNodes);
+              },
             },
-            redo: (ctx) => {
-              ctx.deleteChildren(nodeId);
-              ctx.addNodes(parsedNodes);
-            },
-          });
+            { key: `text:${nodeId}` }
+          );
 
           if (isPlaceholder) {
             const updatedNode = {
@@ -525,17 +524,8 @@ export const NodeBasicTag = (props: NodeTagProps) => {
     if (elementRef.current?.textContent?.trim() === '') {
       if (VERBOSE)
         console.log(`[NodeBasicTag] Deleting empty nodeId: ${nodeId}`);
-      const nodeToDelete = ctx.allNodes.get().get(nodeId);
-      if (nodeToDelete) {
-        ctx.deleteNode(nodeId);
-
-        // Add history for deletion
-        ctx.history.addPatch({
-          op: PatchOp.REMOVE,
-          undo: (ctx) => ctx.addNode(nodeToDelete),
-          redo: (ctx) => ctx.deleteNode(nodeId),
-        });
-      }
+      // deleteNode records the removal; it joins this commit's undo step.
+      ctx.deleteNode(nodeId);
     }
   };
 

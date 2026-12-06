@@ -70,6 +70,13 @@ import type { CSSProperties } from 'react';
 import type { SelectionRange, SelectionStoreState } from '@/stores/selection';
 import type { CompositorProps } from '@/components/compositor/Compositor';
 
+// A private deep copy of one pane, every node below it and their child lists.
+export type PaneSnapshot = {
+  paneId: string;
+  nodes: BaseNode[];
+  children: [string, string[]][];
+};
+
 const blockedClickNodes = new Set<string>(['em', 'strong', 'span']);
 export const ROOT_NODE_NAME = 'root';
 export const UNDO_REDO_HISTORY_CAPACITY = 500;
@@ -297,6 +304,65 @@ export class NodesContext {
     this.history.clearHistory();
   }
 
+  // The ids of a pane and of every node below it, following the child lists.
+  private paneSubtreeIds(paneId: string): string[] {
+    const parentNodes = this.parentNodes.get();
+    const ids = new Set<string>();
+    const queue = [paneId];
+    while (queue.length > 0) {
+      const id = queue.shift()!;
+      if (ids.has(id)) continue;
+      ids.add(id);
+      queue.push(...(parentNodes.get(id) || []));
+    }
+    return [...ids];
+  }
+
+  // Deep copy of a pane for a history patch: taken before an action, handed
+  // back to restorePane by its undo.
+  snapshotPane(paneId: string): PaneSnapshot {
+    const allNodes = this.allNodes.get();
+    const parentNodes = this.parentNodes.get();
+    const nodes: BaseNode[] = [];
+    const children: [string, string[]][] = [];
+    for (const id of this.paneSubtreeIds(paneId)) {
+      const node = allNodes.get(id);
+      if (node) nodes.push(node);
+      const list = parentNodes.get(id);
+      if (list) children.push([id, list]);
+    }
+    return cloneDeep({ paneId, nodes, children });
+  }
+
+  // Puts a pane back as the snapshot holds it: removes what is below the pane
+  // now (nodes the action made included) and installs fresh copies, so the
+  // stored snapshot never becomes live and can be restored again.
+  restorePane(snapshot: PaneSnapshot) {
+    const fresh = cloneDeep(snapshot);
+    const allNodes = new Map(this.allNodes.get());
+    const parentNodes = new Map(this.parentNodes.get());
+    const removed = new Set(this.paneSubtreeIds(snapshot.paneId));
+    for (const id of removed) {
+      allNodes.delete(id);
+      parentNodes.delete(id);
+    }
+    const impressionNodes = new Set(
+      [...this.impressionNodes.get()].filter((node) => !removed.has(node.id))
+    );
+    for (const node of fresh.nodes) {
+      allNodes.set(node.id, node);
+      if (node.nodeType === 'Impression') {
+        impressionNodes.add(node as ImpressionNode);
+      }
+    }
+    for (const [id, list] of fresh.children) {
+      parentNodes.set(id, list);
+    }
+    this.allNodes.set(allNodes);
+    this.parentNodes.set(parentNodes);
+    this.impressionNodes.set(impressionNodes);
+  }
+
   getChildNodeIDs(parentNodeId: string): string[] {
     const returnVal = this.parentNodes.get()?.get(parentNodeId) || [];
     return returnVal;
@@ -379,12 +445,11 @@ export class NodesContext {
       return Promise.resolve(null);
     }
 
-    const originalAllNodes = new Map(this.allNodes.get());
-    const originalParentNodes = new Map(this.parentNodes.get());
     const paneNodeId = this.getClosestNodeTypeFromId(range.blockNodeId, 'Pane');
-    const originalPaneNode = this.allNodes.get().get(paneNodeId)
-      ? (cloneDeep(this.allNodes.get().get(paneNodeId)) as PaneNode)
-      : null;
+    const originalPaneNode = cloneDeep(
+      this.allNodes.get().get(paneNodeId)
+    ) as PaneNode;
+    const paneSnapshot = this.snapshotPane(paneNodeId);
     const wrapperNodeId = `a-${ulid()}`;
 
     const redoLogic = (): string | null => {
@@ -486,15 +551,14 @@ export class NodesContext {
         overrideClasses: {},
       };
       newAllNodes.set(wrapperNode.id, wrapperNode);
-      newParentNodes.set(wrapperNode.id, []);
 
       for (const node of nodesToWrap) {
-        const nodeToUpdate = newAllNodes.get(node.id);
-        if (nodeToUpdate) {
-          nodeToUpdate.parentId = wrapperNode.id;
-        }
-        newParentNodes.get(wrapperNode.id)!.push(node.id);
+        newAllNodes.set(node.id, { ...node, parentId: wrapperNode.id });
       }
+      newParentNodes.set(
+        wrapperNode.id,
+        nodesToWrap.map((node) => node.id)
+      );
 
       newParentChildren.splice(
         actualStartIndex,
@@ -506,27 +570,22 @@ export class NodesContext {
       this.allNodes.set(newAllNodes);
       this.parentNodes.set(newParentNodes);
 
-      if (originalPaneNode) {
-        this.modifyNodes([{ ...originalPaneNode }], {
-          notify: false,
-          recordHistory: false,
-        });
-      }
+      this.modifyNodes([{ ...originalPaneNode }], {
+        notify: false,
+        recordHistory: false,
+      });
 
       this.notifyNode(range.blockNodeId!);
       return wrapperNode.id;
     };
 
     const undoLogic = () => {
-      this.allNodes.set(originalAllNodes);
-      this.parentNodes.set(originalParentNodes);
+      this.restorePane(paneSnapshot);
 
-      if (originalPaneNode) {
-        this.modifyNodes([originalPaneNode], {
-          notify: false,
-          recordHistory: false,
-        });
-      }
+      this.modifyNodes([originalPaneNode], {
+        notify: false,
+        recordHistory: false,
+      });
       this.notifyNode(range.blockNodeId!);
     };
 
@@ -734,7 +793,10 @@ export class NodesContext {
         offset,
         originalNode,
       });
-      return { left: originalNode, right: null };
+      return {
+        left: originalNode ? cloneDeep(originalNode) : originalNode,
+        right: null,
+      };
     }
 
     const text = originalNode.copy;
@@ -746,7 +808,7 @@ export class NodesContext {
         'color: #f59e0b;',
         { nodeId, text, offset }
       );
-      return { left: originalNode, right: null };
+      return { left: cloneDeep(originalNode), right: null };
     }
 
     // Handle split at the beginning of the string
@@ -768,8 +830,8 @@ export class NodesContext {
       };
       allNodes.set(leftNode.id, leftNode);
 
-      // The original node becomes the "right" half
-      const rightNode = originalNode;
+      // The original node becomes the "right" half (handed out as a copy)
+      const rightNode = cloneDeep(originalNode);
 
       // Insert the new empty node *before* the original node
       const parentChildren = parentNodes.get(leftNode.parentId!)!;
@@ -877,11 +939,14 @@ export class NodesContext {
    *
    * @param range - The selection range state.
    * @param tagName - The tag name for the wrapper element (e.g., 'span').
+   * @param options - wordCarousel: the span is made as a Word Carousel of the
+   *   wrapped text, in the same history step.
    * @returns A Promise that resolves with the new wrapper node's ID, or null.
    */
   public async wrapRangeInSpan(
     range: SelectionRange,
-    tagName: 'span'
+    tagName: 'span',
+    options?: { wordCarousel?: boolean }
   ): Promise<string | null> {
     if (
       !range.startNodeId ||
@@ -892,12 +957,11 @@ export class NodesContext {
       return Promise.resolve(null);
     }
 
-    const originalAllNodes = new Map(this.allNodes.get());
-    const originalParentNodes = new Map(this.parentNodes.get());
     const paneNodeId = this.getClosestNodeTypeFromId(range.blockNodeId, 'Pane');
-    const originalPaneNode = this.allNodes.get().get(paneNodeId)
-      ? (cloneDeep(this.allNodes.get().get(paneNodeId)) as PaneNode)
-      : null;
+    const originalPaneNode = cloneDeep(
+      this.allNodes.get().get(paneNodeId)
+    ) as PaneNode;
+    const paneSnapshot = this.snapshotPane(paneNodeId);
     const wrapperNodeId = ulid();
 
     const redoLogic = (): string | null => {
@@ -1025,13 +1089,24 @@ export class NodesContext {
         parentId: range.lcaNodeId,
         tagName: tagName,
       };
+      if (options?.wordCarousel) {
+        const initialText = nodesToWrap
+          .map((node) => (node as FlatNode).copy || '')
+          .join('');
+        wrapperNode.wordCarouselPayload = {
+          words: initialText ? [initialText] : [],
+          speed: 2,
+        };
+      }
       newAllNodes.set(wrapperNode.id, wrapperNode);
-      newParentNodes.set(wrapperNode.id, []);
 
       for (const node of nodesToWrap) {
-        node.parentId = wrapperNode.id;
-        newParentNodes.get(wrapperNode.id)!.push(node.id);
+        newAllNodes.set(node.id, { ...node, parentId: wrapperNode.id });
       }
+      newParentNodes.set(
+        wrapperNode.id,
+        nodesToWrap.map((node) => node.id)
+      );
 
       newParentChildren.splice(
         actualStartIndex,
@@ -1043,12 +1118,10 @@ export class NodesContext {
       this.allNodes.set(newAllNodes);
       this.parentNodes.set(newParentNodes);
 
-      if (originalPaneNode) {
-        this.modifyNodes([{ ...originalPaneNode }], {
-          notify: false,
-          recordHistory: false,
-        });
-      }
+      this.modifyNodes([{ ...originalPaneNode }], {
+        notify: false,
+        recordHistory: false,
+      });
       const lcaChildrenIds = newParentNodes.get(range.lcaNodeId!);
       const finalLCAChildrenNodes = lcaChildrenIds
         ? lcaChildrenIds.map((id) => newAllNodes.get(id))
@@ -1074,15 +1147,12 @@ export class NodesContext {
     };
 
     const undoLogic = () => {
-      this.allNodes.set(originalAllNodes);
-      this.parentNodes.set(originalParentNodes);
+      this.restorePane(paneSnapshot);
 
-      if (originalPaneNode) {
-        this.modifyNodes([originalPaneNode], {
-          notify: false,
-          recordHistory: false,
-        });
-      }
+      this.modifyNodes([originalPaneNode], {
+        notify: false,
+        recordHistory: false,
+      });
       this.notifyNode(range.blockNodeId!);
     };
 
@@ -1150,10 +1220,12 @@ export class NodesContext {
     }, this.DOUBLE_CLICK_DELAY);
   }
 
+  // New empty containers, never .clear(): a save still running, or a history
+  // patch, may hold the old ones.
   clearAll() {
-    this.allNodes.get().clear();
-    this.parentNodes.get().clear();
-    this.impressionNodes.get().clear();
+    this.allNodes.set(new Map<string, BaseNode>());
+    this.parentNodes.set(new Map<string, string[]>());
+    this.impressionNodes.set(new Set<ImpressionNode>());
     this.rootNodeId.set('');
     this.notifications.clear();
   }
@@ -1161,6 +1233,14 @@ export class NodesContext {
   buildNodesTreeFromRowDataMadeNodes(nodes: LoadData | null) {
     if (nodes !== null) {
       this.clearAll();
+      // Undo history and the editing state belong to the tree that was just
+      // dropped: every way into the editor rebuilds here.
+      this.history.clearHistory();
+      this.editingNodeId.set(null);
+      this.clickedNodeId.set('');
+      this.clickedParentLayer.set(null);
+      this.ghostTextActiveId.set('');
+      this.hasTitle.set(false);
       // A home page chosen in an earlier editor and never saved does not carry over.
       pendingHomePageIdStore.set(null);
       //if (nodes?.fileNodes) this.addNodes(nodes.fileNodes);
@@ -1185,60 +1265,79 @@ export class NodesContext {
     parentId: string,
     specificIndex: number = -1
   ) {
-    const parentNode = this.parentNodes.get();
-    if (parentNode.has(parentId)) {
-      if (specificIndex === -1) {
-        parentNode.get(parentId)?.push(nodeId);
-      } else {
-        parentNode.get(parentId)?.splice(Math.max(0, specificIndex), 0, nodeId);
-      }
-      this.parentNodes.set(new Map<string, string[]>(parentNode));
+    const parentNodes = new Map(this.parentNodes.get());
+    const children = [...(parentNodes.get(parentId) || [])];
+    if (specificIndex === -1) {
+      children.push(nodeId);
     } else {
-      parentNode.set(parentId, [nodeId]);
+      children.splice(Math.max(0, specificIndex), 0, nodeId);
     }
+    parentNodes.set(parentId, children);
+    this.parentNodes.set(parentNodes);
   }
 
   addNode(data: BaseNode) {
-    this.allNodes.get().set(data.id, data);
+    this.addNodes([data]);
+  }
 
-    // root node
-    if (data.parentId === null && this.rootNodeId.get().length === 0) {
-      this.rootNodeId.set(data.id);
-      return;
-    }
-    const parentNode = this.parentNodes.get();
-    if (!parentNode) return;
+  // Adds the nodes through one new Map per store and a new array per child
+  // list it touches: nothing that was live is changed in place.
+  addNodes(nodes: BaseNode[]) {
+    if (nodes.length === 0) return;
+    const allNodes = new Map(this.allNodes.get());
+    const parentNodes = new Map(this.parentNodes.get());
+    let impressionNodes: Set<ImpressionNode> | null = null;
+    // Child lists this call has already replaced with its own array.
+    const ownLists = new Set<string>();
+    const link = (nodeId: string, parentId: string) => {
+      if (ownLists.has(parentId)) {
+        parentNodes.get(parentId)!.push(nodeId);
+      } else {
+        parentNodes.set(parentId, [
+          ...(parentNodes.get(parentId) || []),
+          nodeId,
+        ]);
+        ownLists.add(parentId);
+      }
+    };
 
-    if (data.parentId !== null) {
+    for (const data of nodes) {
+      allNodes.set(data.id, data);
+
+      // root node
+      if (data.parentId === null) {
+        if (this.rootNodeId.get().length === 0) this.rootNodeId.set(data.id);
+        continue;
+      }
+
       // if storyfragment then iterate over its paneIDs
       if (data.nodeType === 'StoryFragment') {
         const storyFragment = data as StoryFragmentNode;
-        this.linkChildToParent(data.id, data.parentId);
+        link(data.id, data.parentId);
 
         storyFragment.paneIds.forEach((paneId: string) => {
           // pane should already exist by now, tell it where it belongs to
-          const pane = this.allNodes.get().get(paneId);
-          if (pane) {
-            pane.parentId = data.id;
+          const pane = allNodes.get(paneId);
+          if (pane && pane.parentId !== data.id) {
+            allNodes.set(paneId, { ...pane, parentId: data.id });
           }
-          this.linkChildToParent(paneId, data.id);
+          link(paneId, data.id);
         });
         // skip panes, they get linked along with story fragment
       } else if (data.nodeType !== 'Pane') {
-        this.linkChildToParent(data.id, data.parentId);
+        link(data.id, data.parentId);
 
         if (data.nodeType === 'Impression') {
-          this.impressionNodes.get().add(data as ImpressionNode);
+          impressionNodes ??= new Set(this.impressionNodes.get());
+          impressionNodes.add(data as ImpressionNode);
         }
       }
     }
-    this.updateHasPanesStatus();
-  }
 
-  addNodes(nodes: BaseNode[]) {
-    for (const node of nodes) {
-      this.addNode(node);
-    }
+    this.allNodes.set(allNodes);
+    this.parentNodes.set(parentNodes);
+    if (impressionNodes) this.impressionNodes.set(impressionNodes);
+    this.updateHasPanesStatus();
   }
 
   allowInsert(
@@ -1742,6 +1841,11 @@ export class NodesContext {
         console.log(`[Nodes] Modifying ${node.nodeType} (${node.id})`, node);
       }
 
+      // History keeps its own deep copies and hands out fresh ones, so
+      // nothing it stores is ever a live node.
+      const before = shouldRecordHistory ? cloneDeep(currentNodeData) : null;
+      const after = shouldRecordHistory ? cloneDeep(node) : null;
+
       const newNodes = new Map(this.allNodes.get());
       newNodes.set(node.id, node);
       this.allNodes.set(newNodes);
@@ -1785,22 +1889,24 @@ export class NodesContext {
         }
       }
 
-      undoList.push((ctx: NodesContext) => {
-        const newNodes = new Map(ctx.allNodes.get());
-        newNodes.set(node.id, currentNodeData);
-        ctx.allNodes.set(newNodes);
-        if (shouldNotify) {
-          ctx.notifyNode(node.id);
-        }
-      });
-      redoList.push((ctx: NodesContext) => {
-        const newNodes = new Map(ctx.allNodes.get());
-        newNodes.set(node.id, node);
-        ctx.allNodes.set(newNodes);
-        if (shouldNotify) {
-          ctx.notifyNode(node.id);
-        }
-      });
+      if (before && after) {
+        undoList.push((ctx: NodesContext) => {
+          const newNodes = new Map(ctx.allNodes.get());
+          newNodes.set(node.id, cloneDeep(before));
+          ctx.allNodes.set(newNodes);
+          if (shouldNotify) {
+            ctx.notifyNode(node.id);
+          }
+        });
+        redoList.push((ctx: NodesContext) => {
+          const newNodes = new Map(ctx.allNodes.get());
+          newNodes.set(node.id, cloneDeep(after));
+          ctx.allNodes.set(newNodes);
+          if (shouldNotify) {
+            ctx.notifyNode(node.id);
+          }
+        });
+      }
 
       if (shouldNotify) {
         this.notifyNode(node.id);
@@ -1811,7 +1917,7 @@ export class NodesContext {
       }
     }
 
-    if (undoList.length > 0 && shouldRecordHistory) {
+    if (undoList.length > 0) {
       this.history.addPatch(
         {
           op: PatchOp.REPLACE,
@@ -1971,6 +2077,9 @@ export class NodesContext {
     let elIdx = -1;
     // Whether this call put the pane into the storyfragment's paneIds.
     let insertedIntoPaneIds = false;
+    // The storyfragment with the new pane in its paneIds: a copy, written
+    // through modifyNodes once the pane exists.
+    let updatedFragment: StoryFragmentNode | null = null;
 
     if (
       insertPaneId &&
@@ -1978,23 +2087,23 @@ export class NodesContext {
       storyFragmentNode?.nodeType === 'StoryFragment'
     ) {
       insertedIntoPaneIds = true;
-      specificIdx = storyFragmentNode.paneIds.indexOf(insertPaneId);
+      updatedFragment = cloneDeep(storyFragmentNode);
+      specificIdx = updatedFragment.paneIds.indexOf(insertPaneId);
       elIdx = specificIdx;
       if (elIdx === -1) {
-        storyFragmentNode.paneIds.push(duplicatedPane.id);
+        updatedFragment.paneIds.push(duplicatedPane.id);
       } else {
         if (location === 'before') {
-          storyFragmentNode.paneIds.splice(elIdx, 0, duplicatedPane.id);
+          updatedFragment.paneIds.splice(elIdx, 0, duplicatedPane.id);
           specificIdx = Math.max(0, specificIdx - 1);
         } else {
-          storyFragmentNode.paneIds.splice(elIdx + 1, 0, duplicatedPane.id);
+          updatedFragment.paneIds.splice(elIdx + 1, 0, duplicatedPane.id);
           specificIdx = Math.min(
             specificIdx + 1,
-            storyFragmentNode.paneIds.length
+            updatedFragment.paneIds.length
           );
         }
       }
-      storyFragmentNode.isChanged = true;
     }
 
     duplicatedPane.isChanged = true;
@@ -2005,6 +2114,12 @@ export class NodesContext {
       specificIdx
     );
     this.addNodes(allNodes);
+    if (updatedFragment) {
+      this.modifyNodes([updatedFragment], {
+        notify: false,
+        recordHistory: false,
+      });
+    }
     this.notifyNode(ownerId);
 
     // Combine the pane and all its child nodes for the history patch
@@ -2253,7 +2368,7 @@ export class NodesContext {
     );
     const newTopLevelIds = newTopLevelNodes.map((n) => n.id);
 
-    const parentNodesMap = this.parentNodes.get();
+    const parentNodesMap = new Map(this.parentNodes.get());
     const parentChildren = parentNodesMap.get(parentId);
 
     if (insertNodeId && location && parentChildren) {
@@ -2268,6 +2383,7 @@ export class NodesContext {
           currentChildren.splice(insertIndex + 1, 0, ...newTopLevelIds);
         }
         parentNodesMap.set(parentId, currentChildren);
+        this.parentNodes.set(parentNodesMap);
       }
     }
 
@@ -2307,7 +2423,7 @@ export class NodesContext {
           ctx.addNodes(flattenedNodes);
 
           // Re-apply insertion logic
-          const parentNodesMap = ctx.parentNodes.get();
+          const parentNodesMap = new Map(ctx.parentNodes.get());
           const parentChildren = parentNodesMap.get(parentId);
           if (insertNodeId && location && parentChildren) {
             const insertIndex = parentChildren.indexOf(insertNodeId);
@@ -2321,6 +2437,7 @@ export class NodesContext {
                 currentChildren.splice(insertIndex + 1, 0, ...newTopLevelIds);
               }
               parentNodesMap.set(parentId, currentChildren);
+              ctx.parentNodes.set(parentNodesMap);
             }
           }
           if (paneNodeId) ctx.notifyNode(paneNodeId);
@@ -2617,8 +2734,8 @@ export class NodesContext {
     }
 
     const oldParentId = node.parentId || '';
-    const oldParentNodes = this.getChildNodeIDs(oldParentId);
-    const originalIdx = oldParentNodes.indexOf(nodeId);
+    const newParentId = newLocationNode.parentId || '';
+    const originalIdx = this.getChildNodeIDs(oldParentId).indexOf(nodeId);
 
     // Capture original state for history
     let originalPaneIds: string[] | null = null;
@@ -2635,9 +2752,9 @@ export class NodesContext {
       }
     }
 
+    // For a pane this also writes the storyfragment's new paneIds (and marks
+    // it changed) without recording: the patch below is the action's one step.
     moveNodeAtLocationInContext(
-      oldParentNodes,
-      originalIdx,
       newLocationNode,
       insertNodeId,
       nodeId,
@@ -2646,18 +2763,7 @@ export class NodesContext {
       this
     );
 
-    if (node.nodeType === 'Pane') {
-      const storyFragmentId = this.getClosestNodeTypeFromId(
-        node.id,
-        'StoryFragment'
-      );
-      const storyFragment = cloneDeep(
-        this.allNodes.get().get(storyFragmentId)
-      ) as StoryFragmentNode;
-      if (storyFragment) {
-        this.modifyNodes([{ ...storyFragment }]);
-      }
-    } else {
+    if (node.nodeType !== 'Pane') {
       const parentNode = this.nodeToNotify(
         newLocationNode?.parentId || '',
         newLocationNode.nodeType
@@ -2675,17 +2781,28 @@ export class NodesContext {
       this.history.addPatch({
         op: PatchOp.REPLACE,
         undo: (ctx) => {
-          const oldParentNodes = ctx.getChildNodeIDs(node.parentId || '');
-          const newParentNodes = ctx.getChildNodeIDs(
-            newLocationNode.parentId || ''
-          );
+          const parentNodes = new Map(ctx.parentNodes.get());
+          const newParentNodes = parentNodes.get(newParentId);
           if (newParentNodes) {
-            newParentNodes.splice(newParentNodes.indexOf(nodeId), 1);
+            parentNodes.set(
+              newParentId,
+              newParentNodes.filter((id) => id !== nodeId)
+            );
           }
+          const oldParentNodes = parentNodes.get(oldParentId);
           if (oldParentNodes) {
-            oldParentNodes.splice(originalIdx, 0, nodeId);
+            const restored = [...oldParentNodes];
+            restored.splice(originalIdx, 0, nodeId);
+            parentNodes.set(oldParentId, restored);
           }
-          node.parentId = oldParentId;
+          ctx.parentNodes.set(parentNodes);
+
+          const movedNode = ctx.allNodes.get().get(nodeId);
+          if (movedNode && movedNode.parentId !== node.parentId) {
+            const allNodes = new Map(ctx.allNodes.get());
+            allNodes.set(nodeId, { ...movedNode, parentId: node.parentId });
+            ctx.allNodes.set(allNodes);
+          }
 
           if (node.nodeType === 'Pane' && originalPaneIds) {
             const storyFragmentId = ctx.getClosestNodeTypeFromId(
@@ -2697,7 +2814,7 @@ export class NodesContext {
             ) as StoryFragmentNode;
             if (storyFragment) {
               storyFragment.paneIds = [...originalPaneIds];
-              this.modifyNodes([{ ...storyFragment }]);
+              ctx.modifyNodes([storyFragment], { recordHistory: false });
             }
           }
 
@@ -2706,8 +2823,6 @@ export class NodesContext {
         },
         redo: (ctx) => {
           moveNodeAtLocationInContext(
-            oldParentNodes,
-            originalIdx,
             newLocationNode,
             insertNodeId,
             nodeId,
@@ -2715,19 +2830,6 @@ export class NodesContext {
             node,
             ctx
           );
-
-          if (node.nodeType === 'Pane') {
-            const storyFragmentId = ctx.getClosestNodeTypeFromId(
-              node.id,
-              'StoryFragment'
-            );
-            const storyFragment = cloneDeep(
-              ctx.allNodes.get().get(storyFragmentId)
-            ) as StoryFragmentNode;
-            if (storyFragment) {
-              this.modifyNodes([{ ...storyFragment }]);
-            }
-          }
         },
       });
     }
@@ -3087,13 +3189,11 @@ export class NodesContext {
       .join('');
 
     // --- 2. Prepare state snapshots for history ---
-    const originalAllNodes = new Map(this.allNodes.get());
-    const originalParentNodes = new Map(this.parentNodes.get());
+    const paneNodeId = this.getClosestNodeTypeFromId(nodeId, 'Pane');
     const originalPaneNode = cloneDeep(
-      this.allNodes
-        .get()
-        .get(this.getClosestNodeTypeFromId(nodeId, 'Pane')) as PaneNode
+      this.allNodes.get().get(paneNodeId) as PaneNode
     );
+    const paneSnapshot = this.snapshotPane(paneNodeId);
 
     // --- 3. Define the atomic "redo" (forward) operation ---
     const applyUnwrap = () => {
@@ -3186,9 +3286,8 @@ export class NodesContext {
 
     // --- 4. Define the atomic "undo" (backward) operation ---
     const applyRewrap = () => {
-      // Just restore the original maps
-      this.allNodes.set(originalAllNodes);
-      this.parentNodes.set(originalParentNodes);
+      // Put the pane back as it was
+      this.restorePane(paneSnapshot);
 
       // Restore original pane state
       this.modifyNodes([originalPaneNode], {
@@ -3213,29 +3312,40 @@ export class NodesContext {
     }
   }
 
+  // Removes the nodes through one new Map per store and a new array per
+  // child list it touches: nothing that was live is changed in place.
   private deleteNodes(nodesList: BaseNode[]): BaseNode[] {
     const deletedNodes: BaseNode[] = [];
+    const allNodes = new Map(this.allNodes.get());
+    const parentNodes = new Map(this.parentNodes.get());
+    // Child lists this call has already replaced with its own array.
+    const ownLists = new Set<string>();
 
     nodesList.forEach((node) => {
       if (!node) return;
 
       // Remove node
-      const allNodes = this.allNodes.get();
       if (allNodes.delete(node.id)) {
         deletedNodes.push(node);
       }
 
       // Remove parent link
-      if (node?.parentId !== null) {
-        const parentNodes = this.parentNodes.get();
-        const parentNode = parentNodes.get(node.parentId);
-        if (parentNode) {
-          parentNode.splice(parentNode.indexOf(node.id), 1);
-          this.parentNodes.set(new Map<string, string[]>(parentNodes));
+      if (node.parentId !== null) {
+        let children = parentNodes.get(node.parentId);
+        if (children) {
+          if (!ownLists.has(node.parentId)) {
+            children = [...children];
+            parentNodes.set(node.parentId, children);
+            ownLists.add(node.parentId);
+          }
+          const index = children.indexOf(node.id);
+          if (index !== -1) children.splice(index, 1);
         }
       }
     });
 
+    this.allNodes.set(allNodes);
+    this.parentNodes.set(parentNodes);
     return deletedNodes;
   }
 

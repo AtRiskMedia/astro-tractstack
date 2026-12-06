@@ -249,11 +249,6 @@ export async function executeSavePipeline(
         if (result.srcSet) updatedNode.srcSet = result.srcSet;
         ctx.modifyNodes([updatedNode], { recordHistory: false });
 
-        const localRef = fileNode as PendingFileNode;
-        delete localRef.base64Data;
-        localRef.fileId = result.fileId;
-        localRef.src = result.src;
-        if (result.srcSet) localRef.srcSet = result.srcSet;
         logDebug(
           `File ${fileNode.id} uploaded successfully - got fileId: ${result.fileId}`
         );
