@@ -1167,10 +1167,6 @@ export async function injectTemplateFiles(
       dest: 'src/pages/api/google/oauth/start.ts',
     },
     {
-      src: resolve('../templates/src/pages/api/google/oauth/status.ts'),
-      dest: 'src/pages/api/google/oauth/status.ts',
-    },
-    {
       src: resolve('../templates/src/pages/api/google/oauth/disconnect.ts'),
       dest: 'src/pages/api/google/oauth/disconnect.ts',
     },
@@ -1709,6 +1705,10 @@ export async function injectTemplateFiles(
         '../templates/src/components/storykeep/Dashboard_Analytics.tsx'
       ),
       dest: 'src/components/storykeep/Dashboard_Analytics.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/storykeep/LeadsListModal.tsx'),
+      dest: 'src/components/storykeep/LeadsListModal.tsx',
     },
     {
       src: resolve(

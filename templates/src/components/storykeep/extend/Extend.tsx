@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { extendFetch, getTenantId } from './extendFetch';
+import { extendFetch } from './extendFetch';
 import ExtendGuide from './ExtendGuide';
 import ExtendTree, {
   type HookUsageRow,
@@ -33,13 +33,7 @@ const CORE_HOOK_IDS = new Set([
 
 type EditorForm = { content: string };
 
-export default function Extend({
-  isMultiTenant,
-  isDev,
-}: {
-  isMultiTenant: boolean;
-  isDev: boolean;
-}) {
+export default function Extend({ isDev }: { isDev: boolean }) {
   const [registry, setRegistry] = useState<Registry | null>(null);
   const [sourceNodes, setSourceNodes] = useState<TreeNode[]>([]);
   const [assetNodes, setAssetNodes] = useState<TreeNode[]>([]);
@@ -55,7 +49,6 @@ export default function Extend({
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pendingPublish, setPendingPublish] = useState(false);
-  const [probeWarn, setProbeWarn] = useState<string | null>(null);
   const [registryNotice, setRegistryNotice] = useState<string | null>(null);
   const [selectedDir, setSelectedDir] = useState('');
   const [selectedZip, setSelectedZip] = useState<string | null>(null);
@@ -74,10 +67,6 @@ export default function Extend({
     []
   );
   const [fileHistoryLoading, setFileHistoryLoading] = useState(false);
-
-  // Multi-tenant installs refuse the source, rebuild and site-history routes: they edit
-  // the one my-tractstack every tenant builds from.
-  const sourceReady = !isMultiTenant;
 
   const sourceBadgeForMtime = useCallback(
     (mtime: string | undefined): string | null => {
@@ -124,7 +113,7 @@ export default function Extend({
   }, []);
 
   const loadLatestJob = useCallback(async () => {
-    if (isDev || !sourceReady) {
+    if (isDev) {
       setPublishAvailable(false);
       setLatestJob(null);
       return;
@@ -152,10 +141,10 @@ export default function Extend({
       setPublishAvailable(false);
       setLatestJob(null);
     }
-  }, [isDev, sourceReady]);
+  }, [isDev]);
 
   const loadSiteHistory = useCallback(async () => {
-    if (isDev || !sourceReady) {
+    if (isDev) {
       setSiteHistoryPoints([]);
       return;
     }
@@ -172,7 +161,7 @@ export default function Extend({
     } catch {
       setSiteHistoryPoints([]);
     }
-  }, [isDev, sourceReady]);
+  }, [isDev]);
 
   const startRebuild = useCallback(async () => {
     try {
@@ -217,7 +206,6 @@ export default function Extend({
   }, []);
 
   const loadSource = useCallback(async () => {
-    if (!sourceReady) return;
     const regRes = await extendFetch('/api/v1/extend/source/registry');
     if (!regRes.ok) throw new Error(`source/registry ${regRes.status}`);
     const reg = await regRes.json();
@@ -232,7 +220,7 @@ export default function Extend({
     if (!treeRes.ok) throw new Error(`source/tree ${treeRes.status}`);
     const treeData = await treeRes.json();
     setSourceNodes(treeData.tree || []);
-  }, [sourceReady]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -241,11 +229,9 @@ export default function Extend({
       try {
         await loadStamp();
         await loadAssets();
-        if (sourceReady) {
-          await loadSource();
-          await loadLatestJob();
-          await loadSiteHistory();
-        }
+        await loadSource();
+        await loadLatestJob();
+        await loadSiteHistory();
       } catch (e) {
         if (!cancelled)
           setError(e instanceof Error ? e.message : 'Failed to load');
@@ -254,14 +240,7 @@ export default function Extend({
     return () => {
       cancelled = true;
     };
-  }, [
-    loadAssets,
-    loadSource,
-    loadStamp,
-    loadLatestJob,
-    loadSiteHistory,
-    sourceReady,
-  ]);
+  }, [loadAssets, loadSource, loadStamp, loadLatestJob, loadSiteHistory]);
 
   const loadFileHistory = useCallback(async (tab: EditorTab) => {
     setFileHistoryLoading(true);
@@ -312,16 +291,14 @@ export default function Extend({
         requestCloseModal();
         setPendingPublish(true);
         await loadAssets();
-        if (sourceReady) {
-          await loadSource();
-          await loadSiteHistory();
-        }
+        await loadSource();
+        await loadSiteHistory();
         await startRebuild();
       } catch (e) {
         setError(e instanceof Error ? e.message : 'site restore failed');
       }
     },
-    [sourceReady, loadAssets, loadSource, loadSiteHistory, startRebuild]
+    [loadAssets, loadSource, loadSiteHistory, startRebuild]
   );
 
   const restoreFileSlot = useCallback(
@@ -407,26 +384,6 @@ export default function Extend({
     },
     [tabs, activeKey, loadSource, loadAssets, loadFileHistory]
   );
-
-  useEffect(() => {
-    if (!isMultiTenant) return;
-    const tid = getTenantId();
-    if (!tid) return;
-    const marker = `t8k-probe-${tid}`;
-    fetch(`/custom/${marker}`, { method: 'HEAD' })
-      .then((r) => {
-        if (r.status === 404) {
-          setProbeWarn(
-            `nginx /custom/ on this host does not serve this tenant’s directory (Go writes config/${tid}/custom).`
-          );
-        } else {
-          setProbeWarn(null);
-        }
-      })
-      .catch(() => {
-        /* ignore */
-      });
-  }, [isMultiTenant]);
 
   function requestCloseModal() {
     setTabs([]);
@@ -925,11 +882,6 @@ export default function Extend({
   return (
     <div className="mt-4 pb-24">
       <ExtendGuide />
-      {probeWarn && (
-        <p className="mb-3 border border-amber-600 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-          {probeWarn}
-        </p>
-      )}
       {error && (
         <pre className="mb-3 whitespace-pre-wrap border border-red-700 bg-red-50 px-3 py-2 text-sm text-red-900">
           {error}
@@ -937,8 +889,6 @@ export default function Extend({
       )}
       <div className="max-w-xl">
         <ExtendTree
-          showSource={sourceReady}
-          showBuild={sourceReady}
           sourceBadge={sourceBadge}
           registryBadge={registryBadge}
           publishAvailable={publishAvailable}

@@ -35,7 +35,12 @@ const EMPTY_STATE: AccountState = {
   confirmPassword: '',
 };
 
-function validateAccount(state: AccountState): FieldErrors {
+// forceChange: the forced password change asks for the current password in its own
+// dialog. Otherwise it is asked once, when the changes are saved.
+function validateAccount(
+  state: AccountState,
+  forceChange: boolean
+): FieldErrors {
   const errors: FieldErrors = {};
 
   if (state.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email)) {
@@ -43,10 +48,12 @@ function validateAccount(state: AccountState): FieldErrors {
   }
 
   const hasPasswordInput = Boolean(
-    state.currentPassword || state.newPassword || state.confirmPassword
+    (forceChange && state.currentPassword) ||
+    state.newPassword ||
+    state.confirmPassword
   );
   if (hasPasswordInput) {
-    if (!state.currentPassword) {
+    if (forceChange && !state.currentPassword) {
       errors.currentPassword = 'Current password is required';
     }
     if (!state.newPassword) {
@@ -77,6 +84,10 @@ export default function StoryKeepDashboard_Account({
   const [deleteError, setDeleteError] = useState('');
   const hasHydrated = useRef(false);
   const baseline = useRef({ displayName: '', email: '' });
+  // Saving asks for the current password in a dialog; the save reads it from here.
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [passwordForSave, setPasswordForSave] = useState('');
+  const savePassword = useRef('');
 
   useEffect(() => {
     async function load() {
@@ -107,18 +118,21 @@ export default function StoryKeepDashboard_Account({
     async (state: AccountState): Promise<AccountState> => {
       const displayName = state.displayName.trim();
       const email = state.email.trim();
+      const currentPassword = forceChange
+        ? state.currentPassword
+        : savePassword.current;
 
       if (
         displayName !== baseline.current.displayName ||
         email !== baseline.current.email
       ) {
-        await updateMe(tenantId, { displayName, email });
+        await updateMe(tenantId, { displayName, email, currentPassword });
         baseline.current = { displayName, email };
       }
 
       if (state.newPassword) {
         await changePassword(tenantId, {
-          currentPassword: state.currentPassword,
+          currentPassword,
           newPassword: state.newPassword,
         });
         if (forceChange) {
@@ -135,11 +149,38 @@ export default function StoryKeepDashboard_Account({
     [tenantId, forceChange]
   );
 
+  const validator = useCallback(
+    (state: AccountState) => validateAccount(state, forceChange),
+    [forceChange]
+  );
+
   const formState = useFormState<AccountState>({
     initialData: loaded || EMPTY_STATE,
-    validator: validateAccount,
+    validator,
     onSave,
   });
+
+  // The dialog closes once its save went through; a refused save keeps it open
+  // with the reason.
+  useEffect(() => {
+    if (confirmOpen && formState.saveState === 'success') {
+      setConfirmOpen(false);
+      setPasswordForSave('');
+      savePassword.current = '';
+    }
+  }, [confirmOpen, formState.saveState]);
+
+  const closeConfirm = () => {
+    setConfirmOpen(false);
+    setPasswordForSave('');
+    savePassword.current = '';
+  };
+
+  const confirmSave = async () => {
+    if (!passwordForSave) return;
+    savePassword.current = passwordForSave;
+    await formState.save();
+  };
 
   useEffect(() => {
     if (!loaded || hasHydrated.current) return;
@@ -274,9 +315,93 @@ export default function StoryKeepDashboard_Account({
     );
   }
 
+  const confirmSaving = formState.saveState === 'saving';
+
   return (
     <div className="space-y-8">
-      <UnsavedChangesBar formState={formState} />
+      <UnsavedChangesBar
+        formState={{
+          ...formState,
+          save: async () => {
+            if (formState.isValid) setConfirmOpen(true);
+          },
+        }}
+      />
+
+      {confirmOpen && (
+        <Dialog.Root
+          open={true}
+          onOpenChange={(details) => {
+            if (!details.open && !confirmSaving) closeConfirm();
+          }}
+          modal={true}
+          preventScroll={true}
+          closeOnEscape={true}
+          closeOnInteractOutside={false}
+        >
+          <Portal>
+            <Dialog.Backdrop
+              className="fixed inset-0 bg-black bg-opacity-80"
+              style={{ zIndex: 9005 }}
+            />
+            <Dialog.Positioner
+              className="fixed inset-0 flex flex-col"
+              style={{ zIndex: 9006 }}
+            >
+              <Dialog.Content className="flex h-full w-full flex-col overflow-hidden bg-white">
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-4 py-3">
+                  <Dialog.Title className="truncate text-lg font-bold text-gray-900">
+                    Confirm your password
+                  </Dialog.Title>
+                  <Dialog.CloseTrigger
+                    type="button"
+                    disabled={confirmSaving}
+                    className="rounded bg-gray-100 px-3 py-1.5 text-sm font-bold text-gray-900 hover:bg-gray-200 disabled:opacity-50"
+                  >
+                    Cancel
+                  </Dialog.CloseTrigger>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                  <form
+                    className="mx-auto max-w-xl space-y-4"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void confirmSave();
+                    }}
+                  >
+                    <Dialog.Description className="text-sm text-gray-600">
+                      {username ? `Signed in as ${username}. ` : ''}
+                      Enter your current password to save the changes to your
+                      account.
+                    </Dialog.Description>
+                    {formState.saveState === 'error' &&
+                      formState.errorMessage && (
+                        <div className="rounded-md bg-red-50 p-4">
+                          <div className="text-sm text-red-700">
+                            {formState.errorMessage}
+                          </div>
+                        </div>
+                      )}
+                    <StringInput
+                      label="Current Password"
+                      type="password"
+                      value={passwordForSave}
+                      onChange={setPasswordForSave}
+                    />
+                    <button
+                      type="submit"
+                      disabled={confirmSaving || !passwordForSave}
+                      className="rounded-md bg-myblue px-3 py-1.5 text-sm font-bold text-white shadow-sm hover:bg-myorange disabled:opacity-50"
+                    >
+                      {confirmSaving ? 'Saving...' : 'Save changes'}
+                    </button>
+                  </form>
+                </div>
+              </Dialog.Content>
+            </Dialog.Positioner>
+          </Portal>
+        </Dialog.Root>
+      )}
 
       <div className="bg-white shadow md:rounded-lg">
         <div className="px-4 py-5 md:p-6">
@@ -316,13 +441,6 @@ export default function StoryKeepDashboard_Account({
             <p>Leave blank to keep your current password.</p>
           </div>
           <div className="mt-5 space-y-4">
-            <StringInput
-              label="Current Password"
-              type="password"
-              value={state.currentPassword}
-              onChange={(value) => updateField('currentPassword', value)}
-              error={errors.currentPassword}
-            />
             <StringInput
               label="New Password"
               type="password"

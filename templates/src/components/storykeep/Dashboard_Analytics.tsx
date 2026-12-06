@@ -8,6 +8,8 @@ import {
 } from '@/stores/analytics';
 import { classNames } from '@/utils/helpers';
 import ArrowDownTrayIcon from '@heroicons/react/24/outline/ArrowDownTrayIcon';
+import ListBulletIcon from '@heroicons/react/24/outline/ListBulletIcon';
+import LeadsListModal from './LeadsListModal';
 import DashboardActivity from './Dashboard_Activity';
 import SankeyDiagram from '../codehooks/SankeyDiagram';
 import EpinetDurationSelector from '../codehooks/EpinetDurationSelector';
@@ -18,6 +20,8 @@ import type { FullContentMapItem } from '@/types/tractstack';
 interface StoryKeepDashboardAnalyticsProps {
   fullContentMap: FullContentMapItem[];
   initializing?: boolean;
+  // The leads list and its download are for admins.
+  role?: string | null;
 }
 
 interface ErrorBoundaryProps {
@@ -153,9 +157,12 @@ const DurationSelector = ({
 export default function StoryKeepDashboard_Analytics({
   fullContentMap,
   initializing = false,
+  role,
 }: StoryKeepDashboardAnalyticsProps) {
   const $epinetCustomFilters = useStore(epinetCustomFilters);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [leadsOpen, setLeadsOpen] = useState(false);
+  const canExportLeads = role === 'admin';
 
   const [analytics, setAnalytics] = useState<AnalyticsState>({
     dashboard: null,
@@ -486,16 +493,26 @@ export default function StoryKeepDashboard_Analytics({
         <div className="col-span-3 rounded-lg border border-gray-100 bg-white px-4 py-3 shadow-sm transition-colors hover:border-cyan-100">
           <div className="flex items-center justify-between">
             <dt className="text-sm font-bold text-gray-800">Total Leads</dt>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={downloadLeadsCSV}
-                disabled={isDownloading}
-                className="inline-flex items-center gap-1 rounded bg-cyan-600 px-2 py-1 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-50"
-              >
-                <ArrowDownTrayIcon className="h-3 w-3" />
-                {isDownloading ? 'Downloading...' : 'Download'}
-              </button>
-            </div>
+            {canExportLeads && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLeadsOpen(true)}
+                  className="inline-flex items-center gap-1 rounded bg-cyan-600 px-2 py-1 text-xs font-bold text-white hover:bg-cyan-700"
+                >
+                  <ListBulletIcon className="h-3 w-3" />
+                  View
+                </button>
+                <button
+                  onClick={downloadLeadsCSV}
+                  disabled={isDownloading}
+                  className="inline-flex items-center gap-1 rounded bg-cyan-600 px-2 py-1 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-50"
+                >
+                  <ArrowDownTrayIcon className="h-3 w-3" />
+                  {isDownloading ? 'Downloading...' : 'Download'}
+                </button>
+              </div>
+            )}
           </div>
           <dd className="mt-2">
             <div className="text-2xl font-bold tracking-tight text-cyan-700">
@@ -509,6 +526,15 @@ export default function StoryKeepDashboard_Analytics({
           </dd>
         </div>
       </div>
+
+      {canExportLeads && (
+        <LeadsListModal
+          open={leadsOpen}
+          onClose={() => setLeadsOpen(false)}
+          onDownload={downloadLeadsCSV}
+          isDownloading={isDownloading}
+        />
+      )}
 
       <DurationSelector
         currentDurationHelper={currentDurationHelper}

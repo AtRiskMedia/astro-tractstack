@@ -48,7 +48,3 @@ export async function extendFetch(
     headers,
   });
 }
-
-export function getTenantId(): string | null {
-  return tenantId();
-}

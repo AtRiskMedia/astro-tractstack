@@ -21,6 +21,11 @@ if (authCheck) {
   return authCheck;
 }
 
+// A multi-tenant install has nothing to extend: no Extend tab, no Extend page.
+if (import.meta.env.PUBLIC_ENABLE_MULTI_TENANT === 'true') {
+  return Astro.redirect('/storykeep');
+}
+
 const userIsAdmin = isAdmin(Astro);
 
 const userIsAuthenticated = isAuthenticated(Astro);
@@ -49,7 +54,6 @@ try {
   );
 }
 
-const isMultiTenant = import.meta.env.PUBLIC_ENABLE_MULTI_TENANT === 'true';
 const isDev = import.meta.env.DEV;
 ---
 
@@ -65,7 +69,7 @@ const isDev = import.meta.env.DEV;
         role={role}
         initializing={initializing}
       />
-      <Extend client:only="react" isMultiTenant={isMultiTenant} isDev={isDev} />
+      <Extend client:only="react" isDev={isDev} />
     </div>
   </main>
 </Layout>

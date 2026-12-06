@@ -66,7 +66,9 @@ export default function StoryKeepDashboard({
           name: 'Branding',
           current: activeTab === 'branding',
         },
-        ...(role === 'admin' || role === 'editor'
+        // Extend belongs to single-tenant installs, where the site owns its server.
+        ...((role === 'admin' || role === 'editor') &&
+        import.meta.env.PUBLIC_ENABLE_MULTI_TENANT !== 'true'
           ? [
               {
                 id: 'extend',

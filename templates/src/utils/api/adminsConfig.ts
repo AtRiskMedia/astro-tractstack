@@ -21,6 +21,8 @@ export interface UpdateAdminRequest {
 export interface UpdateMeRequest {
   displayName?: string;
   email?: string;
+  // Every account change is confirmed with the current password.
+  currentPassword: string;
 }
 
 export interface ChangePasswordRequest {
