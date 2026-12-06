@@ -50,6 +50,10 @@ export default function tractstack(
           vite: {
             define: {
               __TRACTSTACK_VERSION__: JSON.stringify('2.0.0-alpha.1'),
+              // Where this site's server listens, for the blade fetch
+              // (lib/codeHookHelper.ts resolveInternalSiteOrigin).
+              __TRACTSTACK_SERVER_PORT__: JSON.stringify(config.server.port),
+              __TRACTSTACK_SERVER_HOST__: JSON.stringify(config.server.host),
               'import.meta.env.PUBLIC_ENABLE_MULTI_TENANT': JSON.stringify(
                 enableMultiTenant.toString()
               ),

@@ -1,5 +1,6 @@
 import type { APIContext, MiddlewareNext } from '@/types/astro';
 import { resolveTenantId } from '@/utils/tenantResolver';
+import { tenantFromBladeRequest } from '@/lib/codeHookHelper';
 
 interface Locals {
   tenant?: {
@@ -14,6 +15,20 @@ export async function onRequest(
   context: APIContext & { locals: Locals },
   next: MiddlewareNext
 ) {
+  // This server's own blade fetch names the page's tenant and proves itself
+  // with the process token: nothing is resolved from its Host.
+  const bladeTenantId = tenantFromBladeRequest(context.request);
+  if (bladeTenantId) {
+    context.locals.tenant = {
+      id: bladeTenantId,
+      domain: null,
+      isMultiTenant: true,
+      isLocalhost: true,
+    };
+    context.request.headers.set('X-Tenant-ID', bladeTenantId);
+    return next();
+  }
+
   const isMultiTenantEnabled =
     import.meta.env.PUBLIC_ENABLE_MULTI_TENANT === 'true';
 

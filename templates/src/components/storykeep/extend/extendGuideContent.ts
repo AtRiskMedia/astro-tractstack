@@ -76,8 +76,10 @@ A codehook renders your Astro code inside a single pane of a page. Use it for a 
 
 ## Inputs
 The blade is fetched server-side as HTML with query params:
-  ?paneId=<pane id>&tenantId=<tenant>&options=<JSON string>
-Read them with Astro.url.searchParams.get('paneId' | 'tenantId' | 'options'). Parse options with JSON.parse inside try/catch; treat missing options as {}.
+  ?paneId=<pane id>&options=<JSON string>
+Read them with Astro.url.searchParams.get('paneId' | 'options'). Parse options with JSON.parse inside try/catch; treat missing options as {}.
+The tenant is never a query param: use Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default'.
+The server-side fetch sends no visitor cookies, so a blade cannot read the visitor's session; a React island calls the backend from the browser instead.
 
 ## Rendering
 - Output HTML for the pane only — no <html>, <head>, Layout or global styles.
@@ -138,7 +140,7 @@ State lives in the custom header, on the server or in the client.
   import { RESOURCE_TTL_MS } from '@/custom/customHelpers';
   const resources = await getHeaderResources(tenantId, ['promotions'], RESOURCE_TTL_MS);
 - Fetches resources by category from the backend.
-- Cached in-process, keyed by tenant + categories + slugs. Default TTL is 5 minutes; pass RESOURCE_TTL_MS (or getCodeHookResources(..., { ttlMs })) to override per site. Empty results are cached. After TTL, revalidates with the backend resources version (304 when unchanged).
+- Cached in-process, keyed by tenant + categories + slugs. By default every call asks the backend whether the resources changed (304 when unchanged), so a change shows on the next page load. Pass RESOURCE_TTL_MS (or getCodeHookResources(..., { ttlMs })) to reuse an answer for that long without asking. Empty results are cached.
 - Use for content every visitor sees (banners, announcements, menus).
 
 ## Client state — per visitor

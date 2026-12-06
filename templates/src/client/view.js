@@ -278,21 +278,21 @@ function processStoryfragmentUpdate(update, config) {
           paneId: paneId,
           gotoPaneID: update.gotoPaneId || '',
         };
-        unsetDiv.innerHTML = `
-          <button
-            type="button"
-            class="text-mydarkgrey absolute right-2 top-2 z-10 rounded-full bg-white p-1.5 hover:bg-black hover:text-white"
-            title="Go Back"
-            hx-post="/api/v1/state"
-            hx-trigger="click"
-            hx-swap="none"
-            hx-vals='${JSON.stringify(hxValsObject)}'
-            hx-preserve="true"
-          >
-            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
-            </svg>
-          </button>`;
+        // The belief keys are editor-written: they go in as an attribute
+        // value, never as markup.
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className =
+          'text-mydarkgrey absolute right-2 top-2 z-10 rounded-full bg-white p-1.5 hover:bg-black hover:text-white';
+        button.title = 'Go Back';
+        button.setAttribute('hx-post', '/api/v1/state');
+        button.setAttribute('hx-trigger', 'click');
+        button.setAttribute('hx-swap', 'none');
+        button.setAttribute('hx-vals', JSON.stringify(hxValsObject));
+        button.setAttribute('hx-preserve', 'true');
+        button.innerHTML =
+          '<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" /></svg>';
+        unsetDiv.replaceChildren(button);
         htmx.process(unsetDiv);
       } else {
         log(`Clearing "unset" button for pane ${paneId}`);
@@ -446,10 +446,8 @@ if (!window.tractstackViewLifecycleListenersAttached) {
       if (parsed.protocol !== 'https:') return;
       src = parsed.href;
     } else if (detail.hookId && /^[A-Za-z0-9_-]+$/.test(detail.hookId)) {
-      const cfg = window.TractStackApp ? window.TractStackApp.getConfig() : {};
       const q = new URLSearchParams({
         paneId: '',
-        tenantId: cfg.tenantId || 'default',
         modal: '1',
       });
       src = `/codehooks/${detail.hookId}?${q}`;

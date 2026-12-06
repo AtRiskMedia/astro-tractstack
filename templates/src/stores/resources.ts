@@ -1,12 +1,6 @@
 import { map } from 'nanostores';
 import type { ResourceNode } from '@/types/compositorTypes';
 
-/** Default SSR resource TTL (5 minutes). Callers may pass a shorter/longer ttlMs. */
-export const RESOURCES_TTL = 5 * 60 * 1000;
-
-/** Alias kept for getHeaderResources default arg / existing call sites. */
-export const HEADER_RESOURCES_TTL = RESOURCES_TTL;
-
 const MAX_RESOURCE_CACHE_ENTRIES = 200;
 
 export interface ResourceCacheEntry {
@@ -23,7 +17,7 @@ const g = globalThis as typeof globalThis & ResourceCacheGlobals;
 if (!g.__t8kResourceQueryCache) g.__t8kResourceQueryCache = new Map();
 if (!g.__t8kResourceInflight) g.__t8kResourceInflight = new Map();
 
-/** Keyed query cache: freshness is judged against the caller's TTL on every read. Pinned on globalThis so Vite SSR module re-evaluation does not reset it. */
+/** Keyed query cache: an entry is reused without asking the backend only within the caller's ttlMs. Pinned on globalThis so Vite SSR module re-evaluation does not reset it. */
 export const resourceQueryCache: Map<string, ResourceCacheEntry> =
   g.__t8kResourceQueryCache;
 

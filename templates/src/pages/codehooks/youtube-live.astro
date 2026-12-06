@@ -4,7 +4,10 @@ import YouTubeLive from '@/components/codehooks/YouTubeLive';
 import { parseCodeHookBladeContext } from '@/lib/codeHookHelper';
 import { getCurrentBroadcast } from '@/lib/youtubeLive';
 
-const { tenantId, paneId } = parseCodeHookBladeContext(Astro.url.searchParams);
+const { tenantId, paneId } = parseCodeHookBladeContext(
+  Astro.url.searchParams,
+  Astro.locals
+);
 const broadcast = await getCurrentBroadcast(tenantId);
 ---
 
