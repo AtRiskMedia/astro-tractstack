@@ -20,6 +20,12 @@ import { PatchOp } from '@/stores/nodesHistory';
 import { cloneDeep } from '@/utils/helpers';
 import { isPaneNode, isGridLayoutNode } from './typeGuards';
 import { processClassesForViewports } from '@/utils/compositor/reduceNodesClassNames';
+import { safeHref } from '@/utils/safeUrl';
+import {
+  applyShortcuts,
+  type ShortcutSegment,
+  type TypedShortcut,
+} from '@/utils/compositor/textShortcuts';
 import type {
   BaseNode,
   FlatNode,
@@ -120,67 +126,144 @@ export const canEditText = (
   return editableTags.includes(tagName);
 };
 
-export function parseMarkdownToNodes(
-  html: string,
-  parentId: string
-): FlatNode[] {
-  // Generate a base timestamp for unique IDs
-  let uniqueCounter = Date.now();
+// Marks the caret in a sanitised copy of an editing block (a private-use
+// character that no text holds).
+const CARET_MARK = '\uE000';
 
-  // Clean input text - handle special characters and markdown-like syntax
-  html = html
-    .replace(/&nbsp;|\u00A0/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/<br>/g, '');
-
-  // Handle wiki-style [[link]] - add a unique placeholder href
-  html = html.replace(/\[\[([^\]]+?)\]\]/g, (_, content) => {
-    return `<a href="#placeholder-${uniqueCounter++}">${content}</a>`;
-  });
-
-  // Handle markdown-style [text](url) links
-  html = html.replace(/\[([^\]]+?)\]\(([^)]+?)\)/g, (_, text, url) => {
-    return `<a href="${url}">${text}</a>`;
-  });
-
-  // Handle other markdown formatting - avoid processing inside existing tags
-  html = html
-    .replace(
-      /(?<!<a[^>]*?>[^<]*)\*\*(.+?)\*\*(?![^<]*?<\/a>)/g,
-      '<strong>$1</strong>'
-    )
-    .replace(/(?<!<a[^>]*?>[^<]*)\*(.+?)\*(?![^<]*?<\/a>)/g, '<em>$1</em>');
-
-  // Use browser's DOM parser instead of character-by-character parsing
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(`<div>${html}</div>`, 'text/html');
-
-  // Process the DOM tree
-  return extractNodesFromDOM(
-    doc.body.firstElementChild as HTMLElement,
-    parentId
-  );
+/**
+ * The HTML of an editing block without the editor's own elements. Everything
+ * the editor draws inside a block must carry one of these markers, or it is
+ * saved as page content:
+ * - `data-attr="exclude"` or the class `compositor-chrome`: the element is removed;
+ * - the class `compositor-wrapper` or `data-node-overlay`: the element is
+ *   replaced by its children.
+ * With a caret, the copy holds CARET_MARK at that position.
+ */
+export function sanitizeEditableHtml(
+  element: HTMLElement,
+  caret?: { node: Node; offset: number }
+): string {
+  const copy = element.cloneNode(true) as HTMLElement;
+  if (caret && caret.node.nodeType === Node.TEXT_NODE) {
+    // The same child indices lead to the same node in the copy.
+    const path: number[] = [];
+    for (
+      let node: Node = caret.node;
+      node !== element;
+      node = node.parentNode!
+    ) {
+      if (!node.parentNode) return copy.innerHTML;
+      path.unshift(
+        Array.prototype.indexOf.call(node.parentNode.childNodes, node)
+      );
+    }
+    const target = path.reduce<Node>(
+      (node, index) => node.childNodes[index],
+      copy
+    );
+    (target as Text).insertData(caret.offset, CARET_MARK);
+  }
+  copy
+    .querySelectorAll('.compositor-chrome, [data-attr="exclude"]')
+    .forEach((el) => el.remove());
+  copy
+    .querySelectorAll('.compositor-wrapper, [data-node-overlay]')
+    .forEach((el) => el.replaceWith(...Array.from(el.childNodes)));
+  return copy.innerHTML;
 }
 
+// Parses sanitised block HTML. A line break becomes one space, and text
+// nodes that touch are joined.
+function parseEditableHtml(html: string): HTMLElement {
+  const doc = new DOMParser().parseFromString(
+    `<div>${html}</div>`,
+    'text/html'
+  );
+  const root = doc.body.firstElementChild as HTMLElement;
+  root.querySelectorAll('br').forEach((br) => br.replaceWith(' '));
+  root.normalize();
+  return root;
+}
+
+// A DOM text node's text as it is saved: no zero-width spaces, and plain
+// spaces for the non-breaking ones the browser and the editor put in.
+const savedText = (node: Node): string =>
+  (node.textContent || '').replace(/\u200B/g, '').replace(/\u00A0/g, ' ');
+
+// The saved text of every text node of the parsed block, in reading order.
+function collectTextRuns(element: Node, runs: string[] = []): string[] {
+  element.childNodes.forEach((child) => {
+    if (child.nodeType === Node.TEXT_NODE) {
+      const text = savedText(child);
+      if (text) runs.push(text);
+    } else if (child.nodeType === Node.ELEMENT_NODE) {
+      collectTextRuns(child, runs);
+    }
+  });
+  return runs;
+}
+
+/**
+ * The text nodes an editing block would be saved with, and where the caret
+ * sits among them. Read while the user types, to notice a shortcut being
+ * closed.
+ */
+export function editableTextRunsAtCaret(
+  element: HTMLElement,
+  caret: { node: Node; offset: number }
+): { runs: string[]; caretRun: number; caretOffset: number } | null {
+  const marked = collectTextRuns(
+    parseEditableHtml(sanitizeEditableHtml(element, caret))
+  );
+  const caretRun = marked.findIndex((run) => run.includes(CARET_MARK));
+  if (caretRun === -1) return null;
+  const caretOffset = marked[caretRun].indexOf(CARET_MARK);
+  const runs = marked.map((run) => run.replace(CARET_MARK, ''));
+  return { runs, caretRun, caretOffset };
+}
+
+const newTextNode = (copy: string, parentId: string): FlatNode =>
+  ({
+    id: ulid(),
+    nodeType: 'TagElement',
+    tagName: 'text',
+    parentId,
+    copy,
+  }) as FlatNode;
+
+// The nodes of one text node's segments: text, bold, italic and typed links.
+function segmentsToNodes(
+  segments: ShortcutSegment[],
+  parentId: string
+): FlatNode[] {
+  return segments.flatMap((segment) => {
+    if (segment.type === 'text') return [newTextNode(segment.copy, parentId)];
+    const node = {
+      id: ulid(),
+      nodeType: 'TagElement',
+      tagName: segment.type === 'link' ? 'a' : segment.type,
+      parentId,
+    } as FlatNode;
+    if (segment.type === 'link') {
+      node.href = safeHref(segment.href);
+      return [node, newTextNode(segment.copy, node.id)];
+    }
+    return [node, ...segmentsToNodes(segment.children, node.id)];
+  });
+}
+
+// `segments` holds one entry per non-empty text node, in reading order.
 function extractNodesFromDOM(
   element: HTMLElement,
   parentId: string,
-  onInsertSignal?: (tagName: string, nodeId: string) => void
+  segments: ShortcutSegment[][]
 ): FlatNode[] {
   const results: FlatNode[] = [];
 
   Array.from(element.childNodes).forEach((child) => {
     if (child.nodeType === Node.TEXT_NODE) {
-      const text = child.textContent || '';
-      const sanitizedText = text.replace(/\u200B/g, '');
-      if (sanitizedText) {
-        results.push({
-          id: ulid(),
-          nodeType: 'TagElement',
-          tagName: 'text',
-          parentId,
-          copy: sanitizedText,
-        } as FlatNode);
+      if (savedText(child)) {
+        results.push(...segmentsToNodes(segments.shift() || [], parentId));
       }
     } else if (child.nodeType === Node.ELEMENT_NODE) {
       const elem = child as HTMLElement;
@@ -207,11 +290,7 @@ function extractNodesFromDOM(
       }
 
       results.push(node);
-
-      const childNodes = extractNodesFromDOM(elem, nodeId, onInsertSignal);
-      if (childNodes.length > 0) {
-        results.push(...childNodes);
-      }
+      results.push(...extractNodesFromDOM(elem, nodeId, segments));
     }
   });
 
@@ -290,20 +369,29 @@ export function createEmptyStorykeep(id: string) {
 }
 
 /**
- * Processes HTML content into a flat node structure, preserving formatting and interactive elements.
- * @param html The raw HTML string to process
- * @param parentId The parent node's ID
- * @param originalNodes Optional array of original nodes to match interactive elements against
- * @param onInsertSignal Optional callback to signal insertion of new interactive elements
+ * Turns the sanitised HTML of an editing block into its child nodes. Elements
+ * keep their ids and get their settings back from the original nodes; text is
+ * kept as typed, except for the shortcuts the user typed in this edit.
+ * @param html The block's HTML from sanitizeEditableHtml
+ * @param parentId The block's ID
+ * @param originalNodes The block's links, buttons and spans before the edit
+ * @param onInsertSignal Called for each new link, button or image
+ * @param typedShortcuts The shortcuts the user closed while typing
  * @returns Array of parsed FlatNode objects
  */
 export function processRichTextToNodes(
   html: string,
   parentId: string,
   originalNodes: FlatNode[] = [],
-  onInsertSignal?: (tagName: string, nodeId: string) => void
+  onInsertSignal?: (tagName: string, nodeId: string) => void,
+  typedShortcuts: readonly TypedShortcut[] = []
 ): FlatNode[] {
-  const parsedNodes = parseMarkdownToNodes(html, parentId);
+  const root = parseEditableHtml(html);
+  const parsedNodes = extractNodesFromDOM(
+    root,
+    parentId,
+    applyShortcuts(collectTextRuns(root), typedShortcuts)
+  );
 
   if (parsedNodes.length === 0) return [];
 

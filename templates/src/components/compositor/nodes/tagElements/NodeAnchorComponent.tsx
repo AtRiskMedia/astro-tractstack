@@ -28,7 +28,9 @@ export const NodeAnchorComponent = (props: NodeProps, tagName: string) => {
       ? (ctx.allNodes.get().get(childNodeIDs[currentIndex + 1]) as FlatNode)
       : null;
 
-  // Add space after links/buttons unless followed by punctuation
+  // The public page puts a space after a button that is followed by text,
+  // unless punctuation follows. The editor draws the same, for buttons only:
+  // after a link the page puts none.
   const needsTrailingSpace =
     nextNode &&
     nextNode.tagName === 'text' &&
@@ -224,7 +226,6 @@ export const NodeAnchorComponent = (props: NodeProps, tagName: string) => {
             nodeProps={props}
           />
         </a>
-        {needsTrailingSpace && ' '}
       </>
     );
   } else {
@@ -248,7 +249,12 @@ export const NodeAnchorComponent = (props: NodeProps, tagName: string) => {
             nodeProps={props}
           />
         </button>
-        {needsTrailingSpace && ' '}
+        {/* Drawn only: the marker keeps it out of the saved text. */}
+        {needsTrailingSpace && (
+          <span data-attr="exclude" contentEditable={false}>
+            {' '}
+          </span>
+        )}
       </>
     );
   }

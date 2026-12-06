@@ -22,6 +22,7 @@ import {
   extractFileIdsFromAst,
 } from '@/utils/compositor/htmlAst';
 import { MarkdownGenerator } from '@/utils/compositor/nodesMarkdownGenerator';
+import { unwrapPlan } from '@/utils/compositor/unwrapPlan';
 import {
   hasButtonPayload,
   hasTagName,
@@ -71,7 +72,7 @@ import type {
 } from '@/types/compositorTypes';
 import type { NodeProps, WidgetProps } from '@/types/nodeProps';
 import type { CSSProperties } from 'react';
-import type { SelectionRange, SelectionStoreState } from '@/stores/selection';
+import type { SelectionRange } from '@/stores/selection';
 import type { CompositorProps } from '@/components/compositor/Compositor';
 
 // A private deep copy of one pane, every node below it and their child lists.
@@ -429,177 +430,121 @@ export class NodesContext {
     this.setClickedParentLayer(null);
   }
 
+  // Wraps the selected words in a link. Resolves with the link's id, or null
+  // when the selection cannot be wrapped (nothing changes then).
   public async wrapRangeInAnchor(
-    range: SelectionStoreState
+    range: SelectionRange
   ): Promise<string | null> {
-    if (
-      !range.startNodeId ||
-      !range.endNodeId ||
-      !range.lcaNodeId ||
-      !range.blockNodeId
-    ) {
+    const wrapper: FlatNode = {
+      id: `a-${ulid()}`,
+      nodeType: 'TagElement',
+      parentId: range.lcaNodeId,
+      tagName: 'a',
+      href: '#',
+      overrideClasses: {},
+    };
+    return this.wrapRange(range, () => wrapper);
+  }
+
+  /**
+   * Wraps the nodes of a word selection in a new element, as one undo step.
+   * The splits and the wrap are computed on copies of the maps and written
+   * only when every part succeeded: a selection that cannot be wrapped
+   * changes nothing and records nothing. Ids are made once, so a redo puts
+   * back the same nodes.
+   */
+  private wrapRange(
+    range: SelectionRange,
+    makeWrapper: (wrapped: FlatNode[]) => FlatNode
+  ): Promise<string | null> {
+    const { startNodeId, endNodeId, lcaNodeId, blockNodeId } = range;
+    if (!startNodeId || !endNodeId || !lcaNodeId || !blockNodeId) {
       return Promise.resolve(null);
     }
 
-    const paneNodeId = this.getClosestNodeTypeFromId(range.blockNodeId, 'Pane');
-    const originalPaneNode = cloneDeep(
-      this.allNodes.get().get(paneNodeId)
-    ) as PaneNode;
-    const paneSnapshot = this.snapshotPane(paneNodeId);
-    const wrapperNodeId = `a-${ulid()}`;
+    const allNodes = new Map(this.allNodes.get());
+    const parentNodes = new Map(this.parentNodes.get());
 
-    const redoLogic = (): string | null => {
-      if (!range.startNodeId || !range.endNodeId || !range.lcaNodeId)
-        return null;
+    // The first and the last node to wrap, after the splits.
+    let firstId: string | null;
+    let lastId: string | null;
+    if (startNodeId === endNodeId) {
+      const head = this._splitTextNode(
+        allNodes,
+        parentNodes,
+        endNodeId,
+        range.endCharOffset
+      ).left;
+      firstId = head
+        ? this._splitTextNode(
+            allNodes,
+            parentNodes,
+            head,
+            range.startCharOffset
+          ).right
+        : null;
+      lastId = firstId;
+    } else {
+      lastId = this._splitTextNode(
+        allNodes,
+        parentNodes,
+        endNodeId,
+        range.endCharOffset
+      ).left;
+      firstId = this._splitTextNode(
+        allNodes,
+        parentNodes,
+        startNodeId,
+        range.startCharOffset
+      ).right;
+    }
 
-      let startNodeToFind: string | null = null;
-      let endNodeToFind: string | null = null;
+    const siblings = parentNodes.get(lcaNodeId) || [];
+    const firstIndex = firstId ? siblings.indexOf(firstId) : -1;
+    const lastIndex = lastId ? siblings.indexOf(lastId) : -1;
+    if (firstIndex === -1 || lastIndex < firstIndex) {
+      return Promise.resolve(null);
+    }
 
-      if (range.startNodeId === range.endNodeId) {
-        const { left: nodeSplitAtEnd } = this._splitTextNode(
-          range.endNodeId,
-          range.endCharOffset
-        );
+    const wrappedIds = siblings.slice(firstIndex, lastIndex + 1);
+    const wrapped = wrappedIds.map((id) => allNodes.get(id) as FlatNode);
+    const wrapper = makeWrapper(wrapped);
+    allNodes.set(wrapper.id, wrapper);
+    for (const node of wrapped) {
+      allNodes.set(node.id, { ...node, parentId: wrapper.id });
+    }
+    parentNodes.set(wrapper.id, wrappedIds);
+    parentNodes.set(lcaNodeId, [
+      ...siblings.slice(0, firstIndex),
+      wrapper.id,
+      ...siblings.slice(lastIndex + 1),
+    ]);
 
-        const { right: middleNode } = this._splitTextNode(
-          nodeSplitAtEnd.id,
-          range.startCharOffset
-        );
-
-        if (!middleNode) {
-          console.error(
-            'wrapRangeInAnchor: Single-node split failed to create a middle node.'
-          );
-          return null;
-        }
-        startNodeToFind = middleNode.id;
-        endNodeToFind = middleNode.id;
-      } else {
-        const { left: endNodeAfterSplit } = this._splitTextNode(
-          range.endNodeId,
-          range.endCharOffset
-        );
-        endNodeToFind = endNodeAfterSplit.id;
-
-        const { right: startNodeAfterSplit } = this._splitTextNode(
-          range.startNodeId,
-          range.startCharOffset
-        );
-
-        if (!startNodeAfterSplit) {
-          console.error(
-            'wrapRangeInAnchor: Multi-node split failed to create a start node.'
-          );
-          return null;
-        }
-        startNodeToFind = startNodeAfterSplit.id;
-      }
-
-      const newAllNodes = new Map(this.allNodes.get());
-      const newParentNodes = new Map(this.parentNodes.get());
-      const parentChildren = newParentNodes.get(range.lcaNodeId!);
-
-      if (!parentChildren) {
-        console.error('wrapRangeInAnchor: Could not find parent children');
-        return null;
-      }
-
-      const startIndex = parentChildren.indexOf(startNodeToFind!);
-      const endIndex = parentChildren.indexOf(endNodeToFind!);
-
-      if (startIndex === -1 || endIndex === -1) {
-        console.error(
-          'wrapRangeInAnchor: Could not find split nodes in parent',
-          {
-            startIndex,
-            endIndex,
-            startNodeToFind,
-            endNodeToFind,
-          }
-        );
-        return null;
-      }
-
-      const actualStartIndex = Math.min(startIndex, endIndex);
-      const actualEndIndex = Math.max(startIndex, endIndex);
-
-      const newParentChildren = [...parentChildren];
-      const nodesToWrapIds = newParentChildren.slice(
-        actualStartIndex,
-        actualEndIndex + 1
-      );
-
-      if (nodesToWrapIds.length === 0) {
-        console.error('wrapRangeInAnchor: No nodes to wrap.');
-        return null;
-      }
-
-      const nodesToWrap = nodesToWrapIds
-        .map((id) => newAllNodes.get(id))
-        .filter((n): n is BaseNode => !!n);
-
-      const wrapperNode: FlatNode = {
-        id: wrapperNodeId,
-        nodeType: 'TagElement',
-        parentId: range.lcaNodeId,
-        tagName: 'a',
-        href: '#',
-        overrideClasses: {},
-      };
-      newAllNodes.set(wrapperNode.id, wrapperNode);
-
-      for (const node of nodesToWrap) {
-        newAllNodes.set(node.id, { ...node, parentId: wrapperNode.id });
-      }
-      newParentNodes.set(
-        wrapperNode.id,
-        nodesToWrap.map((node) => node.id)
-      );
-
-      newParentChildren.splice(
-        actualStartIndex,
-        nodesToWrapIds.length,
-        wrapperNode.id
-      );
-      newParentNodes.set(range.lcaNodeId!, newParentChildren);
-
-      this.allNodes.set(newAllNodes);
-      this.parentNodes.set(newParentNodes);
-
-      this.modifyNodes([{ ...originalPaneNode }], {
-        notify: false,
-        recordHistory: false,
-      });
-
-      this.notifyNode(range.blockNodeId!);
-      return wrapperNode.id;
-    };
-
-    const undoLogic = () => {
-      this.restorePane(paneSnapshot);
-
-      this.modifyNodes([originalPaneNode], {
-        notify: false,
-        recordHistory: false,
-      });
-      this.notifyNode(range.blockNodeId!);
-    };
-
-    const newAnchorId = redoLogic();
+    const paneId = this.getClosestNodeTypeFromId(blockNodeId, 'Pane');
+    const before = this.snapshotPane(paneId);
+    this.allNodes.set(allNodes);
+    this.parentNodes.set(parentNodes);
+    this.touchPanes([paneId]);
+    this.notifyNode(blockNodeId);
 
     if (!this.isTemplate.get()) {
-      if (VERBOSE_HISTORY)
-        console.log('[Nodes] Action: wrapRangeInAnchor', { range });
+      const after = this.snapshotPane(paneId);
+      if (VERBOSE_HISTORY) console.log('[Nodes] Action: wrapRange', { range });
       this.history.addPatch({
         op: PatchOp.REPLACE,
-        undo: undoLogic,
-        redo: redoLogic,
+        undo: (ctx) => {
+          ctx.restorePane(before);
+          ctx.touchPanes([paneId]);
+          ctx.notifyNode(blockNodeId);
+        },
+        redo: (ctx) => {
+          ctx.restorePane(after);
+          ctx.notifyNode(blockNodeId);
+        },
       });
     }
 
-    return new Promise((resolve) =>
-      setTimeout(() => resolve(newAnchorId), 310)
-    );
+    return new Promise((resolve) => setTimeout(() => resolve(wrapper.id), 310));
   }
 
   applyShellToPane(paneId: string, template: TemplatePane) {
@@ -756,182 +701,47 @@ export class NodesContext {
   }
 
   /**
-   * Splits a text node at a given character offset.
-   * This is a robust function that correctly handles splits at offset 0
-   * by creating an empty left node, and splits at the end by returning
-   * the original node as 'left' and null as 'right'.
-   *
-   * @param nodeId - The ID of the 'text' node to split.
-   * @param offset - The character offset at which to split.
-   * @returns An object containing the left and (optional) right node.
+   * Splits a text node in two at a character offset, in the given maps
+   * (copies the caller owns; nothing live is touched). The left part keeps
+   * the node's id and the right part is a new node after it. At offset 0 the
+   * whole node is the right part and at its end the whole node is the left
+   * part: no empty text node is made. A node that is not text gives neither.
    */
   private _splitTextNode(
+    allNodes: Map<string, BaseNode>,
+    parentNodes: Map<string, string[]>,
     nodeId: string,
     offset: number
-  ): { left: FlatNode; right: FlatNode | null } {
-    if (VERBOSE)
-      console.log(`%c[_splitTextNode] CALLED`, 'color: #f59e0b;', {
-        nodeId,
-        offset,
-      });
-
-    const allNodes = new Map(this.allNodes.get());
-    const parentNodes = new Map(this.parentNodes.get());
-    const originalNode = allNodes.get(nodeId) as FlatNode;
-
-    if (
-      !originalNode ||
-      originalNode.tagName !== 'text' ||
-      typeof originalNode.copy !== 'string' // Check for copy existence
-    ) {
-      console.warn('_splitTextNode: Invalid node or type.', {
-        nodeId,
-        offset,
-        originalNode,
-      });
-      return {
-        left: originalNode ? cloneDeep(originalNode) : originalNode,
-        right: null,
-      };
+  ): { left: string | null; right: string | null } {
+    const node = allNodes.get(nodeId) as FlatNode | undefined;
+    if (!node || node.tagName !== 'text' || typeof node.copy !== 'string') {
+      return { left: null, right: null };
     }
+    if (offset <= 0) return { left: null, right: nodeId };
+    if (offset >= node.copy.length) return { left: nodeId, right: null };
 
-    const text = originalNode.copy;
-
-    // Handle split at the end of the string (no-op)
-    if (offset >= text.length) {
-      console.warn(
-        `%c[_splitTextNode] OFFSET >= LENGTH DETECTED. Returning right: null`,
-        'color: #f59e0b;',
-        { nodeId, text, offset }
-      );
-      return { left: cloneDeep(originalNode), right: null };
-    }
-
-    // Handle split at the beginning of the string
-    if (offset === 0) {
-      if (VERBOSE)
-        console.log(
-          `%c[_splitTextNode] OFFSET 0 DETECTED. Creating empty left node.`,
-          'color: #f59e0b; font-weight: bold;',
-          { nodeId, text }
-        );
-
-      // Create a new empty node for the "left" half
-      const leftNode: FlatNode = {
-        id: ulid(),
-        nodeType: 'TagElement',
-        parentId: originalNode.parentId,
-        tagName: 'text',
-        copy: '', // Empty text
-      };
-      allNodes.set(leftNode.id, leftNode);
-
-      // The original node becomes the "right" half (handed out as a copy)
-      const rightNode = cloneDeep(originalNode);
-
-      // Insert the new empty node *before* the original node
-      const parentChildren = parentNodes.get(leftNode.parentId!)!;
-      if (!parentChildren) {
-        console.error(
-          '_splitTextNode (offset 0): Could not find parent children list for',
-          {
-            parentId: leftNode.parentId,
-          }
-        );
-        // We still return the nodes so the operation MIGHT succeed
-        return { left: leftNode, right: rightNode };
-      }
-
-      const nodeIndex = parentChildren.indexOf(rightNode.id);
-      const newParentChildren = [...parentChildren];
-
-      if (nodeIndex > -1) {
-        newParentChildren.splice(nodeIndex, 0, leftNode.id);
-      } else {
-        console.warn(
-          '_splitTextNode (offset 0): Could not find node in parent, prepending.',
-          {
-            nodeId: rightNode.id,
-            parentId: leftNode.parentId,
-          }
-        );
-        newParentChildren.unshift(leftNode.id);
-      }
-
-      parentNodes.set(leftNode.parentId!, newParentChildren);
-      this.allNodes.set(allNodes);
-      this.parentNodes.set(parentNodes);
-
-      // Return the new empty node as 'left' and the original node as 'right'
-      // This allows wrapRangeInSpan to find the original node as 'middleNode'
-      return { left: leftNode, right: rightNode };
-    }
-
-    // Standard split (offset > 0 and < text.length)
-    if (VERBOSE)
-      console.log(
-        `%c[_splitTextNode] Performing standard split...`,
-        'color: green;',
-        { text, offset }
-      );
-
-    const leftText = text.substring(0, offset);
-    const rightText = text.substring(offset);
-
-    // Modify the original node to become the 'left' node
-    const leftNode = cloneDeep(originalNode);
-    leftNode.copy = leftText;
-    allNodes.set(leftNode.id, leftNode);
-
-    // Create a new node for the 'right' half
-    const rightNode: FlatNode = {
+    const right: FlatNode = {
       id: ulid(),
       nodeType: 'TagElement',
-      parentId: leftNode.parentId,
+      parentId: node.parentId,
       tagName: 'text',
-      copy: rightText,
+      copy: node.copy.substring(offset),
     };
-    allNodes.set(rightNode.id, rightNode);
-
-    const parentChildren = parentNodes.get(leftNode.parentId!)!;
-    if (!parentChildren) {
-      console.error(
-        '_splitTextNode (standard): Could not find parent children list for',
-        {
-          parentId: leftNode.parentId,
-        }
-      );
-      return { left: leftNode, right: null };
-    }
-
-    const nodeIndex = parentChildren.indexOf(leftNode.id);
-    const newParentChildren = [...parentChildren];
-
-    if (nodeIndex > -1) {
-      // Insert the new 'right' node immediately after the 'left' node
-      newParentChildren.splice(nodeIndex + 1, 0, rightNode.id);
-    } else {
-      console.warn(
-        '_splitTextNode (standard): Could not find node in parent, appending.',
-        {
-          nodeId: leftNode.id,
-          parentId: leftNode.parentId,
-        }
-      );
-      newParentChildren.push(rightNode.id);
-    }
-
-    parentNodes.set(leftNode.parentId!, newParentChildren);
-
-    this.allNodes.set(allNodes);
-    this.parentNodes.set(parentNodes);
-
-    return { left: leftNode, right: rightNode };
+    allNodes.set(nodeId, {
+      ...node,
+      copy: node.copy.substring(0, offset),
+    } as FlatNode);
+    allNodes.set(right.id, right);
+    const siblings = parentNodes.get(node.parentId!) || [];
+    parentNodes.set(
+      node.parentId!,
+      insertAt(siblings, right.id, siblings.indexOf(nodeId) + 1)
+    );
+    return { left: nodeId, right: right.id };
   }
 
   /**
-   * Wraps a range of nodes (typically text nodes) inside a new formatting
-   * element, like a <span>. This is an atomic operation with history support.
+   * Wraps the selected words in a new formatting element, as one undo step.
    *
    * @param range - The selection range state.
    * @param tagName - The tag name for the wrapper element (e.g., 'span').
@@ -944,227 +754,23 @@ export class NodesContext {
     tagName: 'span',
     options?: { wordCarousel?: boolean }
   ): Promise<string | null> {
-    if (
-      !range.startNodeId ||
-      !range.endNodeId ||
-      !range.lcaNodeId ||
-      !range.blockNodeId
-    ) {
-      return Promise.resolve(null);
-    }
-
-    const paneNodeId = this.getClosestNodeTypeFromId(range.blockNodeId, 'Pane');
-    const originalPaneNode = cloneDeep(
-      this.allNodes.get().get(paneNodeId)
-    ) as PaneNode;
-    const paneSnapshot = this.snapshotPane(paneNodeId);
-    const wrapperNodeId = ulid();
-
-    const redoLogic = (): string | null => {
-      if (VERBOSE)
-        console.log(
-          '%c[wrapRangeInSpan] START',
-          'color: blue; font-weight: bold;',
-          {
-            range: cloneDeep(range),
-            lcaChildren_BEFORE: cloneDeep(
-              this.parentNodes.get().get(range.lcaNodeId!)
-            ),
-          }
-        );
-      if (!range.startNodeId || !range.endNodeId || !range.lcaNodeId)
-        return null;
-
-      let startNodeToFind: string | null = null;
-      let endNodeToFind: string | null = null;
-
-      if (range.startNodeId === range.endNodeId) {
-        // SINGLE-NODE SELECTION
-        const { left: nodeSplitAtEnd } = this._splitTextNode(
-          range.endNodeId,
-          range.endCharOffset
-        );
-
-        const { right: middleNode } = this._splitTextNode(
-          nodeSplitAtEnd.id,
-          range.startCharOffset
-        );
-
-        if (!middleNode) {
-          console.error(
-            'wrapRangeInSpan: Single-node split failed to create a middle node.'
-          );
-          return null;
-        }
-        startNodeToFind = middleNode.id;
-        endNodeToFind = middleNode.id;
-      } else {
-        // MULTI-NODE SELECTION
-        const { left: endNodeAfterSplit } = this._splitTextNode(
-          range.endNodeId,
-          range.endCharOffset
-        );
-        endNodeToFind = endNodeAfterSplit.id;
-
-        const { right: startNodeAfterSplit } = this._splitTextNode(
-          range.startNodeId,
-          range.startCharOffset
-        );
-
-        if (!startNodeAfterSplit) {
-          console.error(
-            'wrapRangeInSpan: Multi-node split failed to create a start node.'
-          );
-          return null;
-        }
-        startNodeToFind = startNodeAfterSplit.id;
-      }
-      if (VERBOSE)
-        console.log('%c[wrapRangeInSpan] SPLIT COMPLETE', 'color: blue;', {
-          startNodeToFind,
-          endNodeToFind,
-          lcaChildren_AFTER_SPLIT: cloneDeep(
-            this.parentNodes.get().get(range.lcaNodeId!)
-          ),
-        });
-
-      const newAllNodes = new Map(this.allNodes.get());
-      const newParentNodes = new Map(this.parentNodes.get());
-      const parentChildren = newParentNodes.get(range.lcaNodeId!);
-
-      if (!parentChildren) {
-        console.error('wrapRangeInSpan: Could not find parent children');
-        return null;
-      }
-
-      const startIndex = parentChildren.indexOf(startNodeToFind!);
-      const endIndex = parentChildren.indexOf(endNodeToFind!);
-
-      if (startIndex === -1 || endIndex === -1) {
-        console.error('wrapRangeInSpan: Could not find split nodes in parent', {
-          startIndex,
-          endIndex,
-          startNodeToFind,
-          endNodeToFind,
-        });
-        return null;
-      }
-
-      const actualStartIndex = Math.min(startIndex, endIndex);
-      const actualEndIndex = Math.max(startIndex, endIndex);
-
-      const newParentChildren = [...parentChildren];
-      const nodesToWrapIds = newParentChildren.slice(
-        actualStartIndex,
-        actualEndIndex + 1
-      );
-      if (VERBOSE)
-        console.log('%c[wrapRangeInSpan] INDEXES', 'color: blue;', {
-          startIndex,
-          endIndex,
-          actualStartIndex,
-          actualEndIndex,
-        });
-
-      if (nodesToWrapIds.length === 0) {
-        console.error('wrapRangeInSpan: No nodes to wrap.');
-        return null;
-      }
-      if (VERBOSE)
-        console.log('%c[wrapRangeInSpan] NODES TO WRAP', 'color: orange;', {
-          nodesToWrapIds: cloneDeep(nodesToWrapIds),
-        });
-
-      const nodesToWrap = nodesToWrapIds
-        .map((id) => newAllNodes.get(id))
-        .filter((n): n is BaseNode => !!n);
-
-      const wrapperNode: FlatNode = {
-        id: wrapperNodeId,
+    const wrapperId = ulid();
+    return this.wrapRange(range, (wrapped) => {
+      const wrapper: FlatNode = {
+        id: wrapperId,
         nodeType: 'TagElement',
         parentId: range.lcaNodeId,
-        tagName: tagName,
+        tagName,
       };
       if (options?.wordCarousel) {
-        const initialText = nodesToWrap
-          .map((node) => (node as FlatNode).copy || '')
-          .join('');
-        wrapperNode.wordCarouselPayload = {
+        const initialText = wrapped.map((node) => node.copy || '').join('');
+        wrapper.wordCarouselPayload = {
           words: initialText ? [initialText] : [],
           speed: 2,
         };
       }
-      newAllNodes.set(wrapperNode.id, wrapperNode);
-
-      for (const node of nodesToWrap) {
-        newAllNodes.set(node.id, { ...node, parentId: wrapperNode.id });
-      }
-      newParentNodes.set(
-        wrapperNode.id,
-        nodesToWrap.map((node) => node.id)
-      );
-
-      newParentChildren.splice(
-        actualStartIndex,
-        nodesToWrapIds.length,
-        wrapperNode.id
-      );
-      newParentNodes.set(range.lcaNodeId!, newParentChildren);
-
-      this.allNodes.set(newAllNodes);
-      this.parentNodes.set(newParentNodes);
-
-      this.modifyNodes([{ ...originalPaneNode }], {
-        notify: false,
-        recordHistory: false,
-      });
-      const lcaChildrenIds = newParentNodes.get(range.lcaNodeId!);
-      const finalLCAChildrenNodes = lcaChildrenIds
-        ? lcaChildrenIds.map((id) => newAllNodes.get(id))
-        : [];
-
-      const wrapperChildrenIds = newParentNodes.get(wrapperNodeId);
-      const finalWrapperChildrenNodes = wrapperChildrenIds
-        ? wrapperChildrenIds.map((id) => newAllNodes.get(id))
-        : [];
-
-      if (VERBOSE)
-        console.log(
-          '%c[wrapRangeInSpan] END (FINAL PAYLOAD)',
-          'color: green; font-weight: bold;',
-          {
-            wrapperNodeId,
-            lcaChildren_FINAL: finalLCAChildrenNodes,
-            wrapperChildren_FINAL: finalWrapperChildrenNodes,
-          }
-        );
-      this.notifyNode(range.blockNodeId!);
-      return wrapperNode.id;
-    };
-
-    const undoLogic = () => {
-      this.restorePane(paneSnapshot);
-
-      this.modifyNodes([originalPaneNode], {
-        notify: false,
-        recordHistory: false,
-      });
-      this.notifyNode(range.blockNodeId!);
-    };
-
-    const newSpanId = redoLogic();
-
-    if (!this.isTemplate.get()) {
-      if (VERBOSE_HISTORY)
-        console.log('[Nodes] Action: wrapRangeInSpan', { range, tagName });
-      this.history.addPatch({
-        op: PatchOp.REPLACE,
-        undo: undoLogic,
-        redo: redoLogic,
-      });
-    }
-
-    return new Promise((resolve) => setTimeout(() => resolve(newSpanId), 310));
+      return wrapper;
+    });
   }
 
   private clickTimer: number | null = null;
@@ -3205,191 +2811,99 @@ export class NodesContext {
   }
 
   /**
-   * "Unwraps" a formatting node (like <strong> or <em>), merging its text
-   * content with any adjacent text nodes.
-   * @param nodeId - The ID of the formatting node (e.g., the <strong> tag) to unwrap.
+   * "Remove formatting": takes a formatting node away and leaves everything
+   * it held (text, links, nested formatting) in its place, as one undo step.
+   * @param nodeId - The ID of the formatting node to unwrap.
    */
   unwrapNode(nodeId: string) {
-    const formatNode = this.allNodes.get().get(nodeId) as FlatNode;
-    if (!formatNode || !formatNode.parentId) {
-      console.warn('unwrapNode: Node or parentId not found.');
-      return;
-    }
-
-    const parentId = formatNode.parentId;
-    const parentNode = this.allNodes.get().get(parentId) as FlatNode;
-    if (!parentNode) {
-      console.warn('unwrapNode: Parent node not found.');
-      return;
-    }
-
-    // --- 1. Gather all node information for the operation ---
-
-    // Get the children of the formatting node (these are the nodes we want to keep)
-    const childrenToKeepIds = this.getChildNodeIDs(nodeId);
-    const childrenToKeepNodes = childrenToKeepIds
-      .map((id) => this.allNodes.get().get(id))
-      .filter((n): n is BaseNode => n !== undefined);
-
-    // Get the siblings of the formatting node
-    const parentChildrenIds = this.getChildNodeIDs(parentId);
-    const formatNodeIndex = parentChildrenIds.indexOf(nodeId);
-    if (formatNodeIndex === -1) {
-      console.warn('unwrapNode: Node not found in parent children list.');
-      return;
-    }
-
-    // Find adjacent siblings
-    const prevSiblingId =
-      formatNodeIndex > 0 ? parentChildrenIds[formatNodeIndex - 1] : null;
-    const nextSiblingId =
-      formatNodeIndex < parentChildrenIds.length - 1
-        ? parentChildrenIds[formatNodeIndex + 1]
-        : null;
-
-    const prevSibling = prevSiblingId
-      ? (this.allNodes.get().get(prevSiblingId) as FlatNode)
-      : null;
-    const nextSibling = nextSiblingId
-      ? (this.allNodes.get().get(nextSiblingId) as FlatNode)
-      : null;
-
-    // Check if siblings are 'text' nodes
-    const isPrevText =
-      prevSibling &&
-      prevSibling.nodeType === 'TagElement' &&
-      prevSibling.tagName === 'text';
-    const isNextText =
-      nextSibling &&
-      nextSibling.nodeType === 'TagElement' &&
-      nextSibling.tagName === 'text';
-
-    // Get the combined text content from the formatting node's children
-    const unwrappedText = childrenToKeepNodes
-      .map((n) => (n as FlatNode).copy || '')
-      .join('');
-
-    // --- 2. Prepare state snapshots for history ---
-    const paneNodeId = this.getClosestNodeTypeFromId(nodeId, 'Pane');
-    const originalPaneNode = cloneDeep(
-      this.allNodes.get().get(paneNodeId) as PaneNode
+    const plan = unwrapPlan(
+      this.allNodes.get(),
+      this.parentNodes.get(),
+      nodeId
     );
-    const paneSnapshot = this.snapshotPane(paneNodeId);
+    if (!plan) {
+      console.warn('unwrapNode: Node or parent not found.');
+      return;
+    }
 
-    // --- 3. Define the atomic "redo" (forward) operation ---
-    const applyUnwrap = () => {
-      const newAllNodes = new Map(this.allNodes.get());
-      const newParentNodes = new Map(this.parentNodes.get());
-      const newParentChildren = [...(newParentNodes.get(parentId) || [])];
+    const paneId = this.getClosestNodeTypeFromId(nodeId, 'Pane');
+    const before = this.snapshotPane(paneId);
 
-      const nodesToDelete = [formatNode, ...childrenToKeepNodes];
-      const nodesToModify: BaseNode[] = [];
-      const nodesToAdd: BaseNode[] = [];
-
-      let mergedText = unwrappedText;
-      let targetNode: FlatNode | null = null;
-
-      if (isPrevText && prevSibling) {
-        // --- Merge with PREVIOUS sibling ---
-        mergedText = (prevSibling.copy || '') + mergedText;
-        targetNode = cloneDeep(prevSibling);
-
-        if (isNextText && nextSibling) {
-          // --- Also merge with NEXT sibling (3-way merge) ---
-          mergedText += nextSibling.copy || '';
-          nodesToDelete.push(nextSibling);
-          // Remove nextSibling from parent's children list
-          const nextSiblingIndex = newParentChildren.indexOf(nextSiblingId!);
-          if (nextSiblingIndex > -1) {
-            newParentChildren.splice(nextSiblingIndex, 1);
-          }
-        }
-
-        targetNode.copy = mergedText;
-        nodesToModify.push(targetNode);
-      } else if (isNextText && nextSibling) {
-        // --- Merge with NEXT sibling only ---
-        mergedText = mergedText + (nextSibling.copy || '');
-        targetNode = cloneDeep(nextSibling);
-        targetNode.copy = mergedText;
-        nodesToModify.push(targetNode);
-      } else {
-        // --- No merge. Just insert unwrapped text as new node(s) ---
-        // For simplicity, we merge all children into a single new text node
-        const newTextNode: FlatNode = {
-          id: ulid(),
-          nodeType: 'TagElement',
-          parentId: parentId,
-          tagName: 'text',
-          copy: unwrappedText,
-        };
-        nodesToAdd.push(newTextNode);
-        // Add new text node to parent's children list
-        newParentChildren.splice(formatNodeIndex, 0, newTextNode.id);
-      }
-
-      // Apply deletions
-      for (const node of nodesToDelete) {
-        newAllNodes.delete(node.id);
-        const childIndex = newParentChildren.indexOf(node.id);
-        if (childIndex > -1) {
-          newParentChildren.splice(childIndex, 1);
-        }
-        // Remove from parentNodes map if it's a parent itself (unlikely for text)
-        newParentNodes.delete(node.id);
-      }
-
-      // Apply modifications
-      for (const node of nodesToModify) {
-        newAllNodes.set(node.id, node);
-      }
-
-      // Apply additions
-      for (const node of nodesToAdd) {
-        newAllNodes.set(node.id, node);
-      }
-
-      // Update the parent's children array in the map
-      newParentNodes.set(parentId, newParentChildren);
-
-      // Set the new state
-      this.allNodes.set(newAllNodes);
-      this.parentNodes.set(newParentNodes);
-
-      // Mark pane as dirty
-      this.modifyNodes([{ ...originalPaneNode }], {
-        notify: false,
-        recordHistory: false,
-      });
-
-      this.notifyNode(`root`);
-    };
-
-    // --- 4. Define the atomic "undo" (backward) operation ---
-    const applyRewrap = () => {
-      // Put the pane back as it was
-      this.restorePane(paneSnapshot);
-
-      // Restore original pane state
-      this.modifyNodes([originalPaneNode], {
-        notify: false,
-        recordHistory: false,
-      });
-
-      this.notifyNode(`root`);
-    };
-
-    // --- 5. Execute the operation and add to history ---
-    applyUnwrap();
+    const allNodes = new Map(this.allNodes.get());
+    const parentNodes = new Map(this.parentNodes.get());
+    for (const id of plan.remove) {
+      allNodes.delete(id);
+      parentNodes.delete(id);
+    }
+    for (const node of plan.set) {
+      allNodes.set(node.id, node);
+    }
+    parentNodes.set(plan.parentId, plan.children);
+    this.allNodes.set(allNodes);
+    this.parentNodes.set(parentNodes);
+    this.touchPanes([paneId]);
+    this.notifyNode(`root`);
 
     if (!this.isTemplate.get()) {
+      const after = this.snapshotPane(paneId);
       if (VERBOSE_HISTORY)
         console.log('[Nodes] Action: unwrapNode', { nodeId });
       this.history.addPatch({
-        op: PatchOp.REPLACE, // Using REPLACE as it's a complex operation
-        undo: () => applyRewrap(),
-        redo: () => applyUnwrap(),
+        op: PatchOp.REPLACE,
+        undo: (ctx) => {
+          ctx.restorePane(before);
+          ctx.touchPanes([paneId]);
+          ctx.notifyNode(`root`);
+        },
+        redo: (ctx) => {
+          ctx.restorePane(after);
+          ctx.notifyNode(`root`);
+        },
       });
+    }
+  }
+
+  /**
+   * A block's text as committed from the editor: its children are replaced by
+   * the parsed nodes, in one undo step. A second commit on the same block
+   * within two seconds joins that step (the patch's key).
+   */
+  replaceBlockChildren(nodeId: string, newNodes: FlatNode[]) {
+    const block = this.allNodes.get().get(nodeId) as FlatNode | undefined;
+    if (!block) return;
+    const paneId = this.getClosestNodeTypeFromId(nodeId, 'Pane');
+    // A placeholder that got text is a block like any other.
+    const committed: FlatNode = block.isPlaceholder
+      ? { ...block, isPlaceholder: false }
+      : block;
+    const install = (
+      ctx: NodesContext,
+      children: BaseNode[],
+      self: FlatNode
+    ) => {
+      ctx.deleteChildren(nodeId);
+      ctx.addNodes(children);
+      if (ctx.allNodes.get().get(nodeId) !== self) {
+        const allNodes = new Map(ctx.allNodes.get());
+        allNodes.set(nodeId, self);
+        ctx.allNodes.set(allNodes);
+      }
+      ctx.touchPanes([paneId]);
+    };
+
+    // The children as deleteChildren lists them: each parent before its own.
+    const originalChildren = this.getNodesRecursively(block).reverse().slice(1);
+    install(this, newNodes, committed);
+
+    if (!this.isTemplate.get()) {
+      this.history.addPatch(
+        {
+          op: PatchOp.REPLACE,
+          undo: (ctx) => install(ctx, originalChildren, block),
+          redo: (ctx) => install(ctx, newNodes, committed),
+        },
+        { key: `text:${nodeId}` }
+      );
     }
   }
 

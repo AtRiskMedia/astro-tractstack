@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getCtx } from '@/stores/nodes';
 import { settingsPanelStore } from '@/stores/storykeep';
-import { processRichTextToNodes } from '@/utils/compositor/nodesHelper';
+import { ulid } from 'ulid';
 import type { FlatNode } from '@/types/compositorTypes';
 
 interface StyleWordCarouselPanelProps {
@@ -49,17 +49,17 @@ const StyleWordCarouselPanel = ({ node }: StyleWordCarouselPanelProps) => {
         .join('');
 
       if (currentText !== firstWord) {
+        // The carousel's text is its first word, exactly as typed.
         ctx.deleteChildren(node.id);
-        // Use processRichTextToNodes to generate proper text nodes compatible with the compositor
-        const newNodes = processRichTextToNodes(
-          firstWord,
-          node.id,
-          [],
-          () => {}
-        );
-        if (newNodes.length > 0) {
-          ctx.addNodes(newNodes);
-        }
+        ctx.addNodes([
+          {
+            id: ulid(),
+            nodeType: 'TagElement',
+            tagName: 'text',
+            parentId: node.id,
+            copy: firstWord,
+          } as FlatNode,
+        ]);
       }
     }
 

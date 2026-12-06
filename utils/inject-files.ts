@@ -710,6 +710,18 @@ export async function injectTemplateFiles(
       dest: 'src/utils/compositor/nodesHelper.ts',
     },
     {
+      src: resolve('../templates/src/utils/compositor/unwrapPlan.ts'),
+      dest: 'src/utils/compositor/unwrapPlan.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/textShortcuts.ts'),
+      dest: 'src/utils/compositor/textShortcuts.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/selectionRange.ts'),
+      dest: 'src/utils/compositor/selectionRange.ts',
+    },
+    {
       src: resolve('../templates/src/utils/compositor/allowInsert.ts'),
       dest: 'src/utils/compositor/allowInsert.ts',
     },

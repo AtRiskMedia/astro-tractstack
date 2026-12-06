@@ -23,12 +23,9 @@ import {
 import { getCtx, ROOT_NODE_NAME, type NodesContext } from '@/stores/nodes';
 import { resolveCollisions, stopLoadingAnimation } from '@/utils/helpers';
 import { Node } from './Node';
+import { orderSelection } from '@/utils/compositor/selectionRange';
 import { ARTPACKS } from '@/constants/brandThemes';
-import {
-  selectionStore,
-  resetSelectionStore,
-  type SelectionStoreState,
-} from '@/stores/selection';
+import { selectionStore, resetSelectionStore } from '@/stores/selection';
 import type { LoadData } from '@/types/compositorTypes';
 import type {
   Theme,
@@ -178,17 +175,32 @@ export const Compositor = (props: CompositorProps) => {
         return;
       }
 
-      const endNodeId = textNodeElement.getAttribute(
+      const hoveredNodeId = textNodeElement.getAttribute(
         'data-parent-text-node-id'
       );
-      const endCharOffset = parseInt(
-        textNodeElement.getAttribute('data-end-char-offset') || '0',
-        10
-      );
-
-      if (endNodeId) {
-        selectionStore.setKey('endNodeId', endNodeId);
-        selectionStore.setKey('endCharOffset', endCharOffset);
+      if (hoveredNodeId) {
+        // Whichever way the pointer moved, the range runs from the earlier
+        // word's start to the later word's end.
+        const origin = selectionOrigin.current;
+        const offset = (name: string) =>
+          parseInt(textNodeElement.getAttribute(name) || '0', 10);
+        const ordered = orderSelection(
+          getCtx(props).getChildNodeIDs(origin.lcaNodeId),
+          {
+            nodeId: origin.startNodeId,
+            start: origin.startCharOffset,
+            end: origin.endCharOffset,
+          },
+          {
+            nodeId: hoveredNodeId,
+            start: offset('data-start-char-offset'),
+            end: offset('data-end-char-offset'),
+          }
+        );
+        selectionStore.setKey('startNodeId', ordered.startNodeId);
+        selectionStore.setKey('startCharOffset', ordered.startCharOffset);
+        selectionStore.setKey('endNodeId', ordered.endNodeId);
+        selectionStore.setKey('endCharOffset', ordered.endCharOffset);
       }
     }
   };
@@ -419,19 +431,14 @@ export const Compositor = (props: CompositorProps) => {
 
       if ($selection.pendingAction === 'link') {
         if (VERBOSE) console.log(LOG_PREFIX + 'useEffect acting on: link');
-        const newAnchorNodeId = await ctx.wrapRangeInAnchor(
-          range as SelectionStoreState
-        );
+        const newAnchorNodeId = await ctx.wrapRangeInAnchor(range);
         if (newAnchorNodeId) {
           ctx.handleInsertSignal('a', newAnchorNodeId);
         }
         resetSelectionStore();
       } else if ($selection.pendingAction === 'style') {
         if (VERBOSE) console.log(LOG_PREFIX + 'useEffect acting on: style');
-        const newSpanNodeId = await ctx.wrapRangeInSpan(
-          range as SelectionStoreState,
-          'span'
-        );
+        const newSpanNodeId = await ctx.wrapRangeInSpan(range, 'span');
         if (newSpanNodeId) {
           ctx.toolModeValStore.set({ value: 'text' });
           ctx.toolAddModeStore.set({ value: 'p' });
@@ -446,11 +453,9 @@ export const Compositor = (props: CompositorProps) => {
         if (VERBOSE) console.log(LOG_PREFIX + 'useEffect acting on: carousel');
         // The span is made as a carousel of the selected text in one
         // history step.
-        const newSpanNodeId = await ctx.wrapRangeInSpan(
-          range as SelectionStoreState,
-          'span',
-          { wordCarousel: true }
-        );
+        const newSpanNodeId = await ctx.wrapRangeInSpan(range, 'span', {
+          wordCarousel: true,
+        });
 
         if (newSpanNodeId) {
           settingsPanelStore.set({
