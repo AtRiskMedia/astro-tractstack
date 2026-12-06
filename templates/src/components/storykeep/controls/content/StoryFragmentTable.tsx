@@ -7,7 +7,7 @@ import {
   orphanAnalysisStore,
   loadOrphanAnalysis,
 } from '@/stores/orphanAnalysis';
-import { TractStackAPI } from '@/utils/api';
+import { TractStackAPI, apiErrorMessage } from '@/utils/api';
 import UsageCell from '../UsageCell';
 import type { FullContentMapItem } from '@/types/tractstack';
 
@@ -142,15 +142,16 @@ const StoryFragmentTable = ({
       const api = new TractStackAPI(
         window.TRACTSTACK_CONFIG?.tenantId || 'default'
       );
-      await api.request(`/api/v1/nodes/storyfragments/${id}`, {
+      const response = await api.request(`/api/v1/nodes/storyfragments/${id}`, {
         method: 'DELETE',
       });
+      if (!response.success) {
+        alert(apiErrorMessage(response, 'Failed to delete story fragment'));
+        return;
+      }
 
       // Reload the page to refresh the data
       window.location.reload();
-    } catch (error) {
-      console.error('Delete failed:', error);
-      alert('Failed to delete story fragment. Please try again.');
     } finally {
       setIsLoading(false);
     }

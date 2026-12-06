@@ -121,7 +121,7 @@ export default function BeliefTable({
       onRefresh();
     } catch (error) {
       console.error('Delete failed:', error);
-      alert('Failed to delete belief. Please try again.');
+      alert(error instanceof Error ? error.message : 'Failed to delete belief');
     } finally {
       setIsDeleting(null);
     }
