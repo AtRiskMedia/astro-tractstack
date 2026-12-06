@@ -72,6 +72,15 @@ const GOOGLE_RETURN_ERRORS: Record<string, string> = {
   invalid_callback:
     'Google returned without a sign-in, so nothing was connected. Click Connect again.',
 };
+// The sections whose setup needs keys only the main admin may change.
+const MAIN_ONLY_SETUP = new Set([
+  'aai',
+  'bunny',
+  'shopify',
+  'resend',
+  'google',
+]);
+
 export default function APIConfigSection({
   formState,
   status,
@@ -489,12 +498,16 @@ export default function APIConfigSection({
   // Opens the section where a module is connected and scrolls to it. Calendar and
   // YouTube have no section until the Google OAuth client is saved, so before that
   // they lead to the client's section.
+  // A non-main admin is only taken to a section the main admin must set up: its
+  // inputs are the main admin's, so it is not opened for them.
   const openModuleSection = (module: ModuleId) => {
     const key =
       (module === 'calendar' || module === 'youtube') && !googleClientSaved
         ? 'google'
         : module;
-    setSectionOpen(key, true);
+    if (isMain || !MAIN_ONLY_SETUP.has(key)) {
+      setSectionOpen(key, true);
+    }
     setScrollTargetId(sectionElementId(key));
   };
 
@@ -716,12 +729,20 @@ export default function APIConfigSection({
               {renderStatusBadge(aaiConfigured)}
             </div>
             {!sectionSet.aai && (
-              <BooleanToggle
-                label="Set up AssemblyAI"
-                size="sm"
-                value={isSectionOpen('aai')}
-                onChange={(value) => setSectionOpen('aai', value)}
-              />
+              <>
+                <BooleanToggle
+                  label="Set up AssemblyAI"
+                  size="sm"
+                  value={isSectionOpen('aai')}
+                  onChange={(value) => setSectionOpen('aai', value)}
+                  disabled={!isMain}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+              </>
             )}
             {isSectionOpen('aai') && (
               <>
@@ -735,8 +756,14 @@ export default function APIConfigSection({
                       ? '••••••••••••••••'
                       : 'Enter AssemblyAI API key'
                   }
+                  disabled={!isMain}
                   error={errors.aaiApiKey}
                 />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
                 <p className="mt-2 text-xs text-gray-500">
                   {aaiConfigured
                     ? 'Leave blank to keep existing key.'
@@ -758,12 +785,20 @@ export default function APIConfigSection({
               {renderStatusBadge(bunnyKeyConfigured && bunnyLibraryConfigured)}
             </div>
             {!sectionSet.bunny && (
-              <BooleanToggle
-                label="Set up Bunny Stream"
-                size="sm"
-                value={isSectionOpen('bunny')}
-                onChange={(value) => setSectionOpen('bunny', value)}
-              />
+              <>
+                <BooleanToggle
+                  label="Set up Bunny Stream"
+                  size="sm"
+                  value={isSectionOpen('bunny')}
+                  onChange={(value) => setSectionOpen('bunny', value)}
+                  disabled={!isMain}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+              </>
             )}
             {isSectionOpen('bunny') && (
               <>
@@ -779,8 +814,14 @@ export default function APIConfigSection({
                           ? '••••••••••••••••'
                           : 'Enter Bunny account API key'
                       }
+                      disabled={!isMain}
                       error={errors.bunnyApiKey}
                     />
+                    {!isMain && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        Only the main admin can change this.
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-gray-500">
                       {bunnyKeyConfigured ? (
                         'Leave blank to keep existing key.'
@@ -823,8 +864,14 @@ export default function APIConfigSection({
                           onChange={handleBunnyLibraryChange}
                           options={bunnyLibraryOptions}
                           placeholder="Select a video library"
+                          disabled={!isMain}
                           error={errors.bunnyLibraryId}
                         />
+                      )}
+                      {!isMain && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          Only the main admin can change this.
+                        </p>
                       )}
                       {bunnyLibrariesError && (
                         <p className="mt-1 text-xs text-red-600">
@@ -1072,12 +1119,20 @@ export default function APIConfigSection({
               )}
             </div>
             {!sectionSet.shopify && (
-              <BooleanToggle
-                label="Set up Shopify"
-                size="sm"
-                value={isSectionOpen('shopify')}
-                onChange={(value) => setSectionOpen('shopify', value)}
-              />
+              <>
+                <BooleanToggle
+                  label="Set up Shopify"
+                  size="sm"
+                  value={isSectionOpen('shopify')}
+                  onChange={(value) => setSectionOpen('shopify', value)}
+                  disabled={!isMain}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+              </>
             )}
             {isSectionOpen('shopify') && (
               <>
@@ -1094,8 +1149,14 @@ export default function APIConfigSection({
                           ? 'your-shop.myshopify.com'
                           : 'your-shop.myshopify.com'
                       }
+                      disabled={!isMain}
                       error={errors.shopifyStoreDomain}
                     />
+                    {!isMain && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        Only the main admin can change this.
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-gray-500">
                       {shopifyDomainConfigured
                         ? 'Leave blank to keep existing.'
@@ -1149,8 +1210,14 @@ export default function APIConfigSection({
                           ? '••••••••••••••••'
                           : 'shpat_...'
                       }
+                      disabled={!isMain}
                       error={errors.shopifyStorefrontToken}
                     />
+                    {!isMain && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        Only the main admin can change this.
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-gray-500">
                       {shopifyStorefrontConfigured
                         ? 'Leave blank to keep existing.'
@@ -1171,8 +1238,14 @@ export default function APIConfigSection({
                           ? '••••••••••••••••'
                           : 'shpss_...'
                       }
+                      disabled={!isMain}
                       error={errors.shopifyApiSecret}
                     />
+                    {!isMain && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        Only the main admin can change this.
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-gray-500">
                       {shopifySecretConfigured
                         ? 'Leave blank to keep existing.'
@@ -1227,12 +1300,20 @@ export default function APIConfigSection({
               {renderStatusBadge(resendConfigured)}
             </div>
             {!sectionSet.resend && (
-              <BooleanToggle
-                label="Set up Resend"
-                size="sm"
-                value={isSectionOpen('resend')}
-                onChange={(value) => setSectionOpen('resend', value)}
-              />
+              <>
+                <BooleanToggle
+                  label="Set up Resend"
+                  size="sm"
+                  value={isSectionOpen('resend')}
+                  onChange={(value) => setSectionOpen('resend', value)}
+                  disabled={!isMain}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+              </>
             )}
             {isSectionOpen('resend') && (
               <>
@@ -1250,8 +1331,14 @@ export default function APIConfigSection({
                   placeholder={
                     resendKeyConfigured ? '••••••••••••••••' : 're_...'
                   }
+                  disabled={!isMain}
                   error={errors.resendApiKey}
                 />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
                 <p className="mt-2 text-xs text-gray-500">
                   {resendKeyConfigured
                     ? 'Leave blank to keep existing key.'
@@ -1304,12 +1391,20 @@ export default function APIConfigSection({
               )}
             </div>
             {!sectionSet.google && (
-              <BooleanToggle
-                label="Set up a Google OAuth client"
-                size="sm"
-                value={isSectionOpen('google')}
-                onChange={(value) => setSectionOpen('google', value)}
-              />
+              <>
+                <BooleanToggle
+                  label="Set up a Google OAuth client"
+                  size="sm"
+                  value={isSectionOpen('google')}
+                  onChange={(value) => setSectionOpen('google', value)}
+                  disabled={!isMain}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+              </>
             )}
             {isSectionOpen('google') && (
               <>
@@ -1331,7 +1426,13 @@ export default function APIConfigSection({
                         ? '••••••••••••••••'
                         : 'Enter Google OAuth client ID'
                     }
+                    disabled={!isMain}
                   />
+                  {!isMain && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Only the main admin can change this.
+                    </p>
+                  )}
                   <StringInput
                     label="Google OAuth Client Secret"
                     value={state.googleOauthClientSecret}
@@ -1344,7 +1445,13 @@ export default function APIConfigSection({
                         ? '••••••••••••••••'
                         : 'Enter Google OAuth client secret'
                     }
+                    disabled={!isMain}
                   />
+                  {!isMain && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Only the main admin can change this.
+                    </p>
+                  )}
                   {!googleClientSaved && (
                     <div className="rounded-md border border-gray-200 bg-gray-50 p-4 text-xs text-gray-700">
                       <p className="font-bold text-gray-900">

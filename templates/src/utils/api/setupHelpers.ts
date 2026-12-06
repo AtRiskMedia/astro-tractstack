@@ -70,6 +70,10 @@ export function setupStateIntercept(
   return newState;
 }
 
+// The server's rule for a Turso database URL (tractstack-go tenant.ValidateTursoURL):
+// libsql or https, a host ending in .turso.io, no port, user, path, query or fragment.
+const TURSO_DATABASE_URL = /^(libsql|https):\/\/([a-z0-9-]+\.)+turso\.io\/?$/i;
+
 export function validateSetup(state: SetupWizardState): Record<string, string> {
   if (VERBOSE)
     console.log('[validateSetup] Starting validation for state:', state);
@@ -95,9 +99,9 @@ export function validateSetup(state: SetupWizardState): Record<string, string> {
   if (state.tursoEnabled) {
     if (!state.tursoDatabaseURL.trim()) {
       errors.tursoDatabaseURL = 'Turso Database URL is required';
-    } else if (!state.tursoDatabaseURL.startsWith('libsql://')) {
+    } else if (!TURSO_DATABASE_URL.test(state.tursoDatabaseURL.trim())) {
       errors.tursoDatabaseURL =
-        'Turso Database URL must start with "libsql://"';
+        'The database URL must look like libsql://<name>.turso.io';
     }
 
     if (!state.tursoAuthToken.trim()) {

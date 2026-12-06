@@ -4,7 +4,6 @@ import {
   convertToLocalState as convertAdvancedToLocalState,
   convertToBackendFormat,
   validateAdvancedConfig,
-  advancedStateIntercept,
 } from '@/utils/api/advancedHelpers';
 import {
   convertToLocalState as convertBrandToLocalState,
@@ -92,7 +91,6 @@ export default function StoryKeepDashboard_Advanced({
   const formState = useFormState<AdvancedConfigState>({
     initialData: convertAdvancedToLocalState(status),
     validator: validateAdvancedForm,
-    interceptor: advancedStateIntercept,
     onSave: async (state: AdvancedConfigState) => {
       const backendPayload = convertToBackendFormat(state);
       await saveAdvancedConfig(tenantId, backendPayload);
@@ -223,11 +221,7 @@ export default function StoryKeepDashboard_Advanced({
 
       <div className="space-y-8">
         <DatabaseStatusSection />
-        <AuthConfigSection
-          formState={formState}
-          status={status}
-          isMain={isMain}
-        />
+        <AuthConfigSection />
         <SiteUserManagementSection
           isMain={isMain}
           currentSub={currentSub}

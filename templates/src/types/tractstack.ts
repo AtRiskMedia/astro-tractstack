@@ -305,7 +305,6 @@ export interface AdminAccount {
 export interface AdvancedConfigStatus {
   tursoConfigured: boolean;
   tursoTokenSet: boolean;
-  adminPasswordSet: boolean;
   aaiAPIKeySet: boolean;
   tursoEnabled: boolean;
   shopifyStorefrontTokenSet: boolean;
@@ -351,9 +350,6 @@ export interface YouTubeChannelStatus {
 }
 
 export interface AdvancedConfigState {
-  tursoUrl: string;
-  tursoToken: string;
-  adminPassword: string;
   aaiApiKey: string;
   shopifyStorefrontToken: string;
   shopifyAdminApiKey: string;
@@ -376,9 +372,6 @@ export interface AdvancedConfigState {
 }
 
 export interface AdvancedConfigUpdateRequest {
-  TURSO_DATABASE_URL?: string;
-  TURSO_AUTH_TOKEN?: string;
-  ADMIN_PASSWORD?: string;
   AAI_API_KEY?: string;
   HOME_SLUG?: string;
   TRACTSTACK_HOME_SLUG?: string;
