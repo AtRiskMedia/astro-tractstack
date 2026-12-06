@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { useStore } from '@nanostores/react';
-import { cartStore, addQueue, type CartAction } from '@/stores/commerce';
+import { addQueue, type CartAction } from '@/stores/commerce';
 import { collectServiceGids } from '@/components/shopify/shopifyHelpers';
 import {
   isResourceOffered,
@@ -38,8 +37,6 @@ interface ProductCardProps {
 }
 
 function ProductCard({ resource, allServices }: ProductCardProps) {
-  const cart = useStore(cartStore);
-
   const serviceBoundSlug = resource.optionsPayload?.serviceBound as
     | string
     | undefined;

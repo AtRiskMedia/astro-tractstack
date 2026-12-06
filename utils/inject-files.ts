@@ -2883,12 +2883,12 @@ export async function injectTemplateFiles(
       dest: 'src/components/codehooks/YouTubeVideoGrid.tsx',
     },
     {
-      src: resolve('../templates/src/components/codehooks/YouTubeSingle.tsx'),
-      dest: 'src/components/codehooks/YouTubeSingle.tsx',
+      src: resolve('../templates/src/components/codehooks/YouTubeSingle.astro'),
+      dest: 'src/components/codehooks/YouTubeSingle.astro',
     },
     {
-      src: resolve('../templates/src/components/codehooks/YouTubeLatest.tsx'),
-      dest: 'src/components/codehooks/YouTubeLatest.tsx',
+      src: resolve('../templates/src/components/codehooks/YouTubeLatest.astro'),
+      dest: 'src/components/codehooks/YouTubeLatest.astro',
     },
     {
       src: resolve('../templates/src/components/codehooks/YouTubeLive.tsx'),

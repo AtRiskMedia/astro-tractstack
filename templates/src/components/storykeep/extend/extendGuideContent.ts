@@ -83,7 +83,7 @@ The server-side fetch sends no visitor cookies, so a blade cannot read the visit
 
 ## Rendering
 - Output HTML for the pane only — no <html>, <head>, Layout or global styles.
-- Kind "astro" renders static Astro. Kind "astro+jsx" mounts a React island from src/custom with client:load or client:only="react".
+- Kind "astro" renders static Astro. Kind "astro+jsx" mounts a React island from src/custom with client:visible, or with client:load when it must run before it is seen (for example one that keeps asking the server). The component must render on the server: read window, document and localStorage only in an effect or a handler, so the pane's content is in the page from the start and nothing jumps when its script loads.
 - Pane visibility follows the pane's belief rules: a codehook pane stays hidden until its belief conditions show it.
 
 ## Publish

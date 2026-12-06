@@ -1,6 +1,11 @@
 import { useStore } from '@nanostores/react';
 import { Switch } from '@ark-ui/react/switch';
-import { cartStore, addQueue, type CartAction } from '@/stores/commerce';
+import {
+  cartStore,
+  addQueue,
+  type CartAction,
+  type CartItemState,
+} from '@/stores/commerce';
 import {
   getCartItemKey,
   isResourceOffered,
@@ -25,12 +30,18 @@ interface Props {
 
 const HEX_BG_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
+// The server has no cart, so the list is first drawn with none selected, on the
+// server and in the browser alike; the visitor's stored cart is applied right
+// after.
+const NO_CART: Record<string, CartItemState> = {};
+const noCart = () => NO_CART;
+
 export default function ServiceList({
   resources = [],
   features,
   options,
 }: Props) {
-  const cart = useStore(cartStore);
+  const cart = useStore(cartStore, { ssr: noCart });
 
   const products = resources.filter((r) => r.categorySlug === 'product');
   let services = resources.filter((r) => r.categorySlug === 'service');
@@ -66,7 +77,8 @@ export default function ServiceList({
   const displayServices = services
     .filter((s) => !boundServiceSlugs.has(s.slug))
     .filter((s) => isResourceOffered(s, resources, features))
-    .sort((a, b) => a.title.localeCompare(b.title));
+    // A fixed locale: the server and every browser sort alike.
+    .sort((a, b) => a.title.localeCompare(b.title, 'en'));
 
   const handleCheckedChange = (resource: ResourceNode, checked: boolean) => {
     const actionType = checked ? 'add' : 'remove';

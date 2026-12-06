@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
 import { formatVideoLength } from '@/constants/bunnyVideo';
-import { formatYouTubeDate } from '@/constants/youtubeVideo';
+import { formatYouTubeDate, youtubeDateISO } from '@/constants/youtubeVideo';
 import YouTubeEmbed from '@/components/codehooks/YouTubeEmbed';
 import {
   parseCodeHookOptionsJSON,
@@ -88,8 +88,10 @@ export default function YouTubeVideoGrid({
             />
             <h3 style={titleStyle}>{video.title}</h3>
             <p style={metaStyle}>
-              {formatYouTubeDate(video.publishedAt)} ·{' '}
-              {formatVideoLength(video.durationSeconds)}
+              <time dateTime={youtubeDateISO(video.publishedAt)}>
+                {formatYouTubeDate(video.publishedAt)}
+              </time>{' '}
+              · {formatVideoLength(video.durationSeconds)}
             </p>
           </div>
         ))}

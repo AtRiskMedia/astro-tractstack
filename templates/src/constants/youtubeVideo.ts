@@ -92,11 +92,19 @@ export const YOUTUBE_EMBEDDING_HINT =
 export function formatYouTubeDate(seconds: unknown): string {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0)
     return '-';
-  return new Date(seconds * 1000).toLocaleDateString(undefined, {
+  return new Date(seconds * 1000).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone: 'UTC',
   });
+}
+
+// The same date for a <time datetime> attribute.
+export function youtubeDateISO(seconds: unknown): string | undefined {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0)
+    return undefined;
+  return new Date(seconds * 1000).toISOString().slice(0, 10);
 }
 
 // The badges a video row shows, in YouTube's own words.

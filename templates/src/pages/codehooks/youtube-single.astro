@@ -1,6 +1,6 @@
 ---
 export const partial = true;
-import YouTubeSingle from '@/components/codehooks/YouTubeSingle';
+import YouTubeSingle from '@/components/codehooks/YouTubeSingle.astro';
 import {
   parseCodeHookBladeContext,
   resolveCodeHookResources,
@@ -20,11 +20,6 @@ const resources = youtubeViews
 
 {
   youtubeViews && (
-    <YouTubeSingle
-      options={options}
-      resources={resources}
-      paneId={paneId}
-      client:only="react"
-    />
+    <YouTubeSingle options={options} resources={resources} paneId={paneId} />
   )
 }

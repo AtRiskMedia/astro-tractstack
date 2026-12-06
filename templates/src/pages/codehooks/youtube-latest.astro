@@ -1,6 +1,6 @@
 ---
 export const partial = true;
-import YouTubeLatest from '@/components/codehooks/YouTubeLatest';
+import YouTubeLatest from '@/components/codehooks/YouTubeLatest.astro';
 import {
   parseCodeHookBladeContext,
   resolveCodeHookResources,
@@ -20,11 +20,6 @@ const resources = youtubeViews
 
 {
   youtubeViews && (
-    <YouTubeLatest
-      options={options}
-      resources={resources}
-      paneId={paneId}
-      client:only="react"
-    />
+    <YouTubeLatest options={options} resources={resources} paneId={paneId} />
   )
 }
