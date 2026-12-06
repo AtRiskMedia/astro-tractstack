@@ -3,7 +3,12 @@ import Layout from '@/layouts/Layout.astro';
 import StoryKeepBackdrop from '@/components/storykeep/StoryKeepBackdrop.astro';
 import StoryKeepDashboard from '@/components/storykeep/Dashboard';
 import StoryKeepDashboard_Transcripts from '@/components/storykeep/Dashboard_Transcripts';
-import { requireAdminOrEditor, isAuthenticated, isAdmin } from '@/utils/auth';
+import {
+  requireAdminOrEditor,
+  isAuthenticated,
+  isAdmin,
+  getCurrentUser,
+} from '@/utils/auth';
 import { getFullContentMap } from '@/stores/analytics';
 import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { preHealthCheck } from '@/utils/backend';
@@ -34,6 +39,9 @@ if (!brandConfig.FEATURE_VIDEO) {
 const userIsAuthenticated = isAuthenticated(Astro);
 const userIsAdmin = isAdmin(Astro);
 const role = userIsAdmin ? 'admin' : userIsAuthenticated ? 'editor' : null;
+// Signed in (checked above): the video page wizard's save asks this account to
+// sign in again if its session has expired.
+const username = getCurrentUser(Astro)!.username;
 
 const initializing = !brandConfig.SITE_INIT;
 
@@ -73,6 +81,7 @@ try {
         brandConfig={brandConfig}
         fullContentMap={fullContentMap}
         isAdmin={userIsAdmin}
+        username={username}
       />
     </div>
   </main>

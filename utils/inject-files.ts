@@ -2063,6 +2063,10 @@ export async function injectTemplateFiles(
       dest: 'src/components/edit/state/SaveToLibraryModal.tsx',
     },
     {
+      src: resolve('../templates/src/components/edit/state/SignInDialog.tsx'),
+      dest: 'src/components/edit/state/SignInDialog.tsx',
+    },
+    {
       src: resolve('../templates/src/components/edit/state/StylesMemory.tsx'),
       dest: 'src/components/edit/state/StylesMemory.tsx',
     },

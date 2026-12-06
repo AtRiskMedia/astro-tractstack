@@ -14,7 +14,7 @@ import {
   setViewportMode,
   viewportKeyStore,
   settingsPanelStore,
-  pendingHomePageSlugStore,
+  pendingHomePageIdStore,
   saasModalOpenStore,
 } from '@/stores/storykeep';
 import { getCtx, ROOT_NODE_NAME } from '@/stores/nodes';
@@ -23,16 +23,19 @@ import SaveModal from '@/components/edit/state/SaveModal';
 interface StoryKeepHeaderProps {
   slug: string;
   isContext: boolean;
+  /** The signed-in account (empty in /sandbox, which never saves). */
+  username: string;
   isSandboxMode?: boolean;
 }
 
 const StoryKeepHeader = ({
   slug,
   isContext = false,
+  username,
   isSandboxMode = false,
 }: StoryKeepHeaderProps) => {
   const viewport = useStore(viewportModeStore);
-  const pendingHomePageSlug = useStore(pendingHomePageSlugStore);
+  const pendingHomePageId = useStore(pendingHomePageIdStore);
   const ctx = getCtx();
   const hasTitle = useStore(ctx.hasTitle);
   const hasPanes = useStore(ctx.hasPanes);
@@ -93,7 +96,7 @@ const StoryKeepHeader = ({
   };
 
   const handleVisitPage = () => {
-    const hasChanges = canUndo || pendingHomePageSlug;
+    const hasChanges = canUndo || pendingHomePageId;
     if (hasChanges) {
       if (
         confirm(
@@ -123,7 +126,7 @@ const StoryKeepHeader = ({
   ];
 
   // Show save button if there are undo changes OR pending home page change
-  const shouldShowSave = canUndo || pendingHomePageSlug;
+  const shouldShowSave = canUndo || pendingHomePageId;
 
   if (!hasTitle && !hasPanes) return null;
 
@@ -242,6 +245,7 @@ const StoryKeepHeader = ({
       <SaveModal
         slug={slug}
         isContext={isContext}
+        username={username}
         show={showSaveModal}
         onClose={handleCloseSaveModal}
         isSandboxMode={isSandboxMode}

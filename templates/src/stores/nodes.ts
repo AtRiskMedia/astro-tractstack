@@ -3,7 +3,6 @@ import { ulid } from 'ulid';
 import { processClassesForViewports } from '@/utils/compositor/reduceNodesClassNames';
 import { NotificationSystem } from '@/stores/notificationSystem';
 import { cloneDeep, isDeepEqual } from '@/utils/helpers';
-import { extractClassesFromNodes } from '@/utils/compositor/nodesHelper';
 import { handleClickEventDefault } from '@/utils/compositor/handleClickEvent';
 import allowInsert from '@/utils/compositor/allowInsert';
 import { reservedSlugs } from '@/constants';
@@ -30,7 +29,7 @@ import {
 import { startLoadingAnimation } from '@/utils/helpers';
 import { lispLexer } from '@/utils/actions/lispLexer';
 import { preParseAction } from '@/utils/actions/preParse_Action';
-import { settingsPanelStore } from '@/stores/storykeep';
+import { settingsPanelStore, pendingHomePageIdStore } from '@/stores/storykeep';
 import {
   PaneAddMode,
   StoryFragmentMode,
@@ -272,13 +271,18 @@ export class NodesContext {
     this.hasPanes.set(hasPanes);
   }
 
-  cleanNode(nodeId: string) {
-    const node = this.allNodes.get().get(nodeId);
-    if (!node) return;
-    const newNodes = new Map(this.allNodes.get());
-    const cleanedNode = cloneDeep(node);
-    if (cleanedNode.isChanged) delete cleanedNode.isChanged;
-    newNodes.set(nodeId, cleanedNode);
+  // Clears the changed flag of the given nodes in one new map: no history, no notify.
+  // The save calls it once the whole save has succeeded.
+  cleanNodes(nodeIds: string[]) {
+    const current = this.allNodes.get();
+    const newNodes = new Map(current);
+    for (const nodeId of nodeIds) {
+      const node = current.get(nodeId);
+      if (!node || !node.isChanged) continue;
+      const cleanedNode = { ...node };
+      delete cleanedNode.isChanged;
+      newNodes.set(nodeId, cleanedNode);
+    }
     this.allNodes.set(newNodes);
   }
 
@@ -1157,6 +1161,8 @@ export class NodesContext {
   buildNodesTreeFromRowDataMadeNodes(nodes: LoadData | null) {
     if (nodes !== null) {
       this.clearAll();
+      // A home page chosen in an earlier editor and never saved does not carry over.
+      pendingHomePageIdStore.set(null);
       //if (nodes?.fileNodes) this.addNodes(nodes.fileNodes);
       if (nodes?.menuNodes) this.addNodes(nodes.menuNodes);
       //if (nodes?.resourceNodes) this.addNodes(nodes.resourceNodes);
@@ -3013,46 +3019,6 @@ export class NodesContext {
     return nodes
       .filter((node) => !node.parentId || !nodeMap[node.parentId])
       .map((node) => nodeMap[node.id]);
-  }
-
-  getDirtyNodesClassData(): { dirtyPaneIds: string[]; classes: string[] } {
-    const dirtyNodes = this.getDirtyNodes();
-    const dirtyPaneIds = dirtyNodes
-      .filter((node) => node.nodeType === 'Pane')
-      .map((node) => node.id);
-
-    // Collect all nodes that need class extraction
-    const allNodesToExtract: BaseNode[] = [];
-
-    // Find root dirty nodes (dirty nodes whose parents are NOT dirty)
-    const dirtyNodeIds = new Set(dirtyNodes.map((n) => n.id));
-    const rootDirtyNodes = dirtyNodes.filter(
-      (node) => !node.parentId || !dirtyNodeIds.has(node.parentId)
-    );
-
-    // For each root dirty node, traverse all descendants
-    rootDirtyNodes.forEach((rootNode) => {
-      // Add the root node itself
-      allNodesToExtract.push(rootNode);
-
-      // Traverse all descendants using breadth-first
-      const queue = [...this.getChildNodeIDs(rootNode.id)];
-      while (queue.length > 0) {
-        const currentId = queue.shift();
-        if (!currentId) continue;
-
-        const currentNode = this.allNodes.get().get(currentId);
-        if (currentNode) {
-          allNodesToExtract.push(currentNode);
-          const childrenIds = this.getChildNodeIDs(currentId);
-          queue.push(...childrenIds);
-        }
-      }
-    });
-
-    const classes = extractClassesFromNodes(allNodesToExtract);
-
-    return { dirtyPaneIds, classes };
   }
 
   /**

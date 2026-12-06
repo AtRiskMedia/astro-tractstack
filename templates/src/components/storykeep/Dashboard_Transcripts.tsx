@@ -46,6 +46,8 @@ interface DashboardTranscriptsProps {
   fullContentMap: FullContentMapItem[];
   // The Advanced page is for admins, so only they get the link to it.
   isAdmin: boolean;
+  // The signed-in account, for the video page wizard's save.
+  username: string;
 }
 
 // A video a page can be made from has a transcript that is ready.
@@ -67,6 +69,7 @@ export default function StoryKeepDashboard_Transcripts({
   brandConfig,
   fullContentMap,
   isAdmin,
+  username,
 }: DashboardTranscriptsProps) {
   const activeTab = useStore(transcriptsActiveTabStore);
 
@@ -663,6 +666,7 @@ export default function StoryKeepDashboard_Transcripts({
           designLibrary={brandConfig.DESIGN_LIBRARY || []}
           restored={wizard.restored}
           onClose={() => setWizard(null)}
+          username={username}
         />
       )}
 

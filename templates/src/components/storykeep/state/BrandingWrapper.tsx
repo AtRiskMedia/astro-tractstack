@@ -10,6 +10,7 @@ interface BrandingPageWrapperProps {
   homeSlug: string;
   role: string | null;
   isMain: boolean;
+  username: string;
   initializing: boolean;
   initialBrandConfig: BrandConfig;
   initialSuitcase?: LoadData | null;
@@ -20,6 +21,7 @@ export default function BrandingPageWrapper({
   homeSlug,
   role,
   isMain,
+  username,
   initializing,
   initialBrandConfig,
   initialSuitcase,
@@ -33,6 +35,7 @@ export default function BrandingPageWrapper({
       <HydrateWizard
         initialSuitcase={initialSuitcase}
         fullContentMap={fullContentMap}
+        username={username}
       />
     );
   }

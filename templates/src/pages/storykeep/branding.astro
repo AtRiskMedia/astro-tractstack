@@ -7,6 +7,7 @@ import {
   isAuthenticated,
   isAdmin,
   isMainAdmin,
+  getCurrentUser,
 } from '@/utils/auth';
 import { getFullContentMap } from '@/stores/analytics';
 import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
@@ -30,6 +31,9 @@ const userIsAuthenticated = isAuthenticated(Astro);
 const userIsAdmin = isAdmin(Astro);
 const role = userIsAdmin ? `admin` : userIsAuthenticated ? `editor` : null;
 const isMain = isMainAdmin(Astro);
+// Signed in (checked above): the setup save asks this account to sign in again if
+// its session has expired.
+const username = getCurrentUser(Astro)!.username;
 const brandConfig = await loadStoryKeepBrandConfig(Astro, tenantId);
 if (brandConfig instanceof Response) {
   return brandConfig;
@@ -80,6 +84,7 @@ try {
         homeSlug={homeSlug}
         role={role}
         isMain={isMain}
+        username={username}
         initializing={initializing}
         initialBrandConfig={brandConfig}
         initialSuitcase={initialSuitcase}

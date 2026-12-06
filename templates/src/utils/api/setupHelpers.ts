@@ -1,6 +1,6 @@
 import { getCtx } from '@/stores/nodes';
 import { TractStackAPI } from '@/utils/api';
-import { pendingHomePageSlugStore } from '@/stores/storykeep';
+import { pendingHomePageIdStore } from '@/stores/storykeep';
 import type { FullContentMapItem } from '@/types/tractstack';
 import type { LoadData, TractStackNode } from '@/types/compositorTypes';
 
@@ -269,7 +269,7 @@ export function prepareHydrationContext(
 
   if (VERBOSE)
     console.log(
-      '[prepareHydrationContext] Setting pending home page slug to "hello"'
+      '[prepareHydrationContext] Setting the hello page as the pending home page'
     );
-  pendingHomePageSlugStore.set('hello');
+  pendingHomePageIdStore.set(targetId);
 }

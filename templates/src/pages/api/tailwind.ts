@@ -3,6 +3,8 @@ import { createTailwindcss } from '@mhsdesign/jit-browser-tailwindcss';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+// Builds the live frontend CSS from the stored panes alone (plus the whitelist). The
+// save calls it after its panes are stored, so nothing unsaved reaches live pages.
 export const POST: APIRoute = async ({ request, locals }) => {
   const tenantId =
     locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
@@ -10,12 +12,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 
   try {
-    const { dirtyPaneIds, dirtyClasses } = await request.json();
-
     // Forward authentication cookies to the backend
     const cookieHeader = request.headers.get('cookie') || '';
 
-    // Get classes from Go backend (includes whitelist + clean panes)
+    // Every stored pane's classes plus the whitelist (Go requires the field)
     const classesResponse = await fetch(
       `${goBackend}/api/v1/tailwind/classes`,
       {
@@ -25,7 +25,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
           Cookie: cookieHeader,
           'X-Tenant-ID': tenantId,
         },
-        body: JSON.stringify({ excludePaneIds: dirtyPaneIds || [] }),
+        body: JSON.stringify({ excludePaneIds: [] }),
       }
     );
 
@@ -35,12 +35,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
-    const { classes: cleanClasses } = await classesResponse.json();
-
-    // Combine clean classes from backend with dirty classes from frontend
-    const allClasses = [
-      ...new Set([...(cleanClasses || []), ...(dirtyClasses || [])]),
-    ];
+    const { classes } = await classesResponse.json();
+    const allClasses: string[] = classes || [];
 
     // Read base tailwind config from project root
     const configPath = path.join(process.cwd(), 'tailwind.config.cjs');

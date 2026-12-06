@@ -1,7 +1,7 @@
 import {
   getPendingImageOperation,
   clearPendingImageOperation,
-  pendingHomePageSlugStore,
+  pendingHomePageIdStore,
 } from '@/stores/storykeep';
 import { cloneDeep } from '@/utils/helpers';
 import {
@@ -54,7 +54,25 @@ export interface SavePipelineConfig {
   hydrate: boolean;
   tenantId: string;
   backendUrl: string;
-  pendingHomePageSlug: string | null;
+  pendingHomePageId: string | null;
+}
+
+export interface SavePipelineResult {
+  /** The saved page's slug (a context pane's in context mode), as it is now. */
+  savedSlug: string | null;
+  /** True when there was nothing to save and no request was made. */
+  nothingToSave: boolean;
+}
+
+/**
+ * The sign-in has expired (or was ended): the save stopped before writing anything.
+ * The caller asks the same account to sign in again and runs the save again.
+ */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super('Your sign-in has expired.');
+    this.name = 'SessionExpiredError';
+  }
 }
 
 export interface SavePipelineCallbacks {
@@ -78,7 +96,7 @@ export async function executeSavePipeline(
   ctx: NodesContext,
   config: SavePipelineConfig,
   callbacks: SavePipelineCallbacks
-): Promise<void> {
+): Promise<SavePipelineResult> {
   const {
     slug,
     isContext,
@@ -86,7 +104,7 @@ export async function executeSavePipeline(
     hydrate,
     tenantId,
     backendUrl,
-    pendingHomePageSlug,
+    pendingHomePageId,
   } = config;
   const {
     setStage,
@@ -157,12 +175,30 @@ export async function executeSavePipeline(
     relevantNodeCount === 0 &&
     nodesWithPendingFiles.length === 0 &&
     storyFragmentsWithPendingImages.length === 0 &&
-    !pendingHomePageSlug
+    !pendingHomePageId
   ) {
     logDebug('No changes to save');
     setStage('COMPLETED');
     setProgress(100);
-    return;
+    return { savedSlug: null, nothingToSave: true };
+  }
+
+  // Renew the sign-in before anything is written: every save extends the session,
+  // and an expired one stops here with nothing half-saved. Go sets the renewed
+  // cookie on this response, as it does at login.
+  const refreshEndpoint = `${backendUrl}/api/v1/auth/refresh`;
+  logDebug(`POST ${refreshEndpoint}`);
+  const refreshResponse = await fetch(refreshEndpoint, {
+    method: 'POST',
+    headers: { 'X-Tenant-ID': tenantId },
+    credentials: 'include',
+  });
+  if (refreshResponse.status === 401) {
+    logDebug('Sign-in expired: nothing was saved.');
+    throw new SessionExpiredError();
+  }
+  if (!refreshResponse.ok) {
+    throw new Error(`Failed to renew the sign-in: ${refreshResponse.status}`);
   }
 
   const uploadedOGPaths: Record<string, string> = {};
@@ -211,7 +247,7 @@ export async function executeSavePipeline(
         updatedNode.fileId = result.fileId;
         updatedNode.src = result.src;
         if (result.srcSet) updatedNode.srcSet = result.srcSet;
-        ctx.modifyNodes([updatedNode]);
+        ctx.modifyNodes([updatedNode], { recordHistory: false });
 
         const localRef = fileNode as PendingFileNode;
         delete localRef.base64Data;
@@ -253,47 +289,52 @@ export async function executeSavePipeline(
     for (const pane of creativePanes) {
       if (!pane.htmlAst) continue;
 
-      try {
-        logDebug(`Scanning pane ${pane.id} for base64 assets...`);
-        const cleanAst = await scanAndReplaceBase64(
-          pane.htmlAst,
-          async (base64Data) => {
-            logDebug(
-              `Uploading embedded asset for pane ${pane.id} (${base64Data.length} bytes)...`
+      logDebug(`Scanning pane ${pane.id} for base64 assets...`);
+      const { payload: cleanAst, failed } = await scanAndReplaceBase64(
+        pane.htmlAst,
+        async (base64Data) => {
+          logDebug(
+            `Uploading embedded asset for pane ${pane.id} (${base64Data.length} bytes)...`
+          );
+          const endpoint = `${backendUrl}/api/v1/nodes/files/create`;
+
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Tenant-ID': tenantId,
+            },
+            credentials: 'include',
+            body: JSON.stringify({ base64Data }),
+          });
+
+          if (!response.ok) {
+            const txt = await response.text();
+            throw new Error(
+              `Creative upload failed: ${response.status} - ${txt}`
             );
-            const endpoint = `${backendUrl}/api/v1/nodes/files/create`;
-
-            const response = await fetch(endpoint, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'X-Tenant-ID': tenantId,
-              },
-              credentials: 'include',
-              body: JSON.stringify({ base64Data }),
-            });
-
-            if (!response.ok) {
-              const txt = await response.text();
-              throw new Error(
-                `Creative upload failed: ${response.status} - ${txt}`
-              );
-            }
-            const res = await response.json();
-            logDebug(`Asset uploaded. New fileId: ${res.fileId}`);
-            return res;
           }
-        );
+          const res = await response.json();
+          logDebug(`Asset uploaded. New fileId: ${res.fileId}`);
+          return res;
+        }
+      );
 
-        ctx.modifyNodes([{ ...pane, htmlAst: cleanAst } as PaneNode]);
-        logDebug(`Creative Pane ${pane.id} assets processed and node updated.`);
-      } catch (err) {
-        console.error('Creative Pane Asset Upload Error:', err);
-        const errMsg = err instanceof Error ? err.message : String(err);
-        logDebug(
-          `Failed to process assets for Creative Pane ${pane.id}: ${errMsg}`
+      // Images that did upload stay in the pane, so a retry uploads only the rest.
+      ctx.modifyNodes([{ ...pane, htmlAst: cleanAst } as PaneNode], {
+        recordHistory: false,
+      });
+      if (failed.length > 0) {
+        setIsIndeterminateStage(false);
+        const detail = failed
+          .map((f) => `${f.elementId}: ${f.message}`)
+          .join('; ');
+        logDebug(`Creative Pane ${pane.id} upload failed: ${detail}`);
+        throw new Error(
+          `Failed to upload images for pane ${pane.title || pane.id}: ${detail}`
         );
       }
+      logDebug(`Creative Pane ${pane.id} assets processed and node updated.`);
     }
     setIsIndeterminateStage(false);
   }
@@ -496,77 +537,10 @@ export async function executeSavePipeline(
     setIsIndeterminateStage(false);
   }
 
-  setStage('PROCESSING_STYLES');
-  setIsIndeterminateStage(true);
   const baseFinalizationProgress =
     PROGRESS_PHASES.PREPARATION +
     PROGRESS_PHASES.UPLOADS +
     PROGRESS_PHASES.PROCESSING;
-  setProgress(baseFinalizationProgress + PROGRESS_PHASES.FINALIZATION / 2);
-  logDebug(`Processing styles... gathering dirty classes.`);
-
-  try {
-    const { dirtyPaneIds, classes: dirtyClasses } =
-      ctx.getDirtyNodesClassData();
-    logDebug(
-      `Found ${dirtyClasses.length} distinct classes across ${dirtyPaneIds.length} panes.`
-    );
-
-    const astroEndpoint = `/api/tailwind`;
-    const astroPayload = { dirtyPaneIds, dirtyClasses };
-    logDebug(
-      `POST ${astroEndpoint} - payload size: ${JSON.stringify(astroPayload).length}`
-    );
-
-    const astroResponse = await fetch(astroEndpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Tenant-ID': tenantId,
-      },
-      credentials: 'include',
-      body: JSON.stringify(astroPayload),
-    });
-
-    if (!astroResponse.ok) {
-      throw new Error(`CSS generation failed! status: ${astroResponse.status}`);
-    }
-
-    const astroResult = await astroResponse.json();
-
-    if (!astroResult.success || !astroResult.generatedCss) {
-      throw new Error('CSS generation failed: no CSS returned');
-    }
-
-    logDebug(`CSS generated: ${astroResult.generatedCss.length} bytes.`);
-
-    const goEndpoint = `${backendUrl}/api/v1/tailwind/update`;
-    const goPayload = { frontendCss: astroResult.generatedCss };
-    logDebug(`POST ${goEndpoint} - saving frontend CSS`);
-
-    const goResponse = await fetch(goEndpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Tenant-ID': tenantId,
-      },
-      credentials: 'include',
-      body: JSON.stringify(goPayload),
-    });
-
-    if (!goResponse.ok) {
-      throw new Error(`CSS save failed! status: ${goResponse.status}`);
-    }
-
-    const goResult = await goResponse.json();
-    logDebug(`CSS saved successfully: stylesVer ${goResult.stylesVer}`);
-  } catch (error) {
-    const errorMsg = error instanceof Error ? error.message : 'Unknown error';
-    logDebug(`Styles processing failed: ${errorMsg}`);
-    throw new Error(`Failed to process styles: ${errorMsg}`);
-  } finally {
-    setIsIndeterminateStage(false);
-  }
 
   if (dirtyPanes.length > 0) {
     setStage('SAVING_PANES');
@@ -582,6 +556,7 @@ export async function executeSavePipeline(
     );
     logDebug(`Bulk payload constructed. Count: ${bulkPayload.length}`);
 
+    const computedCssUpdates: BaseNode[] = [];
     bulkPayload.forEach((payload) => {
       payload.optionsPayload.nodes.forEach((transformedNode) => {
         const liveNode = ctx.allNodes.get().get(transformedNode.id);
@@ -620,11 +595,15 @@ export async function executeSavePipeline(
           }
         }
 
-        if (needsUpdate) {
-          ctx.allNodes.get().set(transformedNode.id, updatedNode);
-        }
+        if (needsUpdate) computedCssUpdates.push(updatedNode);
       });
     });
+    if (computedCssUpdates.length > 0) {
+      ctx.modifyNodes(computedCssUpdates, {
+        recordHistory: false,
+        notify: false,
+      });
+    }
 
     const endpoint = `${backendUrl}/api/v1/nodes/panes/bulk`;
     logDebug(`Processing ${dirtyPanes.length} panes via -> POST ${endpoint}`);
@@ -697,17 +676,41 @@ export async function executeSavePipeline(
           payload.socialImagePath = uploadedOGPaths[fragment.id];
         }
 
-        const endpoint = isCreateMode
-          ? `${backendUrl}/api/v1/nodes/storyfragments/create`
-          : `${backendUrl}/api/v1/nodes/storyfragments/${payload.id}/complete`;
-        const method = isCreateMode ? 'POST' : 'PUT';
-
+        // Whatever the editor's mode: a page an earlier, partly failed save
+        // already created is updated, not created twice.
+        const pageEndpoint = `${backendUrl}/api/v1/nodes/storyfragments/${payload.id}`;
         logDebug(
-          `Processing story fragment ${i + 1}/${dirtyStoryFragments.length}: ${fragment.id} -> ${method} ${endpoint}`
+          `Processing story fragment ${i + 1}/${dirtyStoryFragments.length}: ${fragment.id} -> GET ${pageEndpoint}`
         );
+        const existing = await fetch(pageEndpoint, {
+          method: 'GET',
+          headers: { 'X-Tenant-ID': tenantId },
+          credentials: 'include',
+        });
+        if (existing.status === 404) {
+          const createEndpoint = `${backendUrl}/api/v1/nodes/storyfragments/create`;
+          logDebug(`POST ${createEndpoint}`);
+          const created = await fetch(createEndpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Tenant-ID': tenantId,
+            },
+            credentials: 'include',
+            body: JSON.stringify(payload),
+          });
+          if (!created.ok) {
+            throw new Error(`HTTP error! status: ${created.status}`);
+          }
+        } else if (!existing.ok) {
+          throw new Error(`HTTP error! status: ${existing.status}`);
+        }
 
-        const response = await fetch(endpoint, {
-          method,
+        // Always the full payload, so topics and description are stored on create too.
+        const completeEndpoint = `${pageEndpoint}/complete`;
+        logDebug(`PUT ${completeEndpoint}`);
+        const response = await fetch(completeEndpoint, {
+          method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
             'X-Tenant-ID': tenantId,
@@ -770,50 +773,113 @@ export async function executeSavePipeline(
       });
     }
 
-    if (relationships.some((rel) => rel.fileIds.length > 0)) {
-      try {
-        const bulkEndpoint = `${backendUrl}/api/v1/nodes/panes/files/bulk`;
-        const activeRels = relationships.filter((r) => r.fileIds.length > 0);
-        logDebug(`Linking relationships: ${JSON.stringify(activeRels)}`);
+    // Every saved pane's list, empty ones included, so a pane whose last image
+    // was removed loses its old links.
+    try {
+      const bulkEndpoint = `${backendUrl}/api/v1/nodes/panes/files/bulk`;
+      logDebug(`Linking relationships: ${JSON.stringify(relationships)}`);
 
-        const response = await fetch(bulkEndpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Tenant-ID': tenantId,
-          },
-          credentials: 'include',
-          body: JSON.stringify({ relationships }),
-        });
+      const response = await fetch(bulkEndpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Tenant-ID': tenantId,
+        },
+        credentials: 'include',
+        body: JSON.stringify({ relationships }),
+      });
 
-        if (!response.ok) {
-          const txt = await response.text();
-          throw new Error(`HTTP error! status: ${response.status} - ${txt}`);
-        }
-
-        const result = await response.json();
-        logDebug(
-          `File-pane relationships linked successfully: ${result.message}`
-        );
-      } catch (error) {
-        const errorMsg =
-          error instanceof Error ? error.message : 'Unknown error';
-        logDebug(`Failed to link file-pane relationships: ${errorMsg}`);
-        throw new Error(`Failed to link file-pane relationships: ${errorMsg}`);
+      if (!response.ok) {
+        const txt = await response.text();
+        throw new Error(`HTTP error! status: ${response.status} - ${txt}`);
       }
-    } else {
-      logDebug('No file relationships to link');
+
+      const result = await response.json();
+      logDebug(
+        `File-pane relationships linked successfully: ${result.message}`
+      );
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+      logDebug(`Failed to link file-pane relationships: ${errorMsg}`);
+      throw new Error(`Failed to link file-pane relationships: ${errorMsg}`);
+    } finally {
+      setIsIndeterminateStage(false);
     }
-    setIsIndeterminateStage(false);
+
+    // Live CSS is built from the stored panes alone, now that this save's panes
+    // are stored, and only when panes were saved.
+    setStage('PROCESSING_STYLES');
+    setIsIndeterminateStage(true);
+    setProgress(baseFinalizationProgress + PROGRESS_PHASES.FINALIZATION / 2);
+    logDebug('Processing styles from the saved panes...');
+
+    try {
+      const astroEndpoint = `/api/tailwind`;
+      logDebug(`POST ${astroEndpoint}`);
+
+      const astroResponse = await fetch(astroEndpoint, {
+        method: 'POST',
+        headers: { 'X-Tenant-ID': tenantId },
+        credentials: 'include',
+      });
+
+      if (!astroResponse.ok) {
+        throw new Error(
+          `CSS generation failed! status: ${astroResponse.status}`
+        );
+      }
+
+      const astroResult = await astroResponse.json();
+
+      if (!astroResult.success || !astroResult.generatedCss) {
+        throw new Error('CSS generation failed: no CSS returned');
+      }
+
+      logDebug(`CSS generated: ${astroResult.generatedCss.length} bytes.`);
+
+      const goEndpoint = `${backendUrl}/api/v1/tailwind/update`;
+      const goPayload = { frontendCss: astroResult.generatedCss };
+      logDebug(`POST ${goEndpoint} - saving frontend CSS`);
+
+      const goResponse = await fetch(goEndpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Tenant-ID': tenantId,
+        },
+        credentials: 'include',
+        body: JSON.stringify(goPayload),
+      });
+
+      if (!goResponse.ok) {
+        throw new Error(`CSS save failed! status: ${goResponse.status}`);
+      }
+
+      const goResult = await goResponse.json();
+      logDebug(`CSS saved successfully: stylesVer ${goResult.stylesVer}`);
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+      logDebug(`Styles processing failed: ${errorMsg}`);
+      throw new Error(`Failed to process styles: ${errorMsg}`);
+    } finally {
+      setIsIndeterminateStage(false);
+    }
   }
 
-  if (pendingHomePageSlug) {
+  if (pendingHomePageId) {
     setStage('UPDATING_HOME_PAGE');
     setIsIndeterminateStage(true);
     setProgress(baseFinalizationProgress + (PROGRESS_PHASES.FINALIZATION - 2));
-    logDebug(`Updating home page to: ${pendingHomePageSlug}`);
 
     try {
+      // The page's slug as saved above, so a rename is followed.
+      const homeNode = ctx.allNodes.get().get(pendingHomePageId);
+      if (!homeNode || homeNode.nodeType !== 'StoryFragment') {
+        throw new Error(`page ${pendingHomePageId} is not in this editor`);
+      }
+      const homeSlug = (homeNode as StoryFragmentNode).slug;
+      logDebug(`Updating home page to: ${homeSlug}`);
+
       const response = await fetch(`${backendUrl}/api/v1/config/brand/full`, {
         method: 'GET',
         headers: {
@@ -833,7 +899,7 @@ export async function executeSavePipeline(
 
       const updatedBrandConfig = {
         ...currentBrandConfig,
-        HOME_SLUG: pendingHomePageSlug,
+        HOME_SLUG: homeSlug,
       };
 
       const updateResponse = await fetch(`${backendUrl}/api/v1/config/brand`, {
@@ -850,7 +916,6 @@ export async function executeSavePipeline(
         throw new Error(`Failed to update home page: ${updateResponse.status}`);
       }
 
-      pendingHomePageSlugStore.set(null);
       logDebug('Home page updated successfully');
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : 'Unknown error';
@@ -884,7 +949,19 @@ export async function executeSavePipeline(
     }
   }
 
+  // The whole save succeeded: only now is the editor's state cleared, so a failure
+  // anywhere above leaves everything in place to be sent again.
+  const savedNode = isContext ? dirtyPanes[0] : dirtyStoryFragments[0];
+  const savedSlug = savedNode
+    ? (ctx.allNodes.get().get(savedNode.id) as PaneNode | StoryFragmentNode)
+        ?.slug || null
+    : null;
+  ctx.cleanNodes(ctx.getDirtyNodes().map((node) => node.id));
+  if (pendingHomePageId) pendingHomePageIdStore.set(null);
+  ctx.clearUndoHistory();
+
   setStage('COMPLETED');
   setProgress(100);
   logDebug('Save process completed successfully!');
+  return { savedSlug, nothingToSave: false };
 }

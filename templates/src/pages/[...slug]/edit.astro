@@ -14,7 +14,7 @@ import StoryKeepToolMode from '@/components/edit/ToolMode';
 import SettingsPanel from '@/components/edit/SettingsPanel';
 import { Compositor } from '@/components/compositor/Compositor';
 import ToolDragLayer from '@/components/compositor/ToolDragLayer';
-import { requireAdminOrEditor } from '@/utils/auth';
+import { requireAdminOrEditor, getCurrentUser } from '@/utils/auth';
 import { preHealthCheck } from '@/utils/backend';
 
 const tenantId =
@@ -33,6 +33,9 @@ const authCheck = requireAdminOrEditor(Astro);
 if (authCheck) {
   return authCheck;
 }
+// Signed in (checked above): a save that finds the session expired asks this
+// account, and only this one, to sign in again.
+const username = getCurrentUser(Astro)!.username;
 
 const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 
@@ -169,7 +172,12 @@ for (const [key, value] of Astro.url.searchParams) {
     role="banner"
     class="left-0 right-0 z-101 bg-mywhite drop-shadow transition-all duration-200"
   >
-    <StoryKeepHeader slug={slug} isContext={false} client:only="react" />
+    <StoryKeepHeader
+      slug={slug}
+      isContext={false}
+      username={username}
+      client:only="react"
+    />
   </section>
 
   <div class="flex min-h-screen">

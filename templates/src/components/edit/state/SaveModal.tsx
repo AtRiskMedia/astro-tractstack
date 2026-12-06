@@ -3,10 +3,13 @@ import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
 import { navigate } from 'astro:transitions/client';
 import { getCtx } from '@/stores/nodes';
-import { pendingHomePageSlugStore } from '@/stores/storykeep';
+import { pendingHomePageIdStore } from '@/stores/storykeep';
 import { startLoadingAnimation } from '@/utils/helpers';
-import { executeSavePipeline } from '@/utils/compositor/savePipeline';
-import type { PaneNode, StoryFragmentNode } from '@/types/compositorTypes';
+import {
+  executeSavePipeline,
+  SessionExpiredError,
+} from '@/utils/compositor/savePipeline';
+import SignInDialog from '@/components/edit/state/SignInDialog';
 
 type SaveStage =
   | 'PREPARING'
@@ -32,6 +35,8 @@ interface SaveModalProps {
   show: boolean;
   slug: string;
   isContext: boolean;
+  /** The signed-in account; only it may sign in again when the session expired. */
+  username: string;
   onClose: () => void;
   isSandboxMode?: boolean;
   hydrate?: boolean;
@@ -90,6 +95,7 @@ export default function SaveModal({
   show,
   slug,
   isContext,
+  username,
   onClose,
   isSandboxMode = false,
   hydrate = false,
@@ -107,8 +113,10 @@ export default function SaveModal({
   const [isNavigating, setIsNavigating] = useState(false);
   const [isIndeterminateStage, setIsIndeterminateStage] = useState(false);
   const [ellipsis, setEllipsis] = useState('...');
+  const [savedSlug, setSavedSlug] = useState<string | null>(null);
+  const [nothingToSave, setNothingToSave] = useState(false);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const isCreateMode = slug === 'create';
-  const pendingHomePageSlug = pendingHomePageSlugStore.get();
   const goBackend =
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
   const tenantId =
@@ -130,6 +138,53 @@ export default function SaveModal({
     }
   }, [isIndeterminateStage]);
 
+  const runSaveProcess = async () => {
+    if (isSaving.current) return;
+    isSaving.current = true;
+    setError(null);
+
+    try {
+      const result = await executeSavePipeline(
+        getCtx(),
+        {
+          slug,
+          isContext,
+          isCreateMode,
+          hydrate,
+          tenantId,
+          backendUrl: goBackend,
+          pendingHomePageId: pendingHomePageIdStore.get(),
+        },
+        {
+          setStage,
+          setProgress,
+          setStageProgress,
+          logDebug: addDebugMessage,
+          setIsIndeterminateStage,
+        }
+      );
+      setSavedSlug(result.savedSlug);
+      setNothingToSave(result.nothingToSave);
+    } catch (err) {
+      setIsIndeterminateStage(false);
+      if (err instanceof SessionExpiredError) {
+        // Nothing was written: the same account signs in, then the save runs again.
+        addDebugMessage('Sign-in expired: asking to sign in again.');
+        setNeedsSignIn(true);
+      } else {
+        setStage('ERROR');
+        const errorMessage =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Unknown error occurred';
+        setError(errorMessage);
+        addDebugMessage(`Save process failed: ${errorMessage}`);
+      }
+    } finally {
+      isSaving.current = false;
+    }
+  };
+
   useEffect(() => {
     if (!show) {
       setStage('PREPARING');
@@ -138,51 +193,28 @@ export default function SaveModal({
       setShowDebug(false);
       isSaving.current = false;
       setIsIndeterminateStage(false);
+      setNeedsSignIn(false);
+      setSavedSlug(null);
+      setNothingToSave(false);
       return;
     }
 
-    if (isSaving.current) return;
-
-    const runSaveProcess = async () => {
-      isSaving.current = true;
-      const ctx = getCtx();
-
-      try {
-        await executeSavePipeline(
-          ctx,
-          {
-            slug,
-            isContext,
-            isCreateMode,
-            hydrate,
-            tenantId,
-            backendUrl: goBackend,
-            pendingHomePageSlug,
-          },
-          {
-            setStage,
-            setProgress,
-            setStageProgress,
-            logDebug: addDebugMessage,
-            setIsIndeterminateStage,
-          }
-        );
-      } catch (err) {
-        setStage('ERROR');
-        const errorMessage =
-          err instanceof Error && err.message
-            ? err.message
-            : 'Unknown error occurred';
-        setError(errorMessage);
-        addDebugMessage(`Save process failed: ${errorMessage}`);
-        setIsIndeterminateStage(false);
-      } finally {
-        isSaving.current = false;
-      }
-    };
-
     runSaveProcess();
   }, [show, slug, isContext, isCreateMode, goBackend, tenantId]);
+
+  const handleSignedIn = () => {
+    setNeedsSignIn(false);
+    setStage('PREPARING');
+    setProgress(0);
+    runSaveProcess();
+  };
+
+  const handleSignInCancel = () => {
+    setNeedsSignIn(false);
+    setStage('ERROR');
+    setError('Not saved: your sign-in has expired.');
+    addDebugMessage('Sign-in cancelled: nothing was saved.');
+  };
 
   const getStageDescription = () => {
     const { currentStep, totalSteps, currentFileName, isUploading } =
@@ -231,7 +263,9 @@ export default function SaveModal({
         description = 'Updating home page...';
         break;
       case 'COMPLETED':
-        description = `${actionText} ${modeText.toLowerCase()} completed successfully!`;
+        description = nothingToSave
+          ? 'Nothing to save'
+          : `${actionText} ${modeText.toLowerCase()} completed successfully!`;
         break;
       case 'ERROR':
         description = `Error: ${error}`;
@@ -253,64 +287,37 @@ export default function SaveModal({
     }
   };
 
+  // The slug as saved (a rename included), else the page this editor opened.
+  const currentSlug = savedSlug || slug;
+  const visitPageUrl = isContext
+    ? `/context/${currentSlug}`
+    : `/${currentSlug}`;
+
   const handleSuccessClose = async () => {
     if (stage === 'COMPLETED') {
       startLoadingAnimation();
       setIsNavigating(true);
-
-      if (isCreateMode) {
-        let actualSlug: string;
-        const ctx = getCtx();
-        const allDirtyNodes = ctx.getDirtyNodes();
-
-        if (isContext) {
-          const dirtyPanes = allDirtyNodes.filter(
-            (node): node is PaneNode => node.nodeType === 'Pane'
-          );
-          actualSlug = dirtyPanes[0].slug;
-        } else {
-          const dirtyStoryFragments = allDirtyNodes.filter(
-            (node): node is StoryFragmentNode =>
-              node.nodeType === 'StoryFragment'
-          );
-          actualSlug = dirtyStoryFragments[0].slug;
-        }
-
-        const editUrl = isContext
-          ? `/context/${actualSlug}/edit`
-          : `/${actualSlug}/edit`;
-        await navigate(editUrl);
-      } else {
-        const currentUrl = isContext
-          ? `/context/${slug}/edit`
-          : `/${slug}/edit`;
-        await navigate(currentUrl);
-      }
+      const editUrl = isContext
+        ? `/context/${currentSlug}/edit`
+        : `/${currentSlug}/edit`;
+      await navigate(editUrl);
     }
   };
 
-  const visitPageUrl = (() => {
-    startLoadingAnimation();
-    const ctx = getCtx();
-    const allDirtyNodes = ctx.getDirtyNodes();
-
-    if (isContext) {
-      const dirtyPanes = allDirtyNodes.filter(
-        (node): node is PaneNode => node.nodeType === 'Pane'
-      );
-      const currentSlug = dirtyPanes[0]?.slug || slug;
-      return `/context/${currentSlug}`;
-    } else {
-      const dirtyStoryFragments = allDirtyNodes.filter(
-        (node): node is StoryFragmentNode => node.nodeType === 'StoryFragment'
-      );
-      const currentSlug = dirtyStoryFragments[0]?.slug || slug;
-      return `/${currentSlug}`;
-    }
-  })();
-
   if (isSandboxMode) {
     return show ? <SandboxUpgradeNotice onClose={onClose} /> : null;
+  }
+
+  if (show && needsSignIn) {
+    return (
+      <SignInDialog
+        username={username}
+        tenantId={tenantId}
+        goBackend={goBackend}
+        onSignedIn={handleSignedIn}
+        onCancel={handleSignInCancel}
+      />
+    );
   }
 
   return (
@@ -411,7 +418,9 @@ export default function SaveModal({
 
               {stage === 'COMPLETED' && (
                 <div className="mb-4 rounded bg-green-50 p-3 text-green-800">
-                  Save completed successfully!
+                  {nothingToSave
+                    ? 'There were no changes to save.'
+                    : 'Save completed successfully!'}
                 </div>
               )}
 
@@ -438,6 +447,7 @@ export default function SaveModal({
                     <>
                       <a
                         href={visitPageUrl}
+                        onClick={() => startLoadingAnimation()}
                         className={`rounded bg-cyan-600 px-4 py-2 text-white transition-colors hover:bg-cyan-700`}
                       >
                         Visit Page

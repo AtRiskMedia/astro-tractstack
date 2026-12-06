@@ -637,17 +637,27 @@ export async function regenerateCreativePane(
   return newPayload;
 }
 
+/**
+ * Uploads every pending base64 image of a creative pane and puts the uploaded file
+ * in its place. A failed image does not stop the others: the result holds the pane
+ * with every image that did upload, plus the elements that failed, so the caller can
+ * keep the uploads and fail the save (a retry then uploads only the rest).
+ */
 export async function scanAndReplaceBase64(
   payload: CreativePanePayload,
   uploadFn: (
     base64: string
   ) => Promise<{ fileId: string; src: string; srcSet?: string }>
-): Promise<CreativePanePayload> {
+): Promise<{
+  payload: CreativePanePayload;
+  failed: { elementId: string; message: string }[];
+}> {
   logger.group('scanAndReplaceBase64');
   let currentPayload = JSON.parse(
     JSON.stringify(payload)
   ) as CreativePanePayload;
   const elements = currentPayload.editableElements || {};
+  const failed: { elementId: string; message: string }[] = [];
   let modifiedCount = 0;
 
   for (const [astId, meta] of Object.entries(elements)) {
@@ -678,13 +688,19 @@ export async function scanAndReplaceBase64(
         modifiedCount++;
       } catch (err) {
         logger.error(`[Base64] Failed to upload asset for ${astId}`, err);
+        failed.push({
+          elementId: astId,
+          message: err instanceof Error ? err.message : String(err),
+        });
       }
     }
   }
 
-  logger.log(`Scan complete. Modified ${modifiedCount} elements.`);
+  logger.log(
+    `Scan complete. Modified ${modifiedCount} elements, ${failed.length} failed.`
+  );
   logger.groupEnd();
-  return currentPayload;
+  return { payload: currentPayload, failed };
 }
 
 export function extractFileIdsFromAst(payload: CreativePanePayload): string[] {
