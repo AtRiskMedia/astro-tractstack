@@ -225,72 +225,49 @@ export function findLinkDestinationInHtml(html: string): string | null {
   return linkElement ? linkElement.getAttribute('href') : null;
 }
 
-// Moves a node next to another one. Every list, and the moved node, is
-// replaced by a changed copy: nothing that was live is changed in place.
-// `node` is the node as it was before the move (its parentId names the parent
-// it leaves).
-export function moveNodeAtLocationInContext(
-  newLocationNode: BaseNode,
-  insertNodeId: string,
+// A new array without the id; an id that is not there removes nothing.
+export function removeFromArray(arr: readonly string[], id: string): string[] {
+  return arr.filter((item) => item !== id);
+}
+
+// A new array with the id at the index, clamped to the list. An id that is
+// already there is moved, never doubled.
+export function insertAt(
+  arr: readonly string[],
+  id: string,
+  index: number
+): string[] {
+  const result = removeFromArray(arr, id);
+  result.splice(Math.max(0, Math.min(index, result.length)), 0, id);
+  return result;
+}
+
+// Takes a node out of one parent's list and puts it into another's (or the
+// same one's) at the index. Every list, and the node when its parent changes,
+// is replaced by a changed copy: nothing that was live is changed in place.
+export function placeNodeInContext(
+  ctx: NodesContext,
   nodeId: string,
-  location: 'before' | 'after',
-  node: BaseNode,
-  ctx: NodesContext
+  fromParentId: string,
+  toParentId: string,
+  index: number
 ) {
-  const oldParentId = node.parentId || '';
-  const newParentId = newLocationNode.parentId || '';
   const parentNodes = new Map(ctx.parentNodes.get());
-
-  const oldParentNodes = parentNodes.get(oldParentId);
-  if (oldParentNodes) {
-    parentNodes.set(
-      oldParentId,
-      oldParentNodes.filter((id) => id !== nodeId)
-    );
+  const fromList = parentNodes.get(fromParentId);
+  if (fromList) {
+    parentNodes.set(fromParentId, removeFromArray(fromList, nodeId));
   }
-
-  // now grab parent nodes, check if we have inner node
-  const newLocationParentNodes = parentNodes.get(newParentId);
-  if (
-    insertNodeId &&
-    newLocationParentNodes &&
-    newLocationParentNodes.indexOf(insertNodeId) !== -1
-  ) {
-    const updated = newLocationParentNodes.filter((id) => id !== nodeId);
-    updated.splice(
-      updated.indexOf(insertNodeId) + (location === 'before' ? 0 : 1),
-      0,
-      nodeId
-    );
-    parentNodes.set(newParentId, updated);
-  }
+  parentNodes.set(
+    toParentId,
+    insertAt(parentNodes.get(toParentId) || [], nodeId, index)
+  );
   ctx.parentNodes.set(parentNodes);
 
-  const movedNode = ctx.allNodes.get().get(nodeId);
-  if (movedNode && movedNode.parentId !== newLocationNode.parentId) {
+  const node = ctx.allNodes.get().get(nodeId);
+  if (node && node.parentId !== toParentId) {
     const allNodes = new Map(ctx.allNodes.get());
-    allNodes.set(nodeId, { ...movedNode, parentId: newLocationNode.parentId });
+    allNodes.set(nodeId, { ...node, parentId: toParentId });
     ctx.allNodes.set(allNodes);
-  }
-
-  if (node.nodeType === 'Pane') {
-    const storyFragmentId = ctx.getClosestNodeTypeFromId(
-      node.id,
-      'StoryFragment'
-    );
-    const storyFragment = ctx.allNodes
-      .get()
-      .get(storyFragmentId) as StoryFragmentNode;
-    if (storyFragment) {
-      const paneIds = storyFragment.paneIds.filter((id) => id !== nodeId);
-      paneIds.splice(
-        paneIds.indexOf(insertNodeId) + (location === 'before' ? 0 : 1),
-        0,
-        nodeId
-      );
-      const updatedFragment: StoryFragmentNode = { ...storyFragment, paneIds };
-      ctx.modifyNodes([updatedFragment], { recordHistory: false });
-    }
   }
 }
 
@@ -509,6 +486,13 @@ export function extractClassesFromNodes(dirtyNodes: BaseNode[]): string[] {
   return Array.from(uniqueClasses);
 }
 
+// The grid actions write the maps themselves, so they mark the pane changed
+// here: that is what makes Save appear. Undo restores the pane as it was.
+function markPaneChanged(allNodes: Map<string, BaseNode>, paneId: string) {
+  const paneNode = allNodes.get(paneId);
+  if (paneNode) allNodes.set(paneId, { ...paneNode, isChanged: true });
+}
+
 export function revertFromGrid(gridLayoutId: string) {
   const ctx = getCtx();
 
@@ -518,8 +502,24 @@ export function revertFromGrid(gridLayoutId: string) {
   const paneNode = ctx.allNodes.get().get(gridLayoutNode.parentId) as PaneNode;
   if (!paneNode || !isPaneNode(paneNode)) return;
 
-  const paneSnapshot = ctx.snapshotPane(paneNode.id);
   const childIds = [...(ctx.parentNodes.get().get(gridLayoutId) || [])];
+  const droppedColumnIds = childIds.slice(1);
+
+  // Reverting keeps column 1 only: ask before blocks are removed with the rest.
+  const blockCount = droppedColumnIds.reduce(
+    (count, columnId) => count + ctx.getChildNodeIDs(columnId).length,
+    0
+  );
+  if (
+    blockCount > 0 &&
+    !window.confirm(
+      `Revert to a single column? This removes ${blockCount} block(s) from the other columns.`
+    )
+  ) {
+    return;
+  }
+
+  const paneSnapshot = ctx.snapshotPane(paneNode.id);
 
   const redoLogic = () => {
     const newAllNodes = new Map(ctx.allNodes.get());
@@ -552,15 +552,20 @@ export function revertFromGrid(gridLayoutId: string) {
       }
       newParentNodes.set(paneNode.id, paneChildren);
 
-      const nodesToDeleteIds = [gridLayoutId, ...childIds.slice(1)];
+      // The dropped columns go with everything below them.
+      const nodesToDeleteIds = [gridLayoutId];
+      const collect = (id: string) => {
+        nodesToDeleteIds.push(id);
+        (newParentNodes.get(id) || []).forEach(collect);
+      };
+      droppedColumnIds.forEach(collect);
       nodesToDeleteIds.forEach((id) => {
         newAllNodes.delete(id);
         newParentNodes.delete(id);
       });
     }
 
-    const updatedPaneNode = cloneDeep(paneNode);
-    newAllNodes.set(paneNode.id, updatedPaneNode);
+    markPaneChanged(newAllNodes, paneNode.id);
 
     ctx.allNodes.set(newAllNodes);
     ctx.parentNodes.set(newParentNodes);
@@ -597,7 +602,9 @@ export function convertToGrid(markdownNodeId: string) {
   if (!paneNode || !isPaneNode(paneNode)) return;
 
   const paneSnapshot = ctx.snapshotPane(paneNode.id);
+  // Made once: a redo must build the same nodes later steps refer to.
   const gridLayoutId = ulid();
+  const newColumnNodeId = ulid();
 
   const redoLogic = () => {
     const newAllNodes = new Map(ctx.allNodes.get());
@@ -620,7 +627,6 @@ export function convertToGrid(markdownNodeId: string) {
     updatedMarkdownNode.defaultClasses = {};
 
     // Create a new, truly empty MarkdownNode for the second column.
-    const newColumnNodeId = ulid();
     const newColumnNode: MarkdownPaneFragmentNode = {
       id: newColumnNodeId,
       parentId: gridLayoutId,
@@ -633,7 +639,7 @@ export function convertToGrid(markdownNodeId: string) {
 
     newAllNodes.set(gridLayoutId, newGridLayoutNode);
     newAllNodes.set(markdownNodeId, updatedMarkdownNode);
-    newAllNodes.set(paneNode.id, { ...cloneDeep(paneNode) });
+    markPaneChanged(newAllNodes, paneNode.id);
     newAllNodes.set(newColumnNodeId, newColumnNode);
 
     const paneChildren = [...(newParentNodes.get(paneNode.id) || [])];
@@ -671,9 +677,8 @@ export function addColumn(gridLayoutId: string) {
   const gridLayoutNode = ctx.allNodes.get().get(gridLayoutId);
   if (!gridLayoutNode) return;
 
-  const paneSnapshot = ctx.snapshotPane(
-    ctx.getClosestNodeTypeFromId(gridLayoutId, 'Pane')
-  );
+  const paneId = ctx.getClosestNodeTypeFromId(gridLayoutId, 'Pane');
+  const paneSnapshot = ctx.snapshotPane(paneId);
   const newMarkdownNodeId = ulid();
 
   const redoLogic = () => {
@@ -700,6 +705,7 @@ export function addColumn(gridLayoutId: string) {
 
     const updatedGridLayoutNode = cloneDeep(gridLayoutNode);
     newAllNodes.set(gridLayoutId, updatedGridLayoutNode);
+    markPaneChanged(newAllNodes, paneId);
 
     ctx.allNodes.set(newAllNodes);
     ctx.parentNodes.set(newParentNodes);
