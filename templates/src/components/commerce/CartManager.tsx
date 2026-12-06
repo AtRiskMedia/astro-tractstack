@@ -134,6 +134,16 @@ export default function CartManager({
         cartStore.set(nextCart);
         addQueue.set(remaining);
       } else if (actionItem.action === 'add') {
+        // A changed cart needs a new hold: release the old one first (409 means it
+        // went to Shopify checkout and is no longer this cart's).
+        const oldTraceId = transactionTraceId.get();
+        if (oldTraceId && features.bookings) {
+          bookingHelpers
+            .releaseHold(oldTraceId, transactionHoldSecret.get())
+            .catch((err) =>
+              console.error('Failed to release hold on cart change:', err)
+            );
+        }
         transactionTraceId.set('');
         transactionHoldSecret.set('');
         const newQty = isSharedFeeResource ? 1 : currentQty + 1;

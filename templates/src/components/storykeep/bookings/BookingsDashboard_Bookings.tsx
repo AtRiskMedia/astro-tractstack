@@ -81,8 +81,13 @@ export default function BookingsDashboard_Bookings({
     setCurrentPage(0);
   };
 
-  const handleCancelBooking = async (traceId: string) => {
-    if (!window.confirm('Are you sure you want to cancel this booking?')) {
+  const handleCancelBooking = async (booking: BookingEntity) => {
+    const traceId = booking.id;
+    // Cancelling here does not touch the Shopify order.
+    const question = booking.shopifyOrderId
+      ? `Are you sure you want to cancel this booking? This does not refund Shopify order ${booking.shopifyOrderId}; refund it in Shopify.`
+      : 'Are you sure you want to cancel this booking?';
+    if (!window.confirm(question)) {
       return;
     }
 
@@ -113,6 +118,8 @@ export default function BookingsDashboard_Bookings({
         return 'bg-green-100 text-green-800';
       case 'PENDING':
         return 'bg-yellow-100 text-yellow-800';
+      case 'IN_CHECKOUT':
+        return 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200';
       case 'CANCELLED':
         return 'bg-red-100 text-red-800';
       default:
@@ -162,6 +169,7 @@ export default function BookingsDashboard_Bookings({
             <option value="ALL">All Statuses</option>
             <option value="CONFIRMED">Confirmed</option>
             <option value="PENDING">Pending</option>
+            <option value="IN_CHECKOUT">In checkout</option>
             <option value="CANCELLED">Cancelled</option>
           </select>
           <span className="text-sm text-gray-500">
@@ -283,7 +291,7 @@ export default function BookingsDashboard_Bookings({
                         </div>
                         {booking.status !== 'CANCELLED' && (
                           <button
-                            onClick={() => handleCancelBooking(booking.id)}
+                            onClick={() => handleCancelBooking(booking)}
                             disabled={isCanceling === booking.id}
                             className="text-red-600 hover:text-red-900 disabled:opacity-50"
                           >
@@ -452,7 +460,7 @@ export default function BookingsDashboard_Bookings({
                       <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-bold">
                         {booking.status !== 'CANCELLED' && (
                           <button
-                            onClick={() => handleCancelBooking(booking.id)}
+                            onClick={() => handleCancelBooking(booking)}
                             disabled={isCanceling === booking.id}
                             className="inline-flex items-center gap-1 text-red-600 hover:text-red-900 disabled:opacity-50"
                           >

@@ -50,7 +50,9 @@ export const bookingHelpers = {
 
   /**
    * Releases a temporary hold, typically used when a user abandons checkout. The hold's
-   * secret, returned by holdSlot, proves the caller made it.
+   * secret, returned by holdSlot, proves the caller made it. httpStatus is 409 when the
+   * hold went to Shopify checkout: it now belongs to the checkout, so the caller drops
+   * its trace id and secret without an error.
    */
   releaseHold: async (traceId: string, holdSecret: string) => {
     const response = await fetch('/api/booking/release', {
@@ -60,7 +62,8 @@ export const bookingHelpers = {
       },
       body: JSON.stringify({ traceId, holdSecret }),
     });
-    return await response.json();
+    const data = await response.json();
+    return { ...data, httpStatus: response.status };
   },
 
   /**

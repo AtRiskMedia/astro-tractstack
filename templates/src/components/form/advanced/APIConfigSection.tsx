@@ -2066,7 +2066,7 @@ export default function APIConfigSection({
                 </h4>
                 <p className="mb-4">
                   You must create a separate webhook subscription for each of
-                  the following three topics. All of them should point to the
+                  the following five topics. All of them should point to the
                   exact same URL:{' '}
                   <code className="rounded bg-gray-100 px-1 py-0.5 text-xs">
                     {goBackend}/api/v1/hooks/shopify?tenantId={tenantId}
@@ -2087,8 +2087,8 @@ export default function APIConfigSection({
                         <span className="font-bold text-gray-900">
                           Purpose:
                         </span>{' '}
-                        Transitions the corresponding hold in the bookings
-                        database table from PENDING to CONFIRMED.
+                        Records the sale and confirms the booking the order paid
+                        for.
                       </li>
                     </ul>
                   </div>
@@ -2113,6 +2113,43 @@ export default function APIConfigSection({
                           Shopify Event Name:
                         </span>{' '}
                         Product deletion
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="rounded border border-gray-200 bg-gray-50 p-4">
+                    <h5 className="font-bold">4. Refund Create</h5>
+                    <ul className="mt-2 space-y-1 text-xs">
+                      <li>
+                        <span className="font-bold text-gray-900">
+                          Shopify Event Name:
+                        </span>{' '}
+                        Refund create
+                      </li>
+                      <li>
+                        <span className="font-bold text-gray-900">
+                          Purpose:
+                        </span>{' '}
+                        Records refunds on the sale; a full refund cancels its
+                        booking.
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="rounded border border-gray-200 bg-gray-50 p-4">
+                    <h5 className="font-bold">5. Order Cancellation</h5>
+                    <ul className="mt-2 space-y-1 text-xs">
+                      <li>
+                        <span className="font-bold text-gray-900">
+                          Shopify Event Name:
+                        </span>{' '}
+                        Order cancellation
+                      </li>
+                      <li>
+                        <span className="font-bold text-gray-900">
+                          Purpose:
+                        </span>{' '}
+                        Marks the sale cancelled and cancels its booking.
                       </li>
                     </ul>
                   </div>

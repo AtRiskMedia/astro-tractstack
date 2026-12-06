@@ -591,7 +591,11 @@ export interface CategorizedResults {
   resourceResults: FTSResult[];
 }
 
-export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED';
+export type BookingStatus =
+  | 'PENDING'
+  | 'IN_CHECKOUT'
+  | 'CONFIRMED'
+  | 'CANCELLED';
 export type AppointmentMode = 'IN_PERSON' | 'REMOTE';
 export type GoogleSyncStatus =
   | 'NOT_SYNCED'
@@ -626,7 +630,11 @@ export interface BookingListResponse {
   totalCount: number;
 }
 
-export type SaleStatus = 'PAID';
+export type SaleStatus =
+  | 'PAID'
+  | 'PARTIALLY_REFUNDED'
+  | 'REFUNDED'
+  | 'CANCELLED';
 export type SaleTag = 'local-pickup' | 'orphan' | 'in-person' | 'remote';
 
 export interface SaleProductLine {

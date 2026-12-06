@@ -539,10 +539,14 @@ export default function CheckoutModal({
       setError(null);
       setInternalState('PROCESSING');
       try {
-        await bookingHelpers.releaseHold(
+        const released = await bookingHelpers.releaseHold(
           currentTraceId,
           transactionHoldSecret.get()
         );
+        // 409: the hold went to Shopify checkout and is no longer this cart's.
+        if (released.httpStatus === 409) {
+          transactionTraceId.set('');
+        }
         transactionHoldSecret.set('');
         setSelectedSlot(null);
         setInternalState('BOOKING');
@@ -591,15 +595,23 @@ export default function CheckoutModal({
       if (lines.length === 0) {
         throw new Error('No checkout lines available.');
       }
+      // The server writes the bookingId and leadId attributes itself, from the hold's
+      // secret and the profile token.
+      const profileToken = localStorage.getItem('tractstack_profile_token');
       const response = await fetch('/api/shopify/createCart', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(profileToken && { Authorization: `Bearer ${profileToken}` }),
+        },
         body: JSON.stringify({
           lines,
           email: $customer.email,
+          ...(needsBooking && {
+            traceId: transactionTraceId.get(),
+            holdSecret: transactionHoldSecret.get(),
+          }),
           attributes: [
-            { key: 'bookingId', value: transactionTraceId.get() },
-            { key: 'leadId', value: $customer.leadId },
             ...(needsBooking && selectedSlot
               ? [
                   {

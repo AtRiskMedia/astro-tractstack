@@ -72,8 +72,18 @@ export default function ShopifyDashboard_Sales({
   };
 
   const getStatusColor = (status: string) => {
-    if (status === 'PAID') return 'bg-green-100 text-green-800';
-    return 'bg-gray-100 text-gray-800';
+    switch (status) {
+      case 'PAID':
+        return 'bg-green-100 text-green-800';
+      case 'PARTIALLY_REFUNDED':
+        return 'bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200';
+      case 'REFUNDED':
+        return 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200';
+      case 'CANCELLED':
+        return 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-200';
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
   };
 
   const getTagColor = (tag: string) => {
