@@ -1,7 +1,10 @@
 import { getCartItemKey as baseGetCartItemKey } from '@/stores/commerce';
 import type { CartItemState, CartKeyParams } from '@/stores/commerce';
 import type { ResourceNode } from '@/types/compositorTypes';
-import { isSharedFeeService } from '@/components/shopify/shopifyHelpers';
+import {
+  getProductByGid,
+  isSharedFeeService,
+} from '@/components/shopify/shopifyHelpers';
 
 // Which of the two features that sell through the cart are on for the site.
 export type CommerceFeatures = {
@@ -13,7 +16,10 @@ export type CommerceFeatures = {
  * Whether the site can sell a resource right now: every feature it needs is on.
  * A product, and a service linked to a Shopify product, are paid for through
  * Store. A service, and a product that comes with a booking, are booked through
- * Bookings.
+ * Bookings. A Shopify product the sync marked unavailable or deleted is not
+ * offered, nor a resource sold through it: the product row with the resource's
+ * gid (for a product, its own row), or a product whose serviceBound is the
+ * resource. A product without the mark is offered.
  */
 export function isResourceOffered(
   resource: ResourceNode,
@@ -32,8 +38,18 @@ export function isResourceOffered(
       resources.some(
         (r) => r.categorySlug === 'service' && r.slug === serviceBound
       ));
-  return (
-    (!needsStore || features.store) && (!needsBookings || features.bookings)
+  if ((needsStore && !features.store) || (needsBookings && !features.bookings))
+    return false;
+  const withdrawn = (product: ResourceNode | undefined) =>
+    product?.optionsPayload?.shopifyStatus === 'unavailable' ||
+    product?.optionsPayload?.shopifyStatus === 'deleted';
+  if (typeof gid === 'string' && withdrawn(getProductByGid(resources, gid)))
+    return false;
+  return !resources.some(
+    (r) =>
+      r.categorySlug === 'product' &&
+      r.optionsPayload?.serviceBound === resource.slug &&
+      withdrawn(r)
   );
 }
 

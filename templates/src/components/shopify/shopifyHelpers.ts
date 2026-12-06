@@ -25,7 +25,7 @@ export type SharedFeeChargeLineSummary = DepositSummary & {
   description?: string;
 };
 
-function getProductByGid(
+export function getProductByGid(
   resources: ResourceNode[],
   gid?: string
 ): ResourceNode | undefined {
