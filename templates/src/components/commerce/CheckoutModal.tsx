@@ -17,6 +17,7 @@ import {
   setCustomerDetails,
   CART_STATES,
   preferredAppointmentMode,
+  transactionHoldSecret,
   transactionTraceId,
   isShopifyHandoff,
 } from '@/stores/commerce';
@@ -304,7 +305,10 @@ export default function CheckoutModal({
 
     if ($customer.leadId) {
       if (isIdentityState(internalState)) {
-        if (!transactionTraceId.get()) transactionTraceId.set(ulid());
+        if (!transactionTraceId.get()) {
+          transactionTraceId.set(ulid());
+          transactionHoldSecret.set('');
+        }
         setInternalState(needsBooking ? 'BOOKING' : 'SUMMARY');
       }
     } else {
@@ -352,12 +356,16 @@ export default function CheckoutModal({
       !isShopifyHandoff.get()
     ) {
       try {
-        await bookingHelpers.releaseHold(currentTraceId);
+        await bookingHelpers.releaseHold(
+          currentTraceId,
+          transactionHoldSecret.get()
+        );
       } catch (err) {
         console.error('Failed to release hold on close', err);
       }
     }
     transactionTraceId.set('');
+    transactionHoldSecret.set('');
     cartState.set(CART_STATES.READY);
     setInternalState('IDENTITY_EMAIL');
     setResetSent(false);
@@ -398,7 +406,10 @@ export default function CheckoutModal({
       }
       ProfileStorage.storeSignIn(data);
       ProfileStorage.storeLastEmail(data.profile.Email);
-      if (!transactionTraceId.get()) transactionTraceId.set(ulid());
+      if (!transactionTraceId.get()) {
+        transactionTraceId.set(ulid());
+        transactionHoldSecret.set('');
+      }
       setCustomerDetails({
         ...$customer,
         email: data.profile.Email,
@@ -450,7 +461,10 @@ export default function CheckoutModal({
         );
         ProfileStorage.storeConsent('1');
 
-        if (!transactionTraceId.get()) transactionTraceId.set(ulid());
+        if (!transactionTraceId.get()) {
+          transactionTraceId.set(ulid());
+          transactionHoldSecret.set('');
+        }
         setCustomerDetails({
           ...$customer,
           email: data.profile.Email,
@@ -501,7 +515,9 @@ export default function CheckoutModal({
         response &&
         (response.success || response.status === 'PENDING')
       ) {
-        // The server's times: its length comes from the booked services.
+        // The server's times: its length comes from the booked services. The
+        // secret is what releasing or confirming this hold needs.
+        transactionHoldSecret.set(response.holdSecret || '');
         setSelectedSlot({
           start: new Date(response.startTime),
           end: new Date(response.endTime),
@@ -523,7 +539,11 @@ export default function CheckoutModal({
       setError(null);
       setInternalState('PROCESSING');
       try {
-        await bookingHelpers.releaseHold(currentTraceId);
+        await bookingHelpers.releaseHold(
+          currentTraceId,
+          transactionHoldSecret.get()
+        );
+        transactionHoldSecret.set('');
         setSelectedSlot(null);
         setInternalState('BOOKING');
       } catch (err) {
@@ -545,7 +565,8 @@ export default function CheckoutModal({
       setInternalState('PROCESSING');
       try {
         const response: any = await bookingHelpers.confirmBooking(
-          transactionTraceId.get()
+          transactionTraceId.get(),
+          transactionHoldSecret.get()
         );
         if (response && response.success) {
           cartStore.set({});

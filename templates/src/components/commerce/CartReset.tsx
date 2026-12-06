@@ -1,5 +1,9 @@
 import { useEffect } from 'react';
-import { clearCommerceState, transactionTraceId } from '@/stores/commerce';
+import {
+  clearCommerceState,
+  transactionHoldSecret,
+  transactionTraceId,
+} from '@/stores/commerce';
 import { bookingHelpers } from '@/utils/api/bookingHelpers';
 
 interface CartResetProps {
@@ -15,7 +19,10 @@ export default function CartReset({ bookingsEnabled }: CartResetProps) {
       const traceId = transactionTraceId.get();
       if (traceId && bookingsEnabled) {
         try {
-          await bookingHelpers.releaseHold(traceId);
+          await bookingHelpers.releaseHold(
+            traceId,
+            transactionHoldSecret.get()
+          );
         } catch (err) {
           console.error('Failed to release hold during cart reset:', err);
         }

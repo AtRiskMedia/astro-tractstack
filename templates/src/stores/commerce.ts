@@ -116,6 +116,12 @@ export const transactionTraceId = persistentAtom<string>(
   'tractstack_commerce_trace_id',
   ''
 );
+// The secret the server returned with the hold of transactionTraceId: releasing or
+// confirming that hold needs it. Cleared whenever the trace id is cleared or replaced.
+export const transactionHoldSecret = persistentAtom<string>(
+  'tractstack_commerce_hold_secret',
+  ''
+);
 export const preferredAppointmentMode = persistentAtom<'IN_PERSON' | 'REMOTE'>(
   'tractstack_commerce_appointment_mode',
   'IN_PERSON'
@@ -153,6 +159,7 @@ const COMMERCE_PERSISTENCE_KEYS = [
   'tractstack_commerce_queue_state',
   'tractstack_commerce_cart_state',
   'tractstack_commerce_trace_id',
+  'tractstack_commerce_hold_secret',
   'tractstack_commerce_appointment_mode',
   'tractstack_commerce_customer',
 ] as const;
@@ -163,6 +170,7 @@ export function clearCommerceState() {
   cartState.set(CART_STATES.READY);
   queueState.set(QUEUE_STATES.READY);
   transactionTraceId.set('');
+  transactionHoldSecret.set('');
   preferredAppointmentMode.set('IN_PERSON');
   customerDetails.set({
     name: '',

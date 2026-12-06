@@ -4,6 +4,7 @@ import {
   addQueue,
   cartStore,
   modalState,
+  transactionHoldSecret,
   transactionTraceId,
 } from '@/stores/commerce';
 import { bookingHelpers } from '@/utils/api/bookingHelpers';
@@ -83,12 +84,13 @@ export default function CartManager({
             const traceId = transactionTraceId.get();
             if (traceId && features.bookings) {
               bookingHelpers
-                .releaseHold(traceId)
+                .releaseHold(traceId, transactionHoldSecret.get())
                 .catch((err) =>
                   console.error('Failed to release hold on cart removal:', err)
                 )
                 .finally(() => {
                   transactionTraceId.set('');
+                  transactionHoldSecret.set('');
                 });
             }
           }
@@ -133,6 +135,7 @@ export default function CartManager({
         addQueue.set(remaining);
       } else if (actionItem.action === 'add') {
         transactionTraceId.set('');
+        transactionHoldSecret.set('');
         const newQty = isSharedFeeResource ? 1 : currentQty + 1;
 
         const newItem: CartItemState = {

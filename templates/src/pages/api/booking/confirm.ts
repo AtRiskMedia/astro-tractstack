@@ -6,7 +6,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 
   try {
-    const { traceId } = await request.json();
+    const { traceId, holdSecret } = await request.json();
 
     if (!isTraceId(traceId)) {
       return new Response(JSON.stringify({ error: 'invalid traceId' }), {
@@ -30,7 +30,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
             Authorization: request.headers.get('Authorization')!,
           }),
         },
-        body: JSON.stringify({ traceId }),
+        body: JSON.stringify({
+          traceId,
+          holdSecret: typeof holdSecret === 'string' ? holdSecret : '',
+        }),
         signal: controller.signal,
       });
 

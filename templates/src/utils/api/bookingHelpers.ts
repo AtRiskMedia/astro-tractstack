@@ -49,29 +49,31 @@ export const bookingHelpers = {
   },
 
   /**
-   * Releases a temporary hold, typically used when a user abandons checkout.
+   * Releases a temporary hold, typically used when a user abandons checkout. The hold's
+   * secret, returned by holdSlot, proves the caller made it.
    */
-  releaseHold: async (traceId: string) => {
+  releaseHold: async (traceId: string, holdSecret: string) => {
     const response = await fetch('/api/booking/release', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ traceId }),
+      body: JSON.stringify({ traceId, holdSecret }),
     });
     return await response.json();
   },
 
   /**
-   * Confirms a pending hold, finalizing the booking for free services.
+   * Confirms a pending hold, finalizing the booking for free services. The hold's
+   * secret proves the caller made it.
    */
-  confirmBooking: async (traceId: string) => {
+  confirmBooking: async (traceId: string, holdSecret: string) => {
     const response = await fetch('/api/booking/confirm', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ traceId }),
+      body: JSON.stringify({ traceId, holdSecret }),
     });
     return await response.json();
   },

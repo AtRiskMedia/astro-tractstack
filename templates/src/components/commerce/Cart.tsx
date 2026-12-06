@@ -8,6 +8,7 @@ import {
   CART_STATES,
   isShopifyHandoff,
   preferredAppointmentMode,
+  transactionHoldSecret,
   transactionTraceId,
   type CartItemState,
 } from '@/stores/commerce';
@@ -587,6 +588,7 @@ export default function Cart({
 
               cartStore.set(sanitizedCart);
               transactionTraceId.set(ulid());
+              transactionHoldSecret.set('');
 
               cartState.set(CART_STATES.CHECKOUT);
             }}
