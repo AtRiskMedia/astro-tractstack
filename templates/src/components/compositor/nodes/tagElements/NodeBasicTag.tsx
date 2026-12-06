@@ -305,6 +305,14 @@ export const NodeBasicTag = (props: NodeTagProps) => {
       });
     };
 
+    // A carousel replaces the span's text by its words, so a new one needs a
+    // span that holds only text.
+    const carouselBlocked =
+      !node.wordCarouselPayload &&
+      children.some(
+        (id) => (ctx.allNodes.get().get(id) as FlatNode)?.tagName !== 'text'
+      );
+
     let baseClasses = ctx.getNodeClasses(nodeId, viewportKeyStore.get().value);
     baseClasses += ' outline outline-1 outline-dotted outline-black';
 
@@ -353,14 +361,19 @@ export const NodeBasicTag = (props: NodeTagProps) => {
             <button
               type="button"
               onClick={handleWordCarouselClick}
+              disabled={carouselBlocked}
               className={classNames(
-                'flex h-4 w-4 items-center justify-center rounded-full bg-opacity-50 shadow-sm focus:outline-none',
+                'flex h-4 w-4 items-center justify-center rounded-full bg-opacity-50 shadow-sm focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
                 node.wordCarouselPayload
                   ? 'bg-green-100 text-green-700 hover:bg-green-300'
                   : 'bg-gray-100 bg-opacity-90 text-gray-700 hover:bg-gray-300'
               )}
               aria-label="Word Carousel"
-              title="Word Carousel"
+              title={
+                carouselBlocked
+                  ? 'A word carousel needs plain text'
+                  : 'Word Carousel'
+              }
               data-attr="exclude"
             >
               <ChatBubbleBottomCenterTextIcon

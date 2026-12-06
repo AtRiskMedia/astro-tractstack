@@ -133,19 +133,14 @@ const AddPaneNewPanel = ({
       insertTemplate.title = '';
       insertTemplate.slug = '';
 
-      let newPaneId: string | undefined | null;
+      const newPaneId = ctx.addTemplatePane(
+        ownerId,
+        insertTemplate,
+        nodeId,
+        first ? 'before' : 'after'
+      );
 
-      if (isContextPane) {
-        insertTemplate.isContextPane = true;
-        newPaneId = ctx.addContextTemplatePane(ownerId, insertTemplate);
-      } else {
-        newPaneId = ctx.addTemplatePane(
-          ownerId,
-          insertTemplate,
-          nodeId,
-          first ? 'before' : 'after'
-        );
-
+      if (!isContextPane) {
         const storyFragment = cloneDeep(
           ctx.allNodes.get().get(ownerId)
         ) as StoryFragmentNode;

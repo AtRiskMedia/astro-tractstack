@@ -24,6 +24,7 @@ import {
 import { MarkdownGenerator } from '@/utils/compositor/nodesMarkdownGenerator';
 import { unwrapPlan } from '@/utils/compositor/unwrapPlan';
 import {
+  isContextPaneNode,
   hasButtonPayload,
   hasTagName,
   isDefined,
@@ -360,6 +361,29 @@ export class NodesContext {
     this.parentNodes.set(parentNodes);
   }
 
+  // Runs a change to one pane (its settings, or anything below it) as one
+  // undo step that marks the pane changed. The change itself records nothing:
+  // the step holds the pane before and after it, so undo and redo put back
+  // the same nodes with the same ids.
+  private changePane(paneId: string, change: () => void) {
+    const before = this.snapshotPane(paneId);
+    change();
+    this.touchPanes([paneId]);
+
+    if (this.isTemplate.get()) return;
+    const after = this.snapshotPane(paneId);
+    const replay = (ctx: NodesContext, snapshot: PaneSnapshot) => {
+      ctx.restorePane(snapshot);
+      ctx.touchPanes([paneId]);
+    };
+    if (VERBOSE_HISTORY) console.log('[Nodes] Action: changePane', { paneId });
+    this.history.addPatch({
+      op: PatchOp.REPLACE,
+      undo: (ctx) => replay(ctx, before),
+      redo: (ctx) => replay(ctx, after),
+    });
+  }
+
   getChildNodeIDs(parentNodeId: string): string[] {
     const returnVal = this.parentNodes.get()?.get(parentNodeId) || [];
     return returnVal;
@@ -520,29 +544,10 @@ export class NodesContext {
       ...siblings.slice(lastIndex + 1),
     ]);
 
-    const paneId = this.getClosestNodeTypeFromId(blockNodeId, 'Pane');
-    const before = this.snapshotPane(paneId);
-    this.allNodes.set(allNodes);
-    this.parentNodes.set(parentNodes);
-    this.touchPanes([paneId]);
-    this.notifyNode(blockNodeId);
-
-    if (!this.isTemplate.get()) {
-      const after = this.snapshotPane(paneId);
-      if (VERBOSE_HISTORY) console.log('[Nodes] Action: wrapRange', { range });
-      this.history.addPatch({
-        op: PatchOp.REPLACE,
-        undo: (ctx) => {
-          ctx.restorePane(before);
-          ctx.touchPanes([paneId]);
-          ctx.notifyNode(blockNodeId);
-        },
-        redo: (ctx) => {
-          ctx.restorePane(after);
-          ctx.notifyNode(blockNodeId);
-        },
-      });
-    }
+    this.changePane(this.getClosestNodeTypeFromId(blockNodeId, 'Pane'), () => {
+      this.allNodes.set(allNodes);
+      this.parentNodes.set(parentNodes);
+    });
 
     return new Promise((resolve) => setTimeout(() => resolve(wrapper.id), 310));
   }
@@ -1619,26 +1624,21 @@ export class NodesContext {
     return '';
   }
 
-  addContextTemplatePane(ownerId: string, pane: TemplatePane) {
-    const ownerNode = this.allNodes.get().get(ownerId);
-    if (ownerNode?.nodeType === 'Pane') {
-      const pane = ownerNode as PaneNode;
-      if (!pane.isContextPane) {
-        return;
-      }
-    }
-    const duplicatedPane = cloneDeep(pane) as TemplatePane;
-    duplicatedPane.id = ownerId;
-    if (
-      ownerNode &&
-      'title' in ownerNode &&
-      typeof ownerNode.title === `string`
-    )
-      duplicatedPane.title = ownerNode.title;
-    if (ownerNode && 'slug' in ownerNode && typeof ownerNode.slug === `string`)
-      duplicatedPane.slug = ownerNode.slug;
-
-    this.deleteChildren(ownerId);
+  // A context page is one pane, so a template fills that pane instead of
+  // adding another: everything below it is replaced and the page keeps its
+  // own identity (id, title, slug, dates). One undo step.
+  private fillContextPane(owner: PaneNode, pane: TemplatePane): string {
+    const ownerId = owner.id;
+    const duplicatedPane = {
+      ...cloneDeep(pane),
+      id: ownerId,
+      parentId: owner.parentId,
+      title: owner.title,
+      slug: owner.slug,
+      created: owner.created,
+      changed: owner.changed,
+      isContextPane: true,
+    } as TemplatePane;
 
     if (pane.htmlAst) {
       duplicatedPane.htmlAst = pane.htmlAst;
@@ -1663,10 +1663,10 @@ export class NodesContext {
       delete duplicatedPane.gridLayout;
     }
 
-    duplicatedPane.isChanged = true;
-    this.addNode(duplicatedPane as PaneNode);
-    this.addNodes(allNodes);
-    this.notifyNode(ownerId);
+    this.changePane(ownerId, () => {
+      this.deleteChildren(ownerId);
+      this.addNodes([duplicatedPane as PaneNode, ...allNodes]);
+    });
 
     return ownerId;
   }
@@ -1678,6 +1678,9 @@ export class NodesContext {
     location?: 'before' | 'after'
   ) {
     const ownerNode = this.allNodes.get().get(ownerId);
+    if (ownerNode && isContextPaneNode(ownerNode)) {
+      return this.fillContextPane(ownerNode, pane);
+    }
     if (
       ownerNode?.nodeType !== 'StoryFragment' &&
       ownerNode?.nodeType !== 'Root' &&
@@ -2580,43 +2583,57 @@ export class NodesContext {
     return result;
   }
 
-  insertPaneId(
+  // Puts a pane that is already stored (Re-use Pane), with everything below
+  // it, next to a pane of the page. One undo step: undo takes it off the page
+  // and out of the store again.
+  insertStoredPane(
     storyfragmentId: string,
-    paneId: string,
-    insertId?: string,
-    location?: 'before' | 'after'
+    paneNode: PaneNode,
+    childNodes: BaseNode[],
+    referencePaneId: string,
+    location: 'before' | 'after'
   ) {
-    const storyfragment = this.allNodes
-      .get()
-      .get(storyfragmentId) as StoryFragmentNode;
-    if (!storyfragment || storyfragment.nodeType !== 'StoryFragment') {
-      console.warn('Invalid storyfragment ID in insertPaneId');
-      return;
-    }
+    const paneId = paneNode.id;
+    const pageOf = (ctx: NodesContext) =>
+      ctx.allNodes.get().get(storyfragmentId) as StoryFragmentNode;
+    const writePaneIds = (ctx: NodesContext, paneIds: string[]) =>
+      ctx.modifyNodes([{ ...pageOf(ctx), paneIds } as StoryFragmentNode], {
+        recordHistory: false,
+      });
 
-    const newPaneIds = [...storyfragment.paneIds];
+    const paneIds = pageOf(this).paneIds;
+    // The reference can have been deleted while the pane was being fetched.
+    const reference = paneIds.indexOf(referencePaneId);
+    const index =
+      reference === -1
+        ? paneIds.length
+        : location === 'before'
+          ? reference
+          : reference + 1;
 
-    if (!insertId) {
-      newPaneIds.push(paneId);
-    } else {
-      const insertIdx = newPaneIds.indexOf(insertId);
-      if (insertIdx === -1) {
-        console.warn('Insert reference pane not found, adding to end.');
-        newPaneIds.push(paneId);
-      } else {
-        const targetIdx = location === 'before' ? insertIdx : insertIdx + 1;
-        newPaneIds.splice(targetIdx, 0, paneId);
-      }
-    }
-
-    // Create the updated node object with a clear type
-    const updatedStoryFragment: StoryFragmentNode = {
-      ...storyfragment,
-      paneIds: newPaneIds,
+    const place = (ctx: NodesContext) => {
+      ctx.linkChildToParent(paneId, storyfragmentId, index);
+      writePaneIds(ctx, insertAt(pageOf(ctx).paneIds, paneId, index));
     };
 
-    // Pass the correctly typed object to modifyNodes
-    this.modifyNodes([updatedStoryFragment]);
+    this.addNodes([{ ...paneNode, parentId: storyfragmentId }, ...childNodes]);
+    place(this);
+
+    if (this.isTemplate.get()) return;
+    const added = this.snapshotPane(paneId);
+    this.history.addPatch({
+      op: PatchOp.ADD,
+      undo: (ctx) => {
+        ctx.deleteNodes(
+          ctx.getNodesRecursively(ctx.allNodes.get().get(paneId)).reverse()
+        );
+        writePaneIds(ctx, removeFromArray(pageOf(ctx).paneIds, paneId));
+      },
+      redo: (ctx) => {
+        ctx.restorePane(added);
+        place(ctx);
+      },
+    });
   }
 
   isSlugValid(
@@ -2826,41 +2843,115 @@ export class NodesContext {
       return;
     }
 
-    const paneId = this.getClosestNodeTypeFromId(nodeId, 'Pane');
-    const before = this.snapshotPane(paneId);
+    this.changePane(this.getClosestNodeTypeFromId(nodeId, 'Pane'), () => {
+      const allNodes = new Map(this.allNodes.get());
+      const parentNodes = new Map(this.parentNodes.get());
+      for (const id of plan.remove) {
+        allNodes.delete(id);
+        parentNodes.delete(id);
+      }
+      for (const node of plan.set) {
+        allNodes.set(node.id, node);
+      }
+      parentNodes.set(plan.parentId, plan.children);
+      this.allNodes.set(allNodes);
+      this.parentNodes.set(parentNodes);
+    });
+  }
 
-    const allNodes = new Map(this.allNodes.get());
-    const parentNodes = new Map(this.parentNodes.get());
-    for (const id of plan.remove) {
-      allNodes.delete(id);
-      parentNodes.delete(id);
+  /**
+   * Restyles a pane from a design: the design's content (which already holds
+   * the pane's copy) replaces everything below the pane, and its background
+   * colour and shape replace the pane's. One undo step.
+   */
+  restylePane(paneId: string, template: TemplatePane) {
+    const pane = this.allNodes.get().get(paneId) as PaneNode | undefined;
+    if (!pane) return;
+    const { markdown, gridLayout, bgPane } = cloneDeep(template);
+    const newNodes: BaseNode[] = [];
+    if (markdown) {
+      newNodes.push({ ...markdown, parentId: paneId } as BaseNode);
+      newNodes.push(...(markdown.nodes || []));
     }
-    for (const node of plan.set) {
-      allNodes.set(node.id, node);
+    if (gridLayout) {
+      newNodes.push({ ...gridLayout, parentId: paneId } as BaseNode);
+      for (const column of gridLayout.nodes || []) {
+        newNodes.push({ ...column, parentId: gridLayout.id } as BaseNode);
+        newNodes.push(...(column.nodes || []));
+      }
     }
-    parentNodes.set(plan.parentId, plan.children);
-    this.allNodes.set(allNodes);
-    this.parentNodes.set(parentNodes);
-    this.touchPanes([paneId]);
-    this.notifyNode(`root`);
+    if (bgPane) newNodes.push({ ...bgPane, parentId: paneId } as BaseNode);
 
-    if (!this.isTemplate.get()) {
-      const after = this.snapshotPane(paneId);
-      if (VERBOSE_HISTORY)
-        console.log('[Nodes] Action: unwrapNode', { nodeId });
-      this.history.addPatch({
-        op: PatchOp.REPLACE,
-        undo: (ctx) => {
-          ctx.restorePane(before);
-          ctx.touchPanes([paneId]);
-          ctx.notifyNode(`root`);
-        },
-        redo: (ctx) => {
-          ctx.restorePane(after);
-          ctx.notifyNode(`root`);
-        },
+    this.changePane(paneId, () => {
+      this.deleteChildren(paneId);
+      this.addNodes(newNodes);
+      this.modifyNodes(
+        [
+          {
+            ...pane,
+            bgColour: template.bgColour,
+            isDecorative: template.isDecorative,
+            heightOffsetDesktop: template.heightOffsetDesktop,
+            heightOffsetMobile: template.heightOffsetMobile,
+            heightOffsetTablet: template.heightOffsetTablet,
+            heightRatioDesktop: template.heightRatioDesktop,
+            heightRatioMobile: template.heightRatioMobile,
+            heightRatioTablet: template.heightRatioTablet,
+          } as PaneNode,
+        ],
+        { recordHistory: false }
+      );
+    });
+  }
+
+  // Gives a pane this background in place of any it has, as one undo step.
+  replaceBackground(
+    paneId: string,
+    background: BgImageNode | ArtpackImageNode
+  ) {
+    this.changePane(paneId, () => {
+      const allNodes = this.allNodes.get();
+      this.deleteNodes(
+        this.getChildNodeIDs(paneId)
+          .map((id) => allNodes.get(id))
+          .filter((node): node is BaseNode => node?.nodeType === 'BgPane')
+      );
+      this.addNode(background);
+    });
+  }
+
+  // Sets a Word Carousel's words and speed. The span's text is the first
+  // word, exactly as typed. One undo step; nothing when nothing changed.
+  setWordCarousel(nodeId: string, words: string[], speed: number) {
+    const span = this.allNodes.get().get(nodeId) as FlatNode | undefined;
+    if (!span) return;
+    const wordCarouselPayload = { words, speed };
+    const text = this.getChildNodeIDs(nodeId)
+      .map((id) => (this.allNodes.get().get(id) as FlatNode)?.copy || '')
+      .join('');
+    const replaceText = words.length > 0 && text !== words[0];
+    if (
+      !replaceText &&
+      span.wordCarouselPayload &&
+      isDeepEqual(span.wordCarouselPayload, wordCarouselPayload)
+    )
+      return;
+
+    this.changePane(this.getClosestNodeTypeFromId(nodeId, 'Pane'), () => {
+      if (replaceText) {
+        this.deleteChildren(nodeId);
+        this.addNode({
+          id: ulid(),
+          nodeType: 'TagElement',
+          tagName: 'text',
+          parentId: nodeId,
+          copy: words[0],
+        } as FlatNode);
+      }
+      this.modifyNodes([{ ...span, wordCarouselPayload } as FlatNode], {
+        recordHistory: false,
       });
-    }
+    });
   }
 
   /**
@@ -2947,7 +3038,7 @@ export class NodesContext {
   /**
    * Processes a TemplatePane's content (markdown, grid, or bgPane) and
    * returns a flat list of all nodes to be added to the store.
-   * This is a de-duplicated helper used by addTemplatePane and addContextTemplatePane.
+   * This is a de-duplicated helper used by addTemplatePane and fillContextPane.
    * @param paneTemplate - The TemplatePane object to process.
    * @param newPaneId - The ID of the parent Pane node.
    * @returns An array of BaseNode objects to be added to allNodes.

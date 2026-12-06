@@ -117,17 +117,6 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
     }
   }, [paneNode, allNodes]);
 
-  const deleteExistingBgNodes = () => {
-    const childNodes = ctx.getChildNodeIDs(paneNode.id);
-    const bgNodes = childNodes
-      .map((id) => allNodes.get(id))
-      .filter((node) => node?.nodeType === 'BgPane');
-
-    bgNodes.forEach((node) => {
-      if (node) ctx.deleteNode(node.id);
-    });
-  };
-
   const handleFileSelect = (details: { value: string[] }) => {
     const fileId = details.value[0];
     if (!fileId) return;
@@ -139,7 +128,6 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
     }
 
     setIsSelectingFile(false);
-    deleteExistingBgNodes();
 
     const bgNodeId = ulid();
     const defaultAlt = file.filename
@@ -160,9 +148,7 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
       position: bgImageNode?.position || 'background',
       size: bgImageNode?.size || 'equal',
     };
-    ctx.addNode(updatedBgNode);
-    const updatedPaneNode = cloneDeep(paneNode);
-    ctx.modifyNodes([updatedPaneNode]);
+    ctx.replaceBackground(paneId, updatedBgNode);
     setBgImageNode(updatedBgNode);
     setLocalAltDescription(updatedBgNode.alt || '');
     const currentSignal = settingsPanelStore.get();
@@ -198,8 +184,6 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
       reader.readAsDataURL(file);
       const base64 = await base64Promise;
 
-      deleteExistingBgNodes();
-
       const bgNodeId = ulid();
       const defaultAlt = `Decorative Image - ${filename.split('.').slice(0, -1).join('.')}`;
       const updatedBgNode: BgImageNode = {
@@ -215,9 +199,7 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
         position: bgImageNode?.position || 'background',
         size: bgImageNode?.size || 'equal',
       };
-      ctx.addNode(updatedBgNode);
-      const updatedPaneNode = cloneDeep(paneNode);
-      ctx.modifyNodes([updatedPaneNode]);
+      ctx.replaceBackground(paneId, updatedBgNode);
       setBgImageNode(updatedBgNode);
       setLocalAltDescription(defaultAlt);
       onUpdate();

@@ -172,34 +172,12 @@ const AddPaneReUsePanel = ({
         throw new Error('No storyfragment found');
       }
 
-      templateData.paneNode.parentId = storyfragmentId;
-
-      const location = first ? 'before' : 'after';
-      const elIdx = storyFragmentNode.paneIds.indexOf(nodeId);
-      let specificIdx = elIdx;
-      if (elIdx !== -1) {
-        if (location === 'before') {
-          specificIdx = Math.max(0, specificIdx - 1);
-        } else {
-          specificIdx = Math.min(
-            specificIdx + 1,
-            storyFragmentNode.paneIds.length
-          );
-        }
-      }
-
-      ctx.addNode(templateData.paneNode);
-      ctx.linkChildToParent(
-        templateData.paneNode.id,
-        templateData.paneNode.parentId,
-        specificIdx
-      );
-      ctx.addNodes(templateData.childNodes);
-      ctx.insertPaneId(
+      ctx.insertStoredPane(
         storyfragmentId,
-        templateData.paneNode.id,
+        templateData.paneNode,
+        templateData.childNodes,
         nodeId,
-        location
+        first ? 'before' : 'after'
       );
 
       setMode(PaneAddMode.DEFAULT);

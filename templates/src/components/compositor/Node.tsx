@@ -133,7 +133,14 @@ export const Node = memo((props: NodeProps) => {
             );
           }
 
-          if (!isPreview && !paneNodes.length && !isHtmlAstPane) {
+          // A creative pane and a code hook hold their content on the pane
+          // itself: with no children they are still not empty.
+          if (
+            !isPreview &&
+            !paneNodes.length &&
+            !isHtmlAstPane &&
+            !paneNode.codeHookTarget
+          ) {
             return (
               <>
                 <ContextPanePanel nodeId={node.id} />

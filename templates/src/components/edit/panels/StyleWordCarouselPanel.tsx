@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getCtx } from '@/stores/nodes';
 import { settingsPanelStore } from '@/stores/storykeep';
-import { ulid } from 'ulid';
 import type { FlatNode } from '@/types/compositorTypes';
 
 interface StyleWordCarouselPanelProps {
@@ -34,44 +33,11 @@ const StyleWordCarouselPanel = ({ node }: StyleWordCarouselPanelProps) => {
   }, [node.id, node.wordCarouselPayload]);
 
   const saveChanges = (currentWords: string, currentSpeed: number) => {
-    const wordsArray = currentWords.split('\n').filter((w) => w.trim() !== '');
-
-    // Sync the first word to the node's text content
-    if (wordsArray.length > 0) {
-      const firstWord = wordsArray[0];
-      const childIds = ctx.getChildNodeIDs(node.id);
-      const allNodes = ctx.allNodes.get();
-      const currentText = childIds
-        .map((id) => {
-          const child = allNodes.get(id) as FlatNode | undefined;
-          return child?.text || child?.copy || '';
-        })
-        .join('');
-
-      if (currentText !== firstWord) {
-        // The carousel's text is its first word, exactly as typed.
-        ctx.deleteChildren(node.id);
-        ctx.addNodes([
-          {
-            id: ulid(),
-            nodeType: 'TagElement',
-            tagName: 'text',
-            parentId: node.id,
-            copy: firstWord,
-          } as FlatNode,
-        ]);
-      }
-    }
-
-    ctx.modifyNodes([
-      {
-        ...node,
-        wordCarouselPayload: {
-          words: wordsArray,
-          speed: currentSpeed,
-        },
-      } as FlatNode,
-    ]);
+    ctx.setWordCarousel(
+      node.id,
+      currentWords.split('\n').filter((w) => w.trim() !== ''),
+      currentSpeed
+    );
   };
 
   const handleWordsChange = (val: string) => {
