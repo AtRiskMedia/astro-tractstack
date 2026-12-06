@@ -41,8 +41,12 @@ if (initializing) {
   const goBackend =
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
   try {
+    // The suitcase is for the tenant's signed-in admin: forward the session cookie.
     const response = await fetch(`${goBackend}/api/v1/setup/suitcase`, {
-      headers: { 'X-Tenant-Id': tenantId },
+      headers: {
+        'X-Tenant-Id': tenantId,
+        Cookie: Astro.request.headers.get('cookie') || '',
+      },
     });
     if (response.ok) {
       initialSuitcase = await response.json();
