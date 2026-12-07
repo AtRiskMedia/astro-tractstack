@@ -1,5 +1,51 @@
 import type { APIRoute } from '@/types/astro';
-import { verifySandboxToken } from '@/utils/sandboxToken';
+import {
+  createDailyCounter,
+  sandboxDailyAiCalls,
+  verifySandboxToken,
+} from '@/utils/sandboxToken';
+
+// The most one AI call may ask for: the editor's largest request (Creative
+// Design) and about twice its largest prompt and input.
+const MAX_TOKENS = 20000;
+const MAX_INPUT_BYTES = 256 * 1024;
+
+const aiCalls = createDailyCounter(
+  sandboxDailyAiCalls(import.meta.env.PRIVATE_SANDBOX_DAILY_AI_CALLS)
+);
+
+const jsonError = (status: number, error: string) =>
+  new Response(JSON.stringify({ success: false, error }), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+// What is wrong with an AI call's payload, or null. The editor always sends an
+// empty final_model and at most MAX_TOKENS.
+function aiPayloadError(payload: any): string | null {
+  if (!payload || typeof payload !== 'object') return 'Invalid payload.';
+  const { prompt, input_text, final_model, max_tokens } = payload;
+  if (typeof prompt !== 'string' || typeof input_text !== 'string') {
+    return 'Invalid payload.';
+  }
+  if (final_model !== undefined && final_model !== '') {
+    return 'The sandbox does not accept a model choice.';
+  }
+  if (
+    max_tokens !== undefined &&
+    (!Number.isInteger(max_tokens) || max_tokens < 0 || max_tokens > MAX_TOKENS)
+  ) {
+    return `max_tokens may be at most ${MAX_TOKENS}.`;
+  }
+  if (
+    Buffer.byteLength(prompt, 'utf-8') +
+      Buffer.byteLength(input_text, 'utf-8') >
+    MAX_INPUT_BYTES
+  ) {
+    return 'The request is too large for the sandbox.';
+  }
+  return null;
+}
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const tenantId =
@@ -9,10 +55,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const token = verifySandboxToken(request);
   if (!token.ok) {
-    return new Response(
-      JSON.stringify({ success: false, error: token.error }),
-      { status: token.status, headers: { 'Content-Type': 'application/json' } }
-    );
+    return jsonError(token.status, token.error);
   }
   const sharedSecret = token.secret;
 
@@ -48,9 +91,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
 
     if (action !== 'aai') {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Invalid action.' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      return jsonError(400, 'Invalid action.');
+    }
+
+    // Only AI calls cost the site money, so only they are capped and counted.
+    const payloadError = aiPayloadError(payload);
+    if (payloadError) {
+      return jsonError(400, payloadError);
+    }
+    if (!aiCalls.take(Date.now())) {
+      return jsonError(
+        429,
+        'The sandbox has used up its AI generations for today. Please try again tomorrow.'
       );
     }
 
