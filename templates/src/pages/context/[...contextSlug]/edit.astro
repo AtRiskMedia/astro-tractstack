@@ -76,7 +76,7 @@ if (contextSlug === 'create') {
   contextPaneID = emptyContextPane.id;
 } else {
   // Existing backend fetch logic - use full-payload endpoint
-  const endpoint = `${goBackend}/api/v1/nodes/panes/slug/${contextSlug}/full-payload`;
+  const endpoint = `${goBackend}/api/v1/nodes/panes/slug/${encodeURIComponent(contextSlug)}/full-payload`;
 
   try {
     const response = await fetch(endpoint, {

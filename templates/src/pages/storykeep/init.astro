@@ -1,6 +1,5 @@
 ---
-import { freshInstallStore } from '@/stores/backend';
-import { preHealthCheck } from '@/utils/backend';
+import { isTenantInitialized, preHealthCheck } from '@/utils/backend';
 import InitWizard from '@/components/storykeep/widgets/InitWizard';
 
 const isMultiTenant = import.meta.env.PUBLIC_ENABLE_MULTI_TENANT === 'true';
@@ -11,8 +10,7 @@ if (!isMultiTenant) {
     Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
   await preHealthCheck(tenantId);
 
-  const { needsSetup } = freshInstallStore.get();
-  if (!needsSetup) {
+  if (isTenantInitialized(tenantId)) {
     return Astro.redirect('/storykeep');
   }
 }

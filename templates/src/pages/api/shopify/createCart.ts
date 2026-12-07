@@ -1,5 +1,5 @@
 import type { APIRoute } from '@/types/astro';
-import { resolveTenantId } from '@/utils/tenantResolver';
+import { getTenantId } from '@/utils/tenantResolver';
 
 export const prerender = false;
 
@@ -40,9 +40,8 @@ const getBackendUrl = () => {
   return import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 };
 
-export const POST: APIRoute = async ({ request }) => {
-  const resolution = await resolveTenantId(request);
-  const tenantId = resolution.id;
+export const POST: APIRoute = async ({ request, locals }) => {
+  const tenantId = getTenantId({ locals });
 
   const backendEndpoint = `${getBackendUrl()}/api/v1/shopify/checkout`;
   const cookieHeader = request.headers.get('cookie') || '';

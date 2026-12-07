@@ -1,69 +1,20 @@
-import { createHmac } from 'node:crypto';
 import type { APIRoute } from '@/types/astro';
+import { verifySandboxToken } from '@/utils/sandboxToken';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const tenantId =
     locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
   const goBackend =
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
-  const sharedSecret = import.meta.env.PRIVATE_SANDBOX_SECRET;
 
-  if (!sharedSecret || sharedSecret === 'false' || sharedSecret === 'true') {
+  const token = verifySandboxToken(request);
+  if (!token.ok) {
     return new Response(
-      JSON.stringify({
-        success: false,
-        error: 'Sandbox feature is not configured on the server.',
-      }),
-      { status: 501, headers: { 'Content-Type': 'application/json' } }
+      JSON.stringify({ success: false, error: token.error }),
+      { status: token.status, headers: { 'Content-Type': 'application/json' } }
     );
   }
-
-  const tokenHeader = request.headers.get('X-Sandbox-Token');
-  if (!tokenHeader) {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: 'Unauthorized: Missing sandbox token',
-      }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
-  const [timestamp, signature] = tokenHeader.split('.');
-  if (!timestamp || !signature) {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: 'Unauthorized: Invalid token format',
-      }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
-  const now = Date.now();
-  if (now - parseInt(timestamp, 10) > 2 * 60 * 60 * 1000) {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: 'Session expired. Please refresh the page.',
-      }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
-  const expectedSignature = createHmac('sha256', sharedSecret)
-    .update(timestamp)
-    .digest('hex');
-
-  if (signature !== expectedSignature) {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: 'Unauthorized: Invalid signature',
-      }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
+  const sharedSecret = token.secret;
 
   try {
     const body = await request.json();

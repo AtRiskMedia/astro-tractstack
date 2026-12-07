@@ -150,6 +150,13 @@ export async function handleFailedResponse(
   });
 }
 
+// Whether this tenant's last health check found it set up. Each tenant has
+// its own answer: one tenant's fresh install never changes another's pages.
+export function isTenantInitialized(tenantId: string): boolean {
+  const tenantState = freshInstallStore.get()[tenantId];
+  return tenantState !== undefined && !tenantState.needsSetup;
+}
+
 /**
  * Performs a pre-check to detect if the system requires initial setup.
  * This function is designed to work idiomatically with Astro's control flow.
@@ -166,14 +173,14 @@ export async function handleFailedResponse(
 export async function preHealthCheck(
   tenantId: string
 ): Promise<Response | void> {
-  const currentState = freshInstallStore.get();
+  const tenantState = freshInstallStore.get()[tenantId];
   const now = Date.now();
 
   // Fast path: Use cache if the tenant is known to be active and the check is recent.
   if (
-    currentState.activeTenants.includes(tenantId) &&
-    !currentState.needsSetup &&
-    now - currentState.lastChecked < FRESH_INSTALL_CACHE_DURATION
+    tenantState &&
+    !tenantState.needsSetup &&
+    now - tenantState.lastChecked < FRESH_INSTALL_CACHE_DURATION
   ) {
     return;
   }
@@ -204,11 +211,8 @@ export async function preHealthCheck(
     if (result.needsSetup === true) {
       // System requires initial setup. Update state and return a redirect Response.
       freshInstallStore.set({
-        needsSetup: true,
-        activeTenants: currentState.activeTenants.filter(
-          (id) => id !== tenantId
-        ),
-        lastChecked: now,
+        ...freshInstallStore.get(),
+        [tenantId]: { needsSetup: true, lastChecked: now },
       });
 
       return new Response(null, {
@@ -220,9 +224,8 @@ export async function preHealthCheck(
     // If we reach here, the system is considered initialized and healthy.
     // Update the cache to reflect this state and continue.
     freshInstallStore.set({
-      needsSetup: false,
-      activeTenants: [...new Set([...currentState.activeTenants, tenantId])],
-      lastChecked: now,
+      ...freshInstallStore.get(),
+      [tenantId]: { needsSetup: false, lastChecked: now },
     });
   } catch (error) {
     // For any error (network failure, JSON parsing error, etc.), log it

@@ -1,8 +1,7 @@
 ---
 import { isAuthenticated } from '@/utils/auth';
-import { preHealthCheck } from '@/utils/backend';
+import { isTenantInitialized, preHealthCheck } from '@/utils/backend';
 import { getBrandConfig } from '@/utils/api/brandConfig';
-import { freshInstallStore } from '@/stores/backend';
 import { safeLocalPath } from '@/utils/safeUrl';
 
 const tenantId =
@@ -27,7 +26,7 @@ if (isAuthenticated(Astro) && !forceLogin) {
 
 const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 const isDev = import.meta.env.DEV;
-const isInitialized = !freshInstallStore.get().needsSetup;
+const isInitialized = isTenantInitialized(tenantId);
 const brandConfig = await getBrandConfig(tenantId);
 const cssBasePath = isInitialized ? '/media/css' : '/styles';
 const getAssetPath = (configPath: string, fallback: string) => {

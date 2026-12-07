@@ -1,6 +1,7 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { getCachedFullContentMap, getFullContentMap } from '@/stores/analytics';
 import { getCodeHookResources } from '@/lib/resources';
+import { getTenantId } from '@/utils/tenantResolver';
 import type { ResourceNode } from '@/types/compositorTypes';
 
 export interface CodeHookBladeContext {
@@ -34,8 +35,7 @@ export function parseCodeHookBladeContext(
   searchParams: URLSearchParams,
   locals?: BladeLocals
 ): CodeHookBladeContext {
-  const tenantId =
-    locals?.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
+  const tenantId = getTenantId({ locals });
   const paneId = searchParams.get('paneId') || '';
   const optionsStr = searchParams.get('options') || '';
   const options = optionsStr ? { params: { options: optionsStr } } : undefined;
@@ -162,6 +162,13 @@ export function tenantFromBladeRequest(request: Request): string | null {
   const b = Buffer.from(bladeToken());
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   return tenantId;
+}
+
+// Removes the blade headers from a request that did not prove itself with the
+// process token.
+export function stripBladeHeaders(request: Request): void {
+  request.headers.delete(BLADE_TOKEN_HEADER);
+  request.headers.delete(BLADE_TENANT_HEADER);
 }
 
 // Fetches a blade from this server. The request carries no visitor cookie and

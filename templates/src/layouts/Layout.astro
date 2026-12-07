@@ -4,10 +4,10 @@ import HeaderWidget from '@/custom/HeaderWidget.astro';
 import Header from '@/components/Header.astro';
 import Footer from '@/components/Footer.astro';
 import { getBrandConfig } from '@/utils/api/brandConfig';
-import { freshInstallStore } from '@/stores/backend';
+import { isTenantInitialized } from '@/utils/backend';
 import type { MenuNode } from '@/types/tractstack';
 import type { ImpressionNode } from '@/types/compositorTypes';
-import { resolveTenantId } from '@/utils/tenantResolver';
+import { getTenantId } from '@/utils/tenantResolver';
 export interface Props {
   title: string;
   slug?: string;
@@ -48,10 +48,10 @@ const {
   impressions = [],
 } = Astro.props;
 
-const isInitialized = !freshInstallStore.get().needsSetup;
 const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 const isMultiTenant = import.meta.env.PUBLIC_ENABLE_MULTI_TENANT === 'true';
-const tenantId = (await resolveTenantId(Astro.request)).id;
+const tenantId = getTenantId(Astro);
+const isInitialized = isTenantInitialized(tenantId);
 
 if (!Astro.locals.tenant) {
   Astro.locals.tenant = {

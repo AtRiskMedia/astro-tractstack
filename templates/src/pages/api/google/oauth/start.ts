@@ -7,7 +7,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
   const forwardedProto =
     request.headers.get('x-forwarded-proto') || url.protocol.replace(':', '');
-  const forwardedHost = request.headers.get('x-forwarded-host') || url.host;
+  const forwardedHost = request.headers.get('host') || url.host;
 
   // `purpose` selects the Google integration: calendar (default) or youtube.
   // `privacyAccepted` carries the YouTube privacy acceptance with Connect YouTube.

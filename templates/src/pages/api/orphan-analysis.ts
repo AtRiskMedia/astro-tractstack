@@ -1,8 +1,9 @@
 import type { APIRoute } from '@/types/astro';
+import { getTenantId } from '@/utils/tenantResolver';
 
 export const prerender = false;
 
-export const GET: APIRoute = async ({ request }) => {
+export const GET: APIRoute = async ({ request, locals }) => {
   const goBackend =
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 
@@ -22,7 +23,7 @@ export const GET: APIRoute = async ({ request }) => {
           headers: {
             'Content-Type': 'application/json',
             Cookie: cookieHeader,
-            'X-Tenant-ID': request.headers.get('X-Tenant-ID') || 'default',
+            'X-Tenant-ID': getTenantId({ locals }),
           },
           signal: controller.signal,
         }

@@ -4,6 +4,7 @@ import type {
   HtmlAstNode,
   EditableElementMetadata,
 } from '@/types/compositorTypes';
+import { sandboxTokenStore } from '@/stores/storykeep';
 
 const VERBOSE = false;
 
@@ -60,9 +61,15 @@ export async function htmlToHtmlAst(
   };
 
   try {
+    // Only the /sandbox editor sets a sandbox token; it has no session, so the
+    // compile is allowed by the token, as callAaiAPI's relay is.
+    const sandboxToken = sandboxTokenStore.get();
     const res = await fetch('/api/css', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(sandboxToken && { 'X-Sandbox-Token': sandboxToken }),
+      },
       body: JSON.stringify({ html, css: userCss }),
     });
 

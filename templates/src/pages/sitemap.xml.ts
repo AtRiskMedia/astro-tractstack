@@ -1,5 +1,6 @@
 import type { APIRoute } from '@/types/astro';
 import { getBrandConfig } from '@/utils/api/brandConfig';
+import { getTenantId } from '@/utils/tenantResolver';
 
 // Helper functions for date formatting
 function dateToUnixTimestamp(dateString: string | undefined | null): number {
@@ -25,9 +26,8 @@ function formatDateToYYYYMMDD(
   return date.toISOString().split('T')[0];
 }
 
-export const GET: APIRoute = async ({ request }) => {
-  // Get tenant ID from headers (set by middleware)
-  const tenantId = request.headers.get('X-Tenant-ID') || 'default';
+export const GET: APIRoute = async ({ locals }) => {
+  const tenantId = getTenantId({ locals });
 
   // Fetch content map and brand config
   const goBackend =

@@ -10,6 +10,11 @@ import path from 'node:path';
 
 export const prerender = false;
 
+// Only `astro dev` serves these files; a built site answers 404 here.
+if (!import.meta.env.DEV) {
+  return new Response(null, { status: 404 });
+}
+
 const MIME_TYPES: Record<string, string> = {
   '.css': 'text/css',
   '.js': 'application/javascript',

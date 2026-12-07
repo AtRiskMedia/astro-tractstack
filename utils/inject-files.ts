@@ -837,6 +837,10 @@ export async function injectTemplateFiles(
       dest: 'src/utils/tenantResolver.ts',
     },
     {
+      src: resolve('../templates/src/utils/sandboxToken.ts'),
+      dest: 'src/utils/sandboxToken.ts',
+    },
+    {
       src: resolve('../templates/src/utils/api/brandConfig.ts'),
       dest: 'src/utils/api/brandConfig.ts',
     },

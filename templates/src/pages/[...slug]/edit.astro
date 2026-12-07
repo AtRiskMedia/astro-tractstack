@@ -76,7 +76,7 @@ if (slug === 'create') {
   storyFragmentID = emptyStoryFragment.id;
 } else {
   // Existing backend fetch logic
-  const endpoint = `${goBackend}/api/v1/nodes/storyfragments/slug/${slug}/full-payload`;
+  const endpoint = `${goBackend}/api/v1/nodes/storyfragments/slug/${encodeURIComponent(slug)}/full-payload`;
 
   try {
     const response = await fetch(endpoint, {
