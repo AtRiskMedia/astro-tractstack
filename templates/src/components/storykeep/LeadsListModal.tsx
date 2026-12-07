@@ -9,7 +9,6 @@ interface LeadRow {
   firstName: string;
   email: string;
   createdAt: string;
-  source: string;
 }
 
 interface LeadsListModalProps {
@@ -132,9 +131,6 @@ export default function LeadsListModal({
                         <th className="px-6 py-3 text-left text-xs font-bold uppercase tracking-wider text-gray-500">
                           Created
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-bold uppercase tracking-wider text-gray-500">
-                          Source
-                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200 bg-white">
@@ -148,9 +144,6 @@ export default function LeadsListModal({
                           </td>
                           <td className="px-6 py-3 text-sm text-gray-500">
                             {lead.createdAt}
-                          </td>
-                          <td className="px-6 py-3 text-sm text-gray-500">
-                            {lead.source}
                           </td>
                         </tr>
                       ))}
