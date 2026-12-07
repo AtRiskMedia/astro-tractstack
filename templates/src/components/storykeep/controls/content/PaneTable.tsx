@@ -45,6 +45,7 @@ const PaneTable = ({ fullContentMap, onRefresh }: PaneTableProps) => {
   const [previews, setPreviews] = useState<PanePreviewItem[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showOnlyUnused, setShowOnlyUnused] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const tenantId =
     window.TRACTSTACK_CONFIG?.tenantId ||
@@ -62,10 +63,21 @@ const PaneTable = ({ fullContentMap, onRefresh }: PaneTableProps) => {
     [fullContentMap]
   );
 
+  const search = searchTerm.trim().toLowerCase();
+
+  const matchingPanes = useMemo(() => {
+    if (!search) return allPanes;
+    return allPanes.filter(
+      (p) =>
+        p.title.toLowerCase().includes(search) ||
+        p.slug.toLowerCase().includes(search)
+    );
+  }, [allPanes, search]);
+
   const filteredPanes = useMemo(() => {
-    if (!showOnlyUnused) return allPanes;
-    return allPanes.filter((p) => isOrphan(p.id));
-  }, [allPanes, showOnlyUnused, orphanState.data]);
+    if (!showOnlyUnused) return matchingPanes;
+    return matchingPanes.filter((p) => isOrphan(p.id));
+  }, [matchingPanes, showOnlyUnused, orphanState.data]);
 
   useEffect(() => {
     setPreviews(filteredPanes.map((pane) => ({ pane })));
@@ -117,12 +129,12 @@ const PaneTable = ({ fullContentMap, onRefresh }: PaneTableProps) => {
   };
 
   const unusedCount = useMemo(() => {
-    return allPanes.filter((p) => isOrphan(p.id)).length;
-  }, [allPanes, orphanState.data]);
+    return matchingPanes.filter((p) => isOrphan(p.id)).length;
+  }, [matchingPanes, orphanState.data]);
 
   const handleSelectAllUnused = () => {
     const newSet = new Set(selectedIds);
-    allPanes.forEach((p) => {
+    matchingPanes.forEach((p) => {
       if (isOrphan(p.id)) {
         newSet.add(p.id);
       }
@@ -168,6 +180,16 @@ const PaneTable = ({ fullContentMap, onRefresh }: PaneTableProps) => {
   return (
     <div className="space-y-4">
       {isDeleting && <DeletingModal count={selectedIds.size} />}
+
+      <div className="max-w-md">
+        <input
+          type="text"
+          placeholder="Search panes..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-cyan-700 focus:ring-cyan-700"
+        />
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
         <div className="flex items-center gap-6">
