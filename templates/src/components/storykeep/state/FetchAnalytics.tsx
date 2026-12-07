@@ -12,7 +12,8 @@ const VERBOSE = false;
 
 export interface PulseMetrics {
   activeVisitors: number;
-  velocity: number;
+  // Distinct visitors in the last full hour; null until that hour is loaded.
+  velocity: number | null;
 }
 
 export interface SystemMetrics {
@@ -306,8 +307,10 @@ class AnalyticsService {
       }
       onUpdate(analyticsData);
 
+      // The user picker and the belief filters read these from the store.
       setEpinetCustomFilters(window.TRACTSTACK_CONFIG?.tenantId || 'default', {
         ...filters,
+        userCounts: data.userCounts || [],
         availableFilters: data.availableFilters || [],
       });
 

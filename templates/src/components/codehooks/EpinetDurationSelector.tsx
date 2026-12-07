@@ -17,7 +17,11 @@ import {
 } from '@/stores/analytics';
 import EpinetTableView from './EpinetTableView';
 import { MAX_ANALYTICS_HOURS } from '@/constants';
-import type { AppliedFilter } from '@/stores/analytics';
+import type { AppliedFilter, AvailableFilter } from '@/stores/analytics';
+
+// The number beside a visitor in the user picker: the hours of the range in
+// which the visitor did anything.
+const activeHours = (n: number) => `${n} active hour${n === 1 ? '' : 's'}`;
 
 const getHourOptions = () => {
   const hours = Array.from({ length: 24 }, (_, i) => ({
@@ -48,11 +52,6 @@ interface ContentMapItem {
   id: string;
   title: string;
   type: string;
-}
-
-interface AvailableFilter {
-  beliefSlug: string;
-  values: string[];
 }
 
 const VisitorTypeCheckIcon = () => {
@@ -514,13 +513,16 @@ const EpinetDurationSelector = ({
                     ?.value || 'All';
 
                 const customSortedValues = [...filter.values].sort((a, b) => {
-                  if (a === 'Anonymous Traffic') return -1; // Always move 'Anonymous Traffic' to the front
-                  if (b === 'Anonymous Traffic') return 1;
-                  return a.localeCompare(b); // Sort the rest alphabetically
+                  if (a.value === 'Anonymous Traffic') return -1; // Always move 'Anonymous Traffic' to the front
+                  if (b.value === 'Anonymous Traffic') return 1;
+                  return a.label.localeCompare(b.label); // Sort the rest alphabetically
                 });
 
                 // Prepend 'All' to the custom-sorted list
-                const pillValues = ['All', ...customSortedValues];
+                const pillValues = [
+                  { value: 'All', label: 'All' },
+                  ...customSortedValues,
+                ];
 
                 return (
                   <div key={filter.beliefSlug}>
@@ -530,7 +532,7 @@ const EpinetDurationSelector = ({
                     </label>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {/* Map over the newly ordered array of pill values */}
-                      {pillValues.map((value) => (
+                      {pillValues.map(({ value, label }) => (
                         <button
                           key={value}
                           onClick={() =>
@@ -543,7 +545,7 @@ const EpinetDurationSelector = ({
                               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                           } `}
                         >
-                          {value}
+                          {label}
                           {/* Conditionally render the 'X' icon only on the selected pill, if it's not 'All' */}
                           {selectedValue === value && value !== 'All' && (
                             <XMarkIcon
@@ -804,7 +806,7 @@ const EpinetDurationSelector = ({
                                   isKnown: boolean;
                                 }) => ({
                                   value: user.id,
-                                  label: `${user.id} (${user.count} events)`,
+                                  label: `${user.id} (${activeHours(user.count)})`,
                                 })
                               ),
                             ],
@@ -863,14 +865,14 @@ const EpinetDurationSelector = ({
                                           key={user.id}
                                           item={{
                                             value: user.id,
-                                            label: `${user.id} (${user.count} events)`,
+                                            label: `${user.id} (${activeHours(user.count)})`,
                                           }}
                                           className="epinet-user-select-item cursor-pointer select-none p-2 text-sm text-gray-700 hover:bg-slate-100"
                                         >
                                           <Select.ItemText>
                                             {user.id}{' '}
                                             <span className="text-xs text-gray-500">
-                                              ({user.count} events)
+                                              ({activeHours(user.count)})
                                             </span>
                                           </Select.ItemText>
                                         </Select.Item>

@@ -81,6 +81,7 @@ interface LeadsData {
 interface SankeyNode {
   name: string;
   id: string;
+  visitors: number;
 }
 
 interface SankeyLink {
@@ -289,17 +290,17 @@ export default function StoryKeepDashboard_Analytics({
   const stats = [
     {
       name: 'Past 24 Hours',
-      events: analytics.dashboard?.stats?.daily ?? 0,
+      visitors: analytics.dashboard?.stats?.daily ?? 0,
       period: '24h',
     },
     {
       name: 'Past 7 Days',
-      events: analytics.dashboard?.stats?.weekly ?? 0,
+      visitors: analytics.dashboard?.stats?.weekly ?? 0,
       period: '7d',
     },
     {
       name: 'Past 28 Days',
-      events: analytics.dashboard?.stats?.monthly ?? 0,
+      visitors: analytics.dashboard?.stats?.monthly ?? 0,
       period: '28d',
     },
   ];
@@ -361,11 +362,13 @@ export default function StoryKeepDashboard_Analytics({
           <dt className="text-sm font-bold text-gray-800">Traffic Velocity</dt>
           <dd className="mt-2">
             <div className="text-2xl font-bold tracking-tight text-cyan-700">
-              {analytics.pulse ? formatNumber(analytics.pulse.velocity) : '-'}{' '}
+              {analytics.pulse && analytics.pulse.velocity !== null
+                ? formatNumber(analytics.pulse.velocity)
+                : '-'}{' '}
               <span className="text-sm font-normal text-gray-500">/ Hr</span>
             </div>
             <div className="mt-1 text-xs text-gray-600">
-              Events (Last Full Hour)
+              Visitors (Last Full Hour)
             </div>
           </dd>
         </div>
@@ -433,9 +436,9 @@ export default function StoryKeepDashboard_Analytics({
               <dd className="mt-1 md:mt-2">
                 <div className="flex items-end justify-between">
                   <div className="flex-1">
-                    <div className="text-sm text-gray-600">Events</div>
+                    <div className="text-sm text-gray-600">Visitors</div>
                     <div className="text-2xl font-bold tracking-tight text-cyan-700">
-                      {item.events === 0 ? '-' : formatNumber(item.events)}
+                      {item.visitors === 0 ? '-' : formatNumber(item.visitors)}
                     </div>
                   </div>
                 </div>

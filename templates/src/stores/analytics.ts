@@ -1,9 +1,16 @@
 import { atom, computed } from 'nanostores';
 import { TractStackAPI } from '@/utils/api';
 
-interface AvailableFilter {
+// One choice of a belief filter: `value` is sent back to the server unchanged,
+// `label` is what the pill shows.
+export interface FilterValue {
+  value: string;
+  label: string;
+}
+
+export interface AvailableFilter {
   beliefSlug: string;
-  values: string[];
+  values: FilterValue[];
 }
 
 export interface AppliedFilter {
@@ -17,6 +24,7 @@ export interface EpinetFiltersState {
   selectedUserId: string | null;
   startTimeUTC: string | null;
   endTimeUTC: string | null;
+  // count is the visitor's active hours in the range.
   userCounts: Array<{ id: string; count: number; isKnown: boolean }>;
   hourlyNodeActivity: Record<
     string,

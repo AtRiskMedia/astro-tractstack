@@ -35,7 +35,6 @@ interface ActiveHourData {
   hourDisplay: string;
   humanReadableTime: string;
   contentItems: ContentItem[];
-  hourlyTotal: number;
   hourlyVisitors: number;
   relativeToMax: number;
 }
@@ -77,21 +76,20 @@ const EpinetTableView = ({
   const getContentInfo = (
     contentId: string
   ): { title: string; type: string } => {
-    if (contentId === 'commitmentAction-Previously-Entered') {
-      return { title: 'Previously Entered', type: 'Virtual' };
-    }
-    if (contentId === 'identifyAs-Anonymous-Traffic') {
-      return { title: 'Anonymous Traffic', type: 'Virtual' };
-    }
-
-    const mainParts = contentId.split('_');
-    if (mainParts[0] === 'identifyAs' && mainParts.length >= 3) {
-      const beliefSlug = mainParts[1];
-      const value = mainParts[2].replace(/-/g, ' ');
+    // A belief or identifyAs node is listed under its own node id,
+    // gate_slug_value: the slug has no "_", the value may (BELIEVES_YES), and an
+    // identifyAs value has "-" for its spaces.
+    const node = contentId.match(/^(belief|identifyAs)_([^_]+)_(.+)$/);
+    if (node) {
+      const [, gate, beliefSlug, rawValue] = node;
+      const value =
+        gate === 'identifyAs'
+          ? rawValue.replace(/-/g, ' ')
+          : rawValue.replace(/_/g, ' ');
       const titleCaseSlug = beliefSlug.replace(/([A-Z])/g, ' $1').trim();
       return {
         title: `${titleCaseSlug} - ${value}`,
-        type: 'Persona',
+        type: gate === 'identifyAs' ? 'Persona' : 'Belief',
       };
     }
 
@@ -228,18 +226,14 @@ const EpinetTableView = ({
 
   const getCurrentDayData = (): {
     data: HourData[];
-    dailyTotal: number;
     dailyVisitors: number;
-    maxHourlyTotal: number;
   } => {
-    if (!currentDay)
-      return { data: [], dailyTotal: 0, dailyVisitors: 0, maxHourlyTotal: 0 };
+    if (!currentDay) return { data: [], dailyVisitors: 0 };
 
     const hourlyActivity = hourlyNodeActivity || {};
     const result: HourData[] = [];
     let emptyRangeStart: number | null = null;
-    let dailyTotal = 0;
-    let maxHourlyTotal = 0;
+    let maxHourlyVisitors = 0;
 
     const dailyUniqueVisitors = new Set<string>();
     const now = new Date();
@@ -253,7 +247,6 @@ const EpinetTableView = ({
     type ProcessedHourData = {
       hourKey: string;
       data: Record<string, ContentItem>;
-      hourlyTotal: number;
       hourlyVisitors: number;
       localHour: number;
       localHourDisplay: string;
@@ -265,7 +258,6 @@ const EpinetTableView = ({
       const { localDay, localHour, localHourDisplay } =
         getLocalDisplayTime(hourKey);
       if (localDay === currentDay) {
-        let hourlyTotal = 0;
         const hourlyUniqueVisitors = new Set<string>();
         const processedData: Record<string, ContentItem> = {};
 
@@ -277,7 +269,6 @@ const EpinetTableView = ({
             Object.entries(data.events as Record<string, number>).forEach(
               ([verb, count]) => {
                 events.push({ verb, count: count as number });
-                hourlyTotal += count as number;
               }
             );
             processedData[contentId] = {
@@ -294,13 +285,14 @@ const EpinetTableView = ({
           }
         );
 
-        dailyTotal += hourlyTotal;
-        maxHourlyTotal = Math.max(maxHourlyTotal, hourlyTotal);
+        maxHourlyVisitors = Math.max(
+          maxHourlyVisitors,
+          hourlyUniqueVisitors.size
+        );
 
         activityByLocalHour[localHour] = {
           hourKey,
           data: processedData,
-          hourlyTotal,
           hourlyVisitors: hourlyUniqueVisitors.size,
           localHour,
           localHourDisplay,
@@ -342,7 +334,9 @@ const EpinetTableView = ({
         );
 
         const relativeToMax =
-          maxHourlyTotal > 0 ? activity.hourlyTotal / maxHourlyTotal : 0;
+          maxHourlyVisitors > 0
+            ? activity.hourlyVisitors / maxHourlyVisitors
+            : 0;
 
         result.push({
           type: 'active',
@@ -351,7 +345,6 @@ const EpinetTableView = ({
           hourDisplay: activity.localHourDisplay,
           humanReadableTime: getHumanReadableTime(localHour),
           contentItems,
-          hourlyTotal: activity.hourlyTotal,
           hourlyVisitors: activity.hourlyVisitors,
           relativeToMax,
         });
@@ -396,9 +389,7 @@ const EpinetTableView = ({
         }
         return 0;
       }),
-      dailyTotal,
       dailyVisitors: dailyUniqueVisitors.size,
-      maxHourlyTotal,
     };
   };
 
@@ -413,7 +404,7 @@ const EpinetTableView = ({
     }
   };
 
-  const { data: dayData, dailyTotal, dailyVisitors } = getCurrentDayData();
+  const { data: dayData, dailyVisitors } = getCurrentDayData();
   const hasData = availableDays.length > 0;
 
   const formatDate = (dateStr: string): string => {
@@ -458,8 +449,8 @@ const EpinetTableView = ({
       <div className="border-t border-gray-200 bg-gray-50">
         <div className="flex items-center justify-between border-b border-gray-200 p-3">
           <h3 className="text-sm font-bold text-gray-800">
-            Hourly Activity ({getTimezoneName()}) - {dailyTotal} Total Events /{' '}
-            {dailyVisitors} Unique Visitors
+            Hourly Activity ({getTimezoneName()}) - {dailyVisitors} Unique
+            Visitors
           </h3>
           <div className="flex items-center space-x-2">
             <div className="flex items-center space-x-1">
@@ -531,8 +522,6 @@ const EpinetTableView = ({
                           {item.humanReadableTime}
                         </span>
                         <span className="text-xs text-gray-600">
-                          {item.hourlyTotal} event
-                          {item.hourlyTotal !== 1 ? 's' : ''} /{' '}
                           {item.hourlyVisitors} visitor
                           {item.hourlyVisitors !== 1 ? 's' : ''}
                         </span>
@@ -542,9 +531,11 @@ const EpinetTableView = ({
                             style={{
                               width: `${Math.max(item.relativeToMax * 100, 5)}%`,
                             }}
-                            title={`${item.hourlyTotal} events (${(
-                              item.relativeToMax * 100
-                            ).toFixed(1)}% of busiest hour)`}
+                            title={`${item.hourlyVisitors} visitor${
+                              item.hourlyVisitors !== 1 ? 's' : ''
+                            } (${(item.relativeToMax * 100).toFixed(
+                              1
+                            )}% of busiest hour)`}
                           />
                         </div>
                       </div>
@@ -640,7 +631,8 @@ const EpinetTableView = ({
                                 key={`${item.hourKey}-${content.contentId}-${event.verb}-${eventIdx}`}
                                 className="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-bold text-cyan-800"
                               >
-                                {event.verb} [{event.count}]
+                                {event.verb} [{event.count} visitor
+                                {event.count !== 1 ? 's' : ''}]
                               </div>
                             ))}
                           </div>

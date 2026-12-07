@@ -42,15 +42,19 @@ const EpinetWrapper = ({
 }) => {
   const $epinetCustomFilters = useStore(epinetCustomFilters);
 
-  // The promoted epinet, else the first one. It is known from the content map,
-  // so the server renders the same loading box the browser starts with.
+  // The promoted epinet (the lowest id if several are promoted), else the one
+  // with the lowest id: the rule the server's /analytics/all uses, so the
+  // dashboard and this widget describe the same journey. It is known from the
+  // content map, so the server renders the same loading box the browser starts
+  // with.
   const epinetId = useMemo<string | null>(() => {
-    const promoted = fullContentMap.find(
-      (item) => item.type === 'Epinet' && item.promoted
-    );
-    const chosen =
-      promoted ?? fullContentMap.find((item) => item.type === 'Epinet');
-    return chosen ? chosen.id : null;
+    const epinets = fullContentMap.filter((item) => item.type === 'Epinet');
+    const promoted = epinets.filter((item) => item.promoted);
+    const candidates = promoted.length > 0 ? promoted : epinets;
+    if (candidates.length === 0) return null;
+    return candidates.reduce((lowest, item) =>
+      item.id < lowest.id ? item : lowest
+    ).id;
   }, [fullContentMap]);
 
   // The data only ever loads in the browser, so a pane with an epinet starts
