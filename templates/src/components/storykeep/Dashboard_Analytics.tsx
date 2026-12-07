@@ -10,6 +10,7 @@ import { classNames } from '@/utils/helpers';
 import ArrowDownTrayIcon from '@heroicons/react/24/outline/ArrowDownTrayIcon';
 import ListBulletIcon from '@heroicons/react/24/outline/ListBulletIcon';
 import LeadsListModal from './LeadsListModal';
+import BuildInfoCard from './BuildInfoCard';
 import DashboardActivity from './Dashboard_Activity';
 import SankeyDiagram from '../codehooks/SankeyDiagram';
 import EpinetDurationSelector from '../codehooks/EpinetDurationSelector';
@@ -338,7 +339,7 @@ export default function StoryKeepDashboard_Analytics({
       )}
 
       {/* Live Operations Row */}
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {/* Card 1: Active Visitors */}
         <div className="rounded-lg border border-gray-100 bg-white px-4 py-3 shadow-sm transition-colors hover:border-cyan-100">
           <div className="flex items-center gap-2">
@@ -403,6 +404,9 @@ export default function StoryKeepDashboard_Analytics({
             )}
           </dd>
         </div>
+
+        {/* Card 4: Site Build */}
+        <BuildInfoCard />
       </div>
 
       {/* Stats Cards Grid */}

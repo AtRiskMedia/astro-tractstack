@@ -214,7 +214,6 @@ export type SiteHistoryPoint = {
   fileCount: number;
   totalBytes: number;
   builtAt?: string;
-  status?: string;
 };
 
 export default function ExtendTree({
@@ -781,11 +780,6 @@ export default function ExtendTree({
                           {isCurrent ? (
                             <span className="rounded bg-green-100 px-1 font-bold text-green-900">
                               current
-                            </span>
-                          ) : null}
-                          {p.status ? (
-                            <span className="text-black text-opacity-50">
-                              {p.status}
                             </span>
                           ) : null}
                         </div>

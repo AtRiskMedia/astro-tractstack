@@ -1711,6 +1711,10 @@ export async function injectTemplateFiles(
       dest: 'src/components/storykeep/LeadsListModal.tsx',
     },
     {
+      src: resolve('../templates/src/components/storykeep/BuildInfoCard.tsx'),
+      dest: 'src/components/storykeep/BuildInfoCard.tsx',
+    },
+    {
       src: resolve(
         '../templates/src/components/storykeep/Dashboard_Branding.tsx'
       ),

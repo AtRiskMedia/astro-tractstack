@@ -21,7 +21,6 @@ type Phase =
   | 'reloading'
   | 'succeeded'
   | 'failed'
-  | 'unsupported'
   | 'reload_error';
 
 const RELOAD_ERROR = 'error: reload did not come back on this build';
@@ -70,10 +69,6 @@ export default function RebuildModal({
       const data = (await res.json()) as RebuildJob;
       setJob(data);
       const st = data.status as Phase;
-      if (st === 'unsupported') {
-        setPhase('unsupported');
-        return;
-      }
       if (st === 'failed') {
         setPhase('failed');
         return;
@@ -122,7 +117,6 @@ export default function RebuildModal({
     if (
       phase === 'succeeded' ||
       phase === 'failed' ||
-      phase === 'unsupported' ||
       phase === 'reload_error'
     ) {
       return;
@@ -198,10 +192,9 @@ export default function RebuildModal({
           </pre>
         ) : null}
 
-        {phase === 'unsupported' ? (
+        {phase === 'failed' && job?.message ? (
           <p className="mb-3 border border-amber-300 bg-amber-50 p-2 text-sm text-amber-950">
-            {job?.message ||
-              'installed concierge does not handle rebuild-frontend; replace /home/t8k/scripts/t8k-concierge.sh by hand'}
+            {job.message}
           </p>
         ) : null}
 
@@ -236,9 +229,7 @@ export default function RebuildModal({
               >
                 Dismiss
               </button>
-              {(phase === 'failed' ||
-                phase === 'unsupported' ||
-                phase === 'reload_error') && (
+              {(phase === 'failed' || phase === 'reload_error') && (
                 <button
                   type="button"
                   className="bg-black px-3 py-1.5 text-sm font-bold text-white"
