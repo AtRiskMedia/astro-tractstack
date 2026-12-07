@@ -6,6 +6,7 @@ import {
   buildCodeHookBladePath,
   fetchCodeHookBladeHtml,
 } from '@/lib/codeHookHelper';
+import { getOrSetSessionId } from '@/lib/session';
 import { handleFailedResponse } from '@/utils/backend';
 import { preHealthCheck } from '@/utils/backend';
 
@@ -22,7 +23,7 @@ const { contextSlug } = Astro.params || {};
 const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 
 // Get context pane data by slug
-let contextPaneData;
+let contextPaneData, sessionId;
 try {
   const response = await fetch(
     `${goBackend}/api/v1/nodes/panes/slug/${encodeURIComponent(String(contextSlug))}`,
@@ -52,6 +53,8 @@ try {
       statusText: 'Not Found - Not a context pane',
     });
   }
+
+  sessionId = await getOrSetSessionId(Astro, tenantId);
 } catch (error) {
   console.error('Error fetching context pane:', error);
   return Astro.redirect(
@@ -126,6 +129,7 @@ if (codeHookTarget) {
   isStoryKeep={false}
   isEditable={true}
   brandConfig={brandConfig}
+  sessionId={sessionId}
   storyfragmentId={paneId}
 >
   <main id="main-content" class="w-full">

@@ -56,17 +56,34 @@ export async function createBackendSession(
   }
 }
 
+interface CookieContext {
+  cookies: {
+    get: (name: string) => { value?: string } | undefined;
+    set: (name: string, value: string, options?: any) => void;
+  };
+}
+
+/**
+ * The signed visitor id. It only restores the session after a server restart,
+ * so it lasts as long as the session cookie. client/app.js keeps both for a
+ * visitor who turned on "Remember my preferences".
+ */
+function setFingerprintCookie(astro: CookieContext, token: string): void {
+  astro.cookies.set('tractstack_fingerprint', token, {
+    httpOnly: false,
+    secure: import.meta.env.PROD,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 24, // 24 hours
+  });
+}
+
 /**
  * Get or create a session ID with proper validation
- * This is the main function that should be used in [...slug].astro
+ * Used by every public page: [...slug].astro and context/[...contextSlug].astro
  */
 export async function getOrSetSessionId(
-  astro: {
-    cookies: {
-      get: (name: string) => { value?: string } | undefined;
-      set: (name: string, value: string, options?: any) => void;
-    };
-  },
+  astro: CookieContext,
   tenantId: string
 ): Promise<string> {
   // Check if we already have a session ID in the cookie
@@ -80,15 +97,25 @@ export async function getOrSetSessionId(
     });
 
   if (sessionId) {
-    // Validate session exists in backend before using it
-    const isValid = await validateSessionWithBackend(sessionId, tenantId);
+    // Validate session exists in backend before using it; one that a server
+    // restart lost comes back as the same visitor
+    const fingerprintToken = await validateSessionWithBackend(
+      sessionId,
+      fingerprintId,
+      tenantId
+    );
 
     if (VERBOSE)
-      console.log(`[session.ts] Session Validation Result:`, isValid);
+      console.log(
+        `[session.ts] Session Validation Result:`,
+        fingerprintToken !== null
+      );
 
-    if (!isValid) {
+    if (fingerprintToken === null) {
       console.warn(`Session ${sessionId} invalid, creating new session`);
       sessionId = ''; // Force new session creation
+    } else if (fingerprintToken && fingerprintToken !== fingerprintId) {
+      setFingerprintCookie(astro, fingerprintToken);
     }
   }
 
@@ -110,13 +137,7 @@ export async function getOrSetSessionId(
     });
 
     if (sessionData.fingerprintId) {
-      astro.cookies.set('tractstack_fingerprint', sessionData.fingerprintId, {
-        httpOnly: false,
-        secure: import.meta.env.PROD,
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 60 * 60 * 24 * 365, // 1 year persistence
-      });
+      setFingerprintCookie(astro, sessionData.fingerprintId);
     }
     if (VERBOSE)
       console.log(`[session.ts] New Cookies Set:`, {
@@ -129,13 +150,15 @@ export async function getOrSetSessionId(
 }
 
 /**
- * Validate that a session exists in the backend cache
- * This prevents using stale session IDs after server restarts
+ * Make sure the backend knows a session, restoring it from the signed visitor id
+ * after a server restart
+ * @returns The session's signed visitor id, or null when there is no session.
  */
 async function validateSessionWithBackend(
   sessionId: string,
+  fingerprintToken: string | undefined,
   tenantId: string
-): Promise<boolean> {
+): Promise<string | null> {
   const goBackend =
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 
@@ -151,7 +174,7 @@ async function validateSessionWithBackend(
         'X-Tenant-ID': tenantId,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ sessionId: sessionId }),
+      body: JSON.stringify({ sessionId, fingerprintToken }),
     });
 
     if (!response.ok) {
@@ -160,14 +183,14 @@ async function validateSessionWithBackend(
           `[session.ts] Validation returned non-200 status:`,
           response.status
         );
-      return false;
+      return null;
     }
 
     const result = await response.json();
-    return result.success === true;
+    return result.success === true ? result.fingerprintToken || '' : null;
   } catch (error) {
     console.warn('Session validation failed:', error);
     if (VERBOSE) console.log(`[session.ts] Validation network error:`, error);
-    return false;
+    return null;
   }
 }

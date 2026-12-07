@@ -39,6 +39,8 @@ const Impression = ({ payload, currentPage, config }: ImpressionProps) => {
 
     // Send analytics event (simplified V2 pattern)
     try {
+      // Restores a lost connection first, so the event is not dropped.
+      await (window as any).TractStackApp?.ready();
       const tractStackConfig = window.TRACTSTACK_CONFIG;
       if (tractStackConfig?.sessionId) {
         const formData: { [key: string]: string } = {

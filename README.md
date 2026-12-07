@@ -63,7 +63,7 @@ For more recipes and community guides, visit [FreeWebPress.org](https://FreeWebP
 
 ## Technical Scrutiny: Privacy & Continuity
 
-- **Functional Persistence:** Uses `tractstack_session_id` for short-lived (24hr) functional continuity.
+- **Functional Persistence:** Uses `tractstack_session_id` for short-lived (24hr) functional continuity. Only a visitor who turns on "Remember my preferences" is remembered across visits, for up to a year; turning it off clears the browser.
 - **Hybrid Restoration:** Uses a secure "fingerprint" token to reconstruct sessions in RAM if the server restarts, ensuring continuity without permanent tracking.
 - **Data Minimization:** Sensitive profile data (name, email) is stored in the user's browser `localStorage` rather than a centralized database by default.
 
