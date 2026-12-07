@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Combobox } from '@ark-ui/react';
+import { useRevealOnChange } from '@/hooks/useRevealOnChange';
 import { createListCollection } from '@ark-ui/react/collection';
 import ChevronUpDownIcon from '@heroicons/react/20/solid/ChevronUpDownIcon';
 import { fullContentMapStore } from '@/stores/storykeep';
@@ -43,6 +44,7 @@ const AddPaneReUsePanel = ({
     []
   );
   const [currentPage, setCurrentPage] = useState(0);
+  const rootRef = useRevealOnChange<HTMLDivElement>(currentPage);
 
   useEffect(() => {
     const ctx = getCtx();
@@ -206,7 +208,7 @@ const AddPaneReUsePanel = ({
   `;
 
   return (
-    <div className="p-0.5 shadow-inner">
+    <div ref={rootRef} className="p-0.5 shadow-inner">
       <style>{comboboxItemStyles}</style>
       <div className="w-full rounded-md bg-white p-1.5">
         <div className="flex flex-wrap items-center gap-2">

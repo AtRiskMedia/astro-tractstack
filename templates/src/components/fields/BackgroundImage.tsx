@@ -8,7 +8,7 @@ import FolderIcon from '@heroicons/react/24/outline/FolderIcon';
 import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import ChevronUpDownIcon from '@heroicons/react/24/outline/ChevronUpDownIcon';
 import { getCtx } from '@/stores/nodes';
-import { cloneDeep } from '@/utils/helpers';
+import { cloneDeep, backgroundSizeForObjectFit } from '@/utils/helpers';
 import { settingsPanelStore } from '@/stores/storykeep';
 import type {
   ImageFileNode,
@@ -306,7 +306,7 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
               className="h-full w-full"
               style={{
                 backgroundImage: `url(${bgImageNode.base64Data || bgImageNode.src})`,
-                backgroundSize: objectFit,
+                backgroundSize: backgroundSizeForObjectFit(objectFit),
                 backgroundRepeat: 'no-repeat',
                 backgroundPosition: 'center',
               }}

@@ -177,6 +177,61 @@ export function recordTypedShortcut(
   return { typed: [...typed, { raw: closed.raw, ordinal }], totals };
 }
 
+// The segments of one text: a pattern for which `convert` answers true becomes
+// bold, italic or a link; the others keep their delimiters as text. `convert`
+// is asked in reading order: a pattern, then the patterns inside it.
+function buildSegments(
+  text: string,
+  base: number,
+  matches: ShortcutMatch[],
+  convert: (match: ShortcutMatch) => boolean
+): ShortcutSegment[] {
+  const segments: ShortcutSegment[] = [];
+  const addText = (copy: string) => {
+    if (!copy) return;
+    const previous = segments[segments.length - 1];
+    if (previous && previous.type === 'text') previous.copy += copy;
+    else segments.push({ type: 'text', copy });
+  };
+  let at = base;
+  for (const match of matches) {
+    addText(text.slice(at - base, match.start - base));
+    const converted = convert(match);
+    if (match.kind === 'link' || match.kind === 'wiki') {
+      if (converted) {
+        segments.push({
+          type: 'link',
+          href: match.href ?? '#',
+          copy: match.inner,
+        });
+      } else {
+        addText(match.raw);
+      }
+    } else {
+      const inside = buildSegments(
+        match.inner,
+        match.innerStart,
+        match.children,
+        convert
+      );
+      if (converted) {
+        segments.push({ type: match.kind, children: inside });
+      } else {
+        const delimiter = match.raw.slice(0, match.innerStart - match.start);
+        addText(delimiter);
+        for (const segment of inside) {
+          if (segment.type === 'text') addText(segment.copy);
+          else segments.push(segment);
+        }
+        addText(delimiter);
+      }
+    }
+    at = match.end;
+  }
+  addText(text.slice(at - base));
+  return segments;
+}
+
 /**
  * Turns the block's text nodes into segments: a typed pattern that is still
  * there becomes bold, italic or a link; everything else stays text, literal
@@ -195,52 +250,13 @@ export function applyShortcuts(
     );
   };
 
-  const build = (
-    text: string,
-    base: number,
-    matches: ShortcutMatch[]
-  ): ShortcutSegment[] => {
-    const segments: ShortcutSegment[] = [];
-    const addText = (copy: string) => {
-      if (!copy) return;
-      const previous = segments[segments.length - 1];
-      if (previous && previous.type === 'text') previous.copy += copy;
-      else segments.push({ type: 'text', copy });
-    };
-    let at = base;
-    for (const match of matches) {
-      addText(text.slice(at - base, match.start - base));
-      // Counted in reading order: the pattern, then the patterns inside it.
-      const convert = isTyped(match);
-      if (match.kind === 'link' || match.kind === 'wiki') {
-        if (convert) {
-          segments.push({
-            type: 'link',
-            href: match.href ?? '#',
-            copy: match.inner,
-          });
-        } else {
-          addText(match.raw);
-        }
-      } else {
-        const inside = build(match.inner, match.innerStart, match.children);
-        if (convert) {
-          segments.push({ type: match.kind, children: inside });
-        } else {
-          const delimiter = match.raw.slice(0, match.innerStart - match.start);
-          addText(delimiter);
-          for (const segment of inside) {
-            if (segment.type === 'text') addText(segment.copy);
-            else segments.push(segment);
-          }
-          addText(delimiter);
-        }
-      }
-      at = match.end;
-    }
-    addText(text.slice(at - base));
-    return segments;
-  };
+  return runs.map((run) => buildSegments(run, 0, scanShortcuts(run), isTyped));
+}
 
-  return runs.map((run) => build(run, 0, scanShortcuts(run)));
+/**
+ * The segments of copy that arrives whole (pasted Markdown): every pattern in
+ * it becomes bold, italic or a link, by the rules typing follows.
+ */
+export function convertShortcuts(text: string): ShortcutSegment[] {
+  return buildSegments(text, 0, scanShortcuts(text), () => true);
 }

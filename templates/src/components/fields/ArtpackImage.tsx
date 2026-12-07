@@ -10,7 +10,7 @@ import ChevronUpDownIcon from '@heroicons/react/24/outline/ChevronUpDownIcon';
 import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import { getCtx } from '@/stores/nodes';
 import { hasArtpacksStore, settingsPanelStore } from '@/stores/storykeep';
-import { cloneDeep } from '@/utils/helpers';
+import { cloneDeep, backgroundSizeForObjectFit } from '@/utils/helpers';
 import type { ArtpackImageNode, PaneNode } from '@/types/compositorTypes';
 
 export interface ArtpackImageProps {
@@ -244,7 +244,7 @@ const ArtpackImage = ({ paneId, onUpdate }: ArtpackImageProps) => {
               className="h-full w-full"
               style={{
                 backgroundImage: `url(${previewUrl})`,
-                backgroundSize: objectFit,
+                backgroundSize: backgroundSizeForObjectFit(objectFit),
                 backgroundRepeat: 'no-repeat',
                 backgroundPosition: 'center',
               }}

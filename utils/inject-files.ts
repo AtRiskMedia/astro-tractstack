@@ -718,6 +718,10 @@ export async function injectTemplateFiles(
       dest: 'src/utils/compositor/textShortcuts.ts',
     },
     {
+      src: resolve('../templates/src/utils/compositor/markdownCopy.ts'),
+      dest: 'src/utils/compositor/markdownCopy.ts',
+    },
+    {
       src: resolve('../templates/src/utils/compositor/selectionRange.ts'),
       dest: 'src/utils/compositor/selectionRange.ts',
     },
@@ -1263,6 +1267,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/hooks/useUnsavedGuard.ts'),
       dest: 'src/hooks/useUnsavedGuard.ts',
+    },
+    {
+      src: resolve('../templates/src/hooks/useRevealOnChange.ts'),
+      dest: 'src/hooks/useRevealOnChange.ts',
     },
     {
       src: resolve('../templates/src/utils/unsavedGuard.ts'),

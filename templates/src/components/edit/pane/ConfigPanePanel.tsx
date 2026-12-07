@@ -24,6 +24,7 @@ import { settingsPanelStore, fullContentMapStore } from '@/stores/storykeep';
 import { selectionStore } from '@/stores/selection';
 import { getCtx } from '@/stores/nodes';
 import { copyPaneToClipboard } from '@/utils/compositor/designLibraryHelper';
+import { revealAfterRender } from '@/utils/compositor/domHelpers';
 import { SaveToLibraryModal } from '@/components/edit/state/SaveToLibraryModal';
 import { RestylePaneModal } from '@/components/edit/pane/RestylePaneModal';
 import { AiRestylePaneModal } from '@/components/edit/pane/AiRestylePaneModal';
@@ -179,11 +180,20 @@ const ConfigPanePanel = ({
     }
   };
 
+  // A moved pane stays on screen: the window follows it to its new place.
+  const followPane = () =>
+    revealAfterRender(() =>
+      document.querySelector<HTMLElement>(
+        `[data-panel-type="settings"][data-node-id="${nodeId}"]`
+      )
+    );
+
   const handleMoveUp = (e: MouseEvent) => {
     e.stopPropagation();
     if (!isFirst) {
       ctx.moveNode(nodeId, 'before');
       if (paneNode.parentId) ctx.notifyNode(paneNode.parentId);
+      followPane();
     }
   };
 
@@ -192,6 +202,7 @@ const ConfigPanePanel = ({
     if (!isLast) {
       ctx.moveNode(nodeId, 'after');
       if (paneNode.parentId) ctx.notifyNode(paneNode.parentId);
+      followPane();
     }
   };
 

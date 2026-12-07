@@ -171,15 +171,17 @@ export const Node = memo((props: NodeProps) => {
           element = (
             <>
               <div className="py-0.5">
-                <ConfigPanePanel
-                  nodeId={props.nodeId}
-                  isHtmlAstPane={isHtmlAstPane}
-                  isSandboxMode={props.isSandboxMode || false}
-                />
                 <PanelVisibilityWrapper
                   nodeId={props.nodeId}
                   panelType="settings"
                   ctx={ctx}
+                  panel={
+                    <ConfigPanePanel
+                      nodeId={props.nodeId}
+                      isHtmlAstPane={isHtmlAstPane}
+                      isSandboxMode={props.isSandboxMode || false}
+                    />
+                  }
                 >
                   {contextContent}
                 </PanelVisibilityWrapper>
@@ -217,15 +219,17 @@ export const Node = memo((props: NodeProps) => {
               />
             )}
             <div className="py-0.5">
-              <ConfigPanePanel
-                nodeId={props.nodeId}
-                isHtmlAstPane={isHtmlAstPane}
-                isSandboxMode={props.isSandboxMode || false}
-              />
               <PanelVisibilityWrapper
                 nodeId={props.nodeId}
                 panelType="settings"
                 ctx={ctx}
+                panel={
+                  <ConfigPanePanel
+                    nodeId={props.nodeId}
+                    isHtmlAstPane={isHtmlAstPane}
+                    isSandboxMode={props.isSandboxMode || false}
+                  />
+                }
               >
                 {content}
               </PanelVisibilityWrapper>

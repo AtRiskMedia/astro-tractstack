@@ -231,8 +231,8 @@ const newTextNode = (copy: string, parentId: string): FlatNode =>
     copy,
   }) as FlatNode;
 
-// The nodes of one text node's segments: text, bold, italic and typed links.
-function segmentsToNodes(
+// The nodes of one text's segments: text, bold, italic and links.
+export function segmentsToNodes(
   segments: ShortcutSegment[],
   parentId: string
 ): FlatNode[] {

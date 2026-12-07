@@ -11,6 +11,8 @@ import type {
 } from '@/types/compositorTypes';
 import { isDeepEqual } from '@/utils/helpers';
 import { tailwindClasses } from '@/utils/compositor/tailwindClasses';
+import { paneHeadingTag } from '@/utils/compositor/markdownCopy';
+import { safeHref } from '@/utils/safeUrl';
 
 type LLMShellLayer = {
   mobile?: string;
@@ -64,11 +66,11 @@ let BUTTON_CLASS_LOOKUP: Map<string, { key: string; value: string }> | null =
 
 const ALLOWED_TAGS = new Set([
   'ul',
+  'ol',
   'li',
   'h2',
   'h3',
   'h4',
-  'h5',
   'p',
   'span',
   'em',
@@ -272,7 +274,11 @@ function walkDom(
   }
 
   const el = domNode as Element;
-  const tagName = el.tagName.toLowerCase();
+  // A pane's headings are h2 to h4, whatever level the copy was written with.
+  const headingLevel = /^h([1-6])$/.exec(el.tagName.toLowerCase());
+  const tagName = headingLevel
+    ? paneHeadingTag(Number(headingLevel[1]))
+    : el.tagName.toLowerCase();
 
   if (!ALLOWED_TAGS.has(tagName)) {
     el.childNodes.forEach((child) =>
@@ -338,6 +344,9 @@ function walkDom(
 
   if (tagName === 'span') {
     flatNode.overrideClasses = responsive;
+  }
+  if (tagName === 'a') {
+    flatNode.href = safeHref(el.getAttribute('href'));
   }
 
   parsedNodes.push({
@@ -444,7 +453,7 @@ function reconcileClasses(
     tempParsedNodes.push(tempParsedNode);
 
     const tagName = node.tagName;
-    if (!['p', 'h2', 'h3', 'h4', 'h5'].includes(tagName)) {
+    if (!['p', 'h2', 'h3', 'h4'].includes(tagName)) {
       return;
     }
     if (!nodesByTag[tagName]) {

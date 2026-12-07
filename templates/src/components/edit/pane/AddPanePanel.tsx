@@ -9,6 +9,7 @@ import AddPaneCodeHookPanel from './AddPanePanel_codehook';
 import AddPanePanel_paste from './AddPanePanel_paste';
 import { NodesContext, ROOT_NODE_NAME, getCtx } from '@/stores/nodes';
 import { PaneAddMode } from '@/types/compositorTypes';
+import { revealAfterRender } from '@/utils/compositor/domHelpers';
 
 interface AddPanePanelProps {
   nodeId: string;
@@ -55,10 +56,27 @@ const AddPanePanel = ({
     }
     if (reset) nodesCtx.notifyNode(ROOT_NODE_NAME);
     settingsPanelStore.set(null);
+    // The panel now shows something else, or has made a pane and closed: its
+    // start comes on screen. The editor may have redrawn the page by then, so
+    // the panel is looked up again. A pane added first takes this panel's
+    // place under its own first panel; a context pane takes it outright.
+    revealAfterRender(
+      () =>
+        document.querySelector<HTMLElement>(`[data-add-pane="${lookup}"]`) ||
+        (first
+          ? document.querySelector<HTMLElement>('[data-add-pane]')
+          : null) ||
+        document.querySelector<HTMLElement>(
+          `[data-panel-type][data-node-id="${nodeId}"]`
+        )
+    );
   };
 
   return (
-    <div className="add-pane-panel-wrapper border-b-2 border-t-2 border-dotted border-mydarkgrey">
+    <div
+      data-add-pane={lookup}
+      className="add-pane-panel-wrapper border-b-2 border-t-2 border-dotted border-mydarkgrey"
+    >
       {isExpanded && (
         <div className="border-t border-dotted border-mylightgrey">
           <div className="group flex w-full flex-wrap items-center gap-2 px-1.5 pb-0.5 pt-1.5">

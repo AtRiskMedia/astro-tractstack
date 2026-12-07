@@ -5,7 +5,7 @@ import {
   createDefaultShell,
 } from '@/utils/compositor/aiPaneParser';
 import { callAaiAPI } from '@/utils/compositor/aiGeneration';
-import { markdownToHtml } from '@/utils/compositor/htmlAst';
+import { markdownCopyToHtml } from '@/utils/compositor/markdownCopy';
 import { CopyInputStep, type CopyMode } from './CopyInputStep';
 import { AiDesignStep, type AiDesignConfig } from './AiDesignStep';
 import BooleanToggle from '@/components/form/BooleanToggle';
@@ -226,7 +226,7 @@ export const AiStandardDesignStep = ({
             });
           } else {
             // No AI: Local conversion
-            finalHtml = markdownToHtml(copyValue);
+            finalHtml = markdownCopyToHtml(copyValue);
           }
         }
 
@@ -256,7 +256,7 @@ export const AiStandardDesignStep = ({
             }
           } else {
             // No AI: Local conversion
-            finalContents = rawContents.map(markdownToHtml);
+            finalContents = rawContents.map(markdownCopyToHtml);
           }
 
           const finalPane = parseAiPane(shellResult, finalContents, layoutType);

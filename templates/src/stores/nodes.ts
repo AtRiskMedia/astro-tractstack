@@ -627,55 +627,81 @@ export class NodesContext {
     this.modifyNodes(nodesToUpdate, { merge: false });
   }
 
-  async updateCreativeAsset(
+  // The running creative-pane asset edit of each pane. A pane takes one at a
+  // time, each from the pane the one before it left, so an edit whose compile
+  // answers late cannot overwrite a newer one.
+  private creativeAssetEdits = new Map<string, Promise<void>>();
+
+  /**
+   * Changes an image, link or button of a creative pane and recompiles its CSS.
+   * Rejects when the compile fails; the pane is then left as it was.
+   */
+  updateCreativeAsset(
+    paneId: string,
+    astId: string,
+    updates: Partial<EditableElementMetadata>
+  ): Promise<void> {
+    const previous = this.creativeAssetEdits.get(paneId) ?? Promise.resolve();
+    const edit = previous
+      .catch(() => {})
+      .then(() => this.applyCreativeAsset(paneId, astId, updates));
+    this.creativeAssetEdits.set(paneId, edit);
+    const forget = () => {
+      if (this.creativeAssetEdits.get(paneId) === edit)
+        this.creativeAssetEdits.delete(paneId);
+    };
+    edit.then(forget, forget);
+    return edit;
+  }
+
+  private async applyCreativeAsset(
     paneId: string,
     astId: string,
     updates: Partial<EditableElementMetadata>
   ) {
-    const allNodes = new Map(this.allNodes.get());
-    const originalPane = allNodes.get(paneId);
+    for (;;) {
+      const originalPane = this.allNodes.get().get(paneId);
+      if (!originalPane || originalPane.nodeType !== 'Pane') return;
+      const basePayload = (originalPane as PaneNode).htmlAst;
+      if (!basePayload) return;
 
-    if (!originalPane || originalPane.nodeType !== 'Pane') return;
+      if (updates.tagName === 'a' && updates.buttonPayload?.callbackPayload) {
+        try {
+          const config = (window as any).TRACTSTACK_CONFIG || {};
+          const lexed = lispLexer(updates.buttonPayload.callbackPayload);
 
-    const paneNode = cloneDeep(originalPane) as PaneNode;
-    if (!paneNode.htmlAst) return;
+          const resolvedHref = preParseAction(
+            lexed,
+            (originalPane as PaneNode).slug,
+            !!(originalPane as PaneNode).isContextPane,
+            config
+          );
 
-    if (updates.tagName === 'a' && updates.buttonPayload?.callbackPayload) {
-      try {
-        const config = (window as any).TRACTSTACK_CONFIG || {};
-        const lexed = lispLexer(updates.buttonPayload.callbackPayload);
-
-        const resolvedHref = preParseAction(
-          lexed,
-          paneNode.slug,
-          !!paneNode.isContextPane,
-          config
-        );
-
-        if (resolvedHref) {
-          updates.href = resolvedHref;
+          if (resolvedHref) {
+            updates.href = resolvedHref;
+          }
+        } catch (e) {
+          console.warn('[Nodes] Failed to resolve href from ActionLisp:', e);
         }
-      } catch (e) {
-        console.warn('[Nodes] Failed to resolve href from ActionLisp:', e);
       }
+
+      const newHtmlAst = await regenerateCreativePane(
+        basePayload,
+        astId,
+        updates
+      );
+
+      // The pane's text was edited while the CSS compiled: start again from it.
+      const currentPane = this.allNodes.get().get(paneId) as
+        | PaneNode
+        | undefined;
+      if (currentPane?.htmlAst !== basePayload) continue;
+
+      const paneNode = cloneDeep(currentPane) as PaneNode;
+      paneNode.htmlAst = newHtmlAst;
+      this.modifyNodes([paneNode]);
+      return;
     }
-
-    let newHtmlAst = await regenerateCreativePane(
-      paneNode.htmlAst,
-      astId,
-      updates
-    );
-
-    if (newHtmlAst.editableElements[astId]) {
-      newHtmlAst.editableElements[astId] = {
-        ...newHtmlAst.editableElements[astId],
-        ...updates,
-      };
-    }
-
-    paneNode.htmlAst = newHtmlAst;
-
-    this.modifyNodes([paneNode]);
   }
 
   updateCreativePane(paneId: string, containerId: string, htmlContent: string) {

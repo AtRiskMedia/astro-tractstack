@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useStore } from '@nanostores/react';
+import { useRevealOnChange } from '@/hooks/useRevealOnChange';
 import {
   Select,
   Combobox,
@@ -158,6 +159,7 @@ export const DesignLibraryStep = ({ onSelect }: DesignLibraryStepProps) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const rootRef = useRevealOnChange<HTMLDivElement>(currentPage);
 
   const gridClass = useMemo(() => {
     switch (viewport) {
@@ -219,7 +221,10 @@ export const DesignLibraryStep = ({ onSelect }: DesignLibraryStepProps) => {
   );
 
   return (
-    <div className="flex h-full flex-col space-y-4 rounded-lg bg-gray-50 p-4 shadow-inner">
+    <div
+      ref={rootRef}
+      className="flex h-full flex-col space-y-4 rounded-lg bg-gray-50 p-4 shadow-inner"
+    >
       <label className="block text-lg font-bold text-gray-800">
         2. Choose a Design
       </label>

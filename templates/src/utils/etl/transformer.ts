@@ -12,6 +12,7 @@ import type {
   BgImageNode,
   StoryFragmentNode,
   GridLayoutNode,
+  ImpressionNode,
 } from '@/types/compositorTypes';
 import type {
   OptionsPayload,
@@ -82,10 +83,12 @@ export function transformToOptionsPayload(
         const transformedNode = {
           ...baseNode,
           tagName: flatNode.tagName,
+          tagNameCustom: flatNode.tagNameCustom,
           copy: flatNode.copy,
           elementCss: computedCSS,
           isPlaceholder: flatNode.isPlaceholder,
           src: flatNode.src,
+          srcSet: flatNode.srcSet,
           base64Data: flatNode.base64Data,
           href: flatNode.href,
           alt: flatNode.alt,
@@ -211,6 +214,9 @@ export function transformToOptionsPayload(
             breakDesktop: breakNode.breakDesktop,
             breakTablet: breakNode.breakTablet,
             breakMobile: breakNode.breakMobile,
+            hiddenViewportMobile: breakNode.hiddenViewportMobile,
+            hiddenViewportTablet: breakNode.hiddenViewportTablet,
+            hiddenViewportDesktop: breakNode.hiddenViewportDesktop,
           };
           if (VERBOSE)
             console.log(
@@ -233,6 +239,9 @@ export function transformToOptionsPayload(
             objectFit: artpackNode.objectFit,
             position: artpackNode.position,
             size: artpackNode.size,
+            hiddenViewportMobile: artpackNode.hiddenViewportMobile,
+            hiddenViewportTablet: artpackNode.hiddenViewportTablet,
+            hiddenViewportDesktop: artpackNode.hiddenViewportDesktop,
           };
           if (VERBOSE)
             console.log(
@@ -255,6 +264,9 @@ export function transformToOptionsPayload(
             objectFit: bgImageNode.objectFit,
             position: bgImageNode.position,
             size: bgImageNode.size,
+            hiddenViewportMobile: bgImageNode.hiddenViewportMobile,
+            hiddenViewportTablet: bgImageNode.hiddenViewportTablet,
+            hiddenViewportDesktop: bgImageNode.hiddenViewportDesktop,
           };
           if (VERBOSE)
             console.log(
@@ -266,6 +278,19 @@ export function transformToOptionsPayload(
         if (VERBOSE)
           console.warn('⚠️ TRANSFORMER - Unknown BgPane type:', node);
         return baseNode;
+      }
+      if (node.nodeType === 'Impression') {
+        // Always strings: JSON drops undefined, and Go skips an impression
+        // with a missing field.
+        const impressionNode = node as ImpressionNode;
+        return {
+          ...baseNode,
+          tagName: 'impression',
+          title: impressionNode.title ?? '',
+          body: impressionNode.body ?? '',
+          buttonText: impressionNode.buttonText ?? '',
+          actionsLisp: impressionNode.actionsLisp ?? '',
+        };
       }
       if (VERBOSE) console.warn('⚠️ TRANSFORMER - Unknown node type:', node);
       return baseNode;
