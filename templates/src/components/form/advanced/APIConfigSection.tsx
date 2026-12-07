@@ -53,6 +53,8 @@ const YOUTUBE_CONNECT_ERRORS: Record<string, string> = {
     'The Google account you signed in with has no YouTube channel. Sign in with the account that owns the channel.',
   channel_lookup_failed:
     'YouTube did not return your channel. Check that YouTube Data API v3 is enabled in the Google Cloud project, then try again.',
+  other_channel:
+    'This site is connected to another YouTube channel. Sign in with the account that owns it, or click Disconnect YouTube first to switch channels.',
   persist_failed: 'The connection could not be saved. Try again.',
 };
 // The `?google=` status the OAuth callback redirects back with, when Google Calendar
