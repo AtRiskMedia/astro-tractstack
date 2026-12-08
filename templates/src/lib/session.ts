@@ -111,6 +111,12 @@ export async function getOrSetSessionId(
         fingerprintToken !== null
       );
 
+    if (fingerprintToken === undefined) {
+      // The backend could not answer. The visitor keeps their cookies, and the
+      // browser restores the session when it connects.
+      return sessionId;
+    }
+
     if (fingerprintToken === null) {
       console.warn(`Session ${sessionId} invalid, creating new session`);
       sessionId = ''; // Force new session creation
@@ -152,13 +158,14 @@ export async function getOrSetSessionId(
 /**
  * Make sure the backend knows a session, restoring it from the signed visitor id
  * after a server restart
- * @returns The session's signed visitor id, or null when there is no session.
+ * @returns The session's signed visitor id, null when there is no session, or
+ * undefined when the backend could not answer.
  */
 async function validateSessionWithBackend(
   sessionId: string,
   fingerprintToken: string | undefined,
   tenantId: string
-): Promise<string | null> {
+): Promise<string | null | undefined> {
   const goBackend =
     import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
 
@@ -183,7 +190,7 @@ async function validateSessionWithBackend(
           `[session.ts] Validation returned non-200 status:`,
           response.status
         );
-      return null;
+      return response.status >= 500 ? undefined : null;
     }
 
     const result = await response.json();
@@ -191,6 +198,6 @@ async function validateSessionWithBackend(
   } catch (error) {
     console.warn('Session validation failed:', error);
     if (VERBOSE) console.log(`[session.ts] Validation network error:`, error);
-    return null;
+    return undefined;
   }
 }
