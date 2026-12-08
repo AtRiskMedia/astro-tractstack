@@ -4,7 +4,7 @@ import Layout from '@/layouts/Layout.astro';
 import Header from '@/components/Header.astro';
 import { getFullContentMap } from '@/stores/analytics';
 import { getBrandConfig } from '@/utils/api/brandConfig';
-import { availableCodeHookIds } from '@/custom/codehooks';
+import { codeHookBladeIds } from '@/lib/codeHookBlades';
 import { offeredCodeHooks } from '@/constants/codehooks';
 import StoryKeepHeader from '@/components/edit/Header';
 import StoryKeepToolBar from '@/components/edit/ToolBar';
@@ -33,7 +33,7 @@ if (healthCheckRedirect !== undefined) {
 }
 
 const brandConfig = await getBrandConfig(tenantId);
-const availableCodeHooks = offeredCodeHooks(availableCodeHookIds, brandConfig);
+const availableCodeHooks = offeredCodeHooks(codeHookBladeIds, brandConfig);
 const emptyStoryFragment = {
   id: ulid(),
   nodeType: 'StoryFragment' as const,

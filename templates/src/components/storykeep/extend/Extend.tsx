@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { extendFetch } from './extendFetch';
 import ExtendGuide from './ExtendGuide';
 import ExtendTree, {
@@ -12,6 +12,7 @@ import ExtendEditorModal, { type FileHistorySlot } from './ExtendEditorModal';
 import ExtendPublishBar from './ExtendPublishBar';
 import RebuildModal from './RebuildModal';
 import type { EditorTab } from './CodeEditor';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import type { FormStateReturn, SaveState } from '@/hooks/useFormState';
 
 type BuildStamp = { jobId: string; builtAt: string };
@@ -22,16 +23,17 @@ const CUSTOM_CSS_ENDPOINT = '/api/v1/extend/custom-css';
 const CUSTOM_CSS_PATH = '/media/css/custom.css';
 const CUSTOM_CSS_KEY = 'custom-css';
 
-/** Invariant 3 — mirror Go CoreBladeIDs; never list as registry rows. */
-const CORE_HOOK_IDS = new Set([
-  'featured-article',
-  'list-content',
-  'search-widget',
-  'epinet',
-  '[...hookId]',
-]);
-
 type EditorForm = { content: string };
+
+/** The site's own files that the package imports: edited here, never deleted. */
+const REQUIRED_FILES = [
+  'src/custom/HeaderWidget.astro',
+  'src/custom/customHelpers.ts',
+];
+
+function canDeleteSource(path: string): boolean {
+  return path.startsWith('src/custom/') && !REQUIRED_FILES.includes(path);
+}
 
 export default function Extend({ isDev }: { isDev: boolean }) {
   const [registry, setRegistry] = useState<Registry | null>(null);
@@ -67,6 +69,10 @@ export default function Extend({ isDev }: { isDev: boolean }) {
     []
   );
   const [fileHistoryLoading, setFileHistoryLoading] = useState(false);
+
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+  useUnsavedGuard(() => tabsRef.current.some((t) => t.dirty));
 
   const sourceBadgeForMtime = useCallback(
     (mtime: string | undefined): string | null => {
@@ -208,13 +214,7 @@ export default function Extend({ isDev }: { isDev: boolean }) {
   const loadSource = useCallback(async () => {
     const regRes = await extendFetch('/api/v1/extend/source/registry');
     if (!regRes.ok) throw new Error(`source/registry ${regRes.status}`);
-    const reg = await regRes.json();
-    setRegistry({
-      ...reg,
-      hooks: (reg.hooks || []).filter(
-        (h: { id: string }) => !CORE_HOOK_IDS.has(h.id)
-      ),
-    });
+    setRegistry(await regRes.json());
 
     const treeRes = await extendFetch('/api/v1/extend/source/tree');
     if (!treeRes.ok) throw new Error(`source/tree ${treeRes.status}`);
@@ -716,7 +716,38 @@ export default function Extend({ isDev }: { isDev: boolean }) {
     await loadAssets();
   }
 
+  function confirmDiscard(closing: EditorTab[]): boolean {
+    const unsaved = closing.filter((t) => t.dirty).map((t) => t.path);
+    return (
+      unsaved.length === 0 ||
+      window.confirm(`Discard the unsaved changes?\n\n${unsaved.join('\n')}`)
+    );
+  }
+
+  async function deleteSourceFile(tab: EditorTab) {
+    if (
+      !window.confirm(
+        `Delete ${tab.path}?\n\nCode that imports it no longer builds. To get it back, make a new file with the same name and restore it from History.`
+      )
+    ) {
+      return;
+    }
+    const res = await extendFetch(
+      `/api/v1/extend/source/file?path=${encodeURIComponent(tab.path)}`,
+      { method: 'DELETE' }
+    );
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      window.alert(data.error || `Delete failed (${res.status})`);
+      return;
+    }
+    requestCloseModal();
+    setPendingPublish(true);
+    await loadSource();
+  }
+
   function closeTab(key: string) {
+    if (!confirmDiscard(tabs.filter((t) => t.key === key))) return;
     const next = tabs.filter((t) => t.key !== key);
     setTabs(next);
     if (next.length === 0 && !preview) {
@@ -746,8 +777,8 @@ export default function Extend({ isDev }: { isDev: boolean }) {
     const path = joinAssetPath(base, trimmed);
     setError(null);
     const res = await extendFetch('/api/v1/extend/source/file', {
-      method: 'PUT',
-      body: JSON.stringify({ path, content: '' }),
+      method: 'POST',
+      body: JSON.stringify({ path }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -770,11 +801,6 @@ export default function Extend({ isDev }: { isDev: boolean }) {
     if (!res.ok) {
       setError(data.error || `Create hook failed (${res.status})`);
       return;
-    }
-    if (data.manifestManual) {
-      setRegistryNotice(
-        `Hook ${id} created; manifest is manual — add the id to codehooks.ts by hand.`
-      );
     }
     setPendingPublish(true);
     await loadSource();
@@ -809,11 +835,6 @@ export default function Extend({ isDev }: { isDev: boolean }) {
     if (!res.ok) {
       setError(data.error || `Remove hook failed (${res.status})`);
       return;
-    }
-    if (data.manifestManual) {
-      setRegistryNotice(
-        `Hook ${id} removed; manifest is manual — remove the id from codehooks.ts by hand.`
-      );
     }
     setPendingPublish(true);
     await loadSource();
@@ -944,7 +965,11 @@ export default function Extend({ isDev }: { isDev: boolean }) {
 
       <ExtendEditorModal
         open={modalOpen}
-        onClose={requestCloseModal}
+        onClose={() => {
+          if (confirmDiscard(tabs)) requestCloseModal();
+        }}
+        canDelete={(tab) => tab.kind === 'source' && canDeleteSource(tab.path)}
+        onDelete={(tab) => void deleteSourceFile(tab)}
         tabs={tabs}
         activeKey={activeKey}
         preview={preview}

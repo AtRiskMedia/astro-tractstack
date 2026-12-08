@@ -19,7 +19,6 @@ export type TreeNode = {
   size: number;
   mtime: string;
   isDir: boolean;
-  flag?: string;
   tooLarge?: boolean;
 };
 
@@ -42,7 +41,6 @@ export type RegistryRoute = {
 export type Registry = {
   hooks: RegistryHook[];
   routes: RegistryRoute[];
-  manifest?: { file: string; mode: string };
 };
 
 export type HookUsageRow = {
@@ -155,11 +153,6 @@ function Folder({
             >
               <DocumentIcon className="h-3.5 w-3.5 shrink-0 text-black text-opacity-50" />
               <span className="truncate">{n.name}</span>
-              {n.flag ? (
-                <span className="shrink-0 text-xs text-black text-opacity-40">
-                  {n.flag}
-                </span>
-              ) : null}
               {badge?.(n) ? (
                 <span className="shrink-0 text-xs text-amber-800">
                   {badge(n)}
@@ -371,20 +364,6 @@ export default function ExtendTree({
                       Create hook
                     </button>
                   </div>
-                  {registry?.manifest && (
-                    <button
-                      type="button"
-                      className="block w-full truncate py-0.5 text-left hover:bg-black hover:bg-opacity-5"
-                      onClick={() =>
-                        onSelect({
-                          kind: 'source',
-                          path: registry.manifest!.file,
-                        })
-                      }
-                    >
-                      codehooks.ts ({registry.manifest.mode})
-                    </button>
-                  )}
                   <button
                     type="button"
                     className="block w-full truncate py-0.5 text-left hover:bg-black hover:bg-opacity-5"

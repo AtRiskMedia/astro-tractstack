@@ -2035,6 +2035,10 @@ export async function injectTemplateFiles(
       dest: 'src/lib/codeHookHelper.ts',
     },
     {
+      src: resolve('../templates/src/lib/codeHookBlades.ts'),
+      dest: 'src/lib/codeHookBlades.ts',
+    },
+    {
       src: resolve('../templates/src/lib/youtubeLive.ts'),
       dest: 'src/lib/youtubeLive.ts',
     },
@@ -2937,17 +2941,6 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/components/codehooks/YouTubePlaylist.tsx'),
       dest: 'src/components/codehooks/YouTubePlaylist.tsx',
-    },
-
-    // CodeHook manifest (frontend capability list; hand-maintained, protected)
-    {
-      src: resolve(
-        config?.includeExamples
-          ? '../templates/custom/with-examples/codehooks.ts'
-          : '../templates/custom/minimal/codehooks.ts'
-      ),
-      dest: 'src/custom/codehooks.ts',
-      protected: true,
     },
 
     // CodeHook Blades (core feature hooks; overwritten by every install)
