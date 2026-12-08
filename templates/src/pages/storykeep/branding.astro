@@ -42,8 +42,7 @@ const initializing = !brandConfig.SITE_INIT;
 
 let initialSuitcase: LoadData | null = null;
 if (initializing) {
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
   try {
     // The suitcase is for the tenant's signed-in admin: forward the session cookie.
     const response = await fetch(`${goBackend}/api/v1/setup/suitcase`, {

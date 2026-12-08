@@ -19,6 +19,8 @@ function logError(message, ...args) {
 }
 
 const SESSION_KEY = 'tractstack_session_id';
+// When the server last said that sections changed, whichever tab it told.
+const CHANGED_KEY = 'tractstack_sections_changed';
 const FINGERPRINT_COOKIE = 'tractstack_fingerprint';
 const ONE_DAY = 60 * 60 * 24;
 const ONE_YEAR = ONE_DAY * 365;
@@ -77,6 +79,8 @@ if (!window.TractStackApp) {
     pageSessionId: '',
     streamSessionId: '',
     streamOpenedAt: 0,
+    // CHANGED_KEY when this page was left.
+    changedWhenLeft: null,
     reconnectTimer: null,
     reconnectAttempt: 0,
     settling: null,
@@ -261,6 +265,7 @@ if (!window.TractStackApp) {
         try {
           const data = JSON.parse(event.data);
           log('Received `panes_updated` event from server.', data);
+          localStorage.setItem(CHANGED_KEY, String(Date.now()));
 
           log(
             'Dispatching `tractstack:panes-updated` CustomEvent to the window.'
@@ -384,11 +389,25 @@ if (!window.TractStackApp) {
     }
   });
 
-  // Back from the back/forward cache. A stream the browser kept is left alone:
-  // it still delivers what was sent meanwhile, or reports its own error.
-  window.addEventListener('pageshow', (event) => {
+  // The browser keeps a page that is left, for Back. It must not keep its stream:
+  // over plain http a browser opens six connections to a server, and the streams
+  // of six pages would leave none for a click.
+  window.addEventListener('pagehide', () => {
     const app = window.TractStackApp;
-    if (event.persisted && !app.eventSource && !app.settling) app.reconnect();
+    app.changedWhenLeft = localStorage.getItem(CHANGED_KEY);
+    app.closeSSE();
+  });
+
+  // Back to a kept page. If sections changed meanwhile (an answer given on another
+  // page or in another tab) the server draws the page again.
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    const app = window.TractStackApp;
+    if (localStorage.getItem(CHANGED_KEY) !== app.changedWhenLeft) {
+      location.reload();
+    } else if (!app.settling) {
+      app.reconnect();
+    }
   });
 
   // Another tab cleared the session (consent turned off): let go of it here too.

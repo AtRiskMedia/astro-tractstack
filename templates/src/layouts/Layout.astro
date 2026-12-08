@@ -48,7 +48,7 @@ const {
   impressions = [],
 } = Astro.props;
 
-const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 const isMultiTenant = import.meta.env.PUBLIC_ENABLE_MULTI_TENANT === 'true';
 const tenantId = getTenantId(Astro);
 const isInitialized = isTenantInitialized(tenantId);

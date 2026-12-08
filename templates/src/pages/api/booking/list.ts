@@ -3,8 +3,7 @@ import { getAdminToken } from '@/utils/auth';
 
 export const GET: APIRoute = async (context) => {
   const { request, locals } = context;
-  const GO_BACKEND =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const GO_BACKEND = import.meta.env.PUBLIC_GO_BACKEND;
 
   try {
     const url = new URL(request.url);

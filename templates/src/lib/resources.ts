@@ -45,8 +45,7 @@ export async function getResources(
   }
 
   const promise = (async (): Promise<ResourceNode[]> => {
-    const goBackend =
-      import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+    const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
     try {
       const headers: Record<string, string> = {

@@ -4,8 +4,7 @@ import { isTraceId } from '@/utils/traceId';
 
 export const POST: APIRoute = async (context) => {
   const { request, locals } = context;
-  const GO_BACKEND =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const GO_BACKEND = import.meta.env.PUBLIC_GO_BACKEND;
 
   try {
     const body = await request.json();

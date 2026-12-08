@@ -250,8 +250,7 @@ export default function StoryKeepDashboard_Analytics({
       setIsDownloading(true);
 
       const config = window.TRACTSTACK_CONFIG;
-      const backendUrl =
-        import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+      const backendUrl = import.meta.env.PUBLIC_GO_BACKEND;
       const response = await fetch(
         `${backendUrl}/api/v1/admin/leads/download`,
         {

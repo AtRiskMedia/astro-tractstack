@@ -248,7 +248,6 @@ export class ProfileStorage {
       // Silently fail
     }
 
-    console.log('TractStack: Session cleared completely including session ID');
     clearCommerceState();
   }
 
@@ -264,29 +263,6 @@ export class ProfileStorage {
     StorageManager.remove(this.STORAGE_KEYS.email);
     StorageManager.remove(this.STORAGE_KEYS.shortBio);
     clearCommerceState();
-  }
-
-  /**
-   * Debug helper to log current state
-   */
-  static debugProfile(): void {
-    const session = this.getCurrentSession();
-    const profile = this.getProfileData();
-
-    console.group('TractStack Profile Debug');
-    console.log('Current Session:', session);
-    console.log('Profile Data:', profile);
-    console.log('Has Profile:', this.hasProfile());
-    console.log('Profile Unlocked:', this.isProfileUnlocked());
-    console.log('Should Show Unlock:', this.shouldShowUnlock());
-    console.log('TractStack LocalStorage:', {
-      profile_token: !!StorageManager.get('profile_token'),
-      encrypted_email: !!StorageManager.get('encrypted_email'),
-      encrypted_code: !!StorageManager.get('encrypted_code'),
-      consent: StorageManager.get('consent'),
-      session_id: localStorage.getItem('tractstack_session_id'),
-    });
-    console.groupEnd();
   }
 
   /**
@@ -353,13 +329,4 @@ export class ProfileStorage {
       StorageManager.remove(this.STORAGE_KEYS.showUnlock);
     }
   }
-}
-
-// Global debug helper
-if (typeof window !== 'undefined') {
-  (window as any).tractStackProfileDebug = {
-    profile: () => ProfileStorage.debugProfile(),
-    clear: () => ProfileStorage.clearSession(),
-    clearProfile: () => ProfileStorage.clearProfile(),
-  };
 }

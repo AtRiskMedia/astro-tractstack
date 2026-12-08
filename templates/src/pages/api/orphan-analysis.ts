@@ -4,8 +4,7 @@ import { getTenantId } from '@/utils/tenantResolver';
 export const prerender = false;
 
 export const GET: APIRoute = async ({ request, locals }) => {
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   try {
     // Forward authentication cookies to the backend

@@ -48,13 +48,6 @@ async function createProfile(payload: {
 
     const result = await response.json();
 
-    console.log('Profile creation response:', {
-      success: result.success,
-      hasProfile: result.profile ? 'yes' : 'no',
-      consent: result.consent,
-      error: result.error,
-    });
-
     if (!result.success) {
       ProfileStorage.clearProfile();
       return {
@@ -143,14 +136,6 @@ export const ProfileCreate = ({ onSuccess, onError }: ProfileCreateProps) => {
     setSubmitted(true);
     setIsLoading(true);
     setBadSave(false);
-
-    console.log('Form submission data:', {
-      firstname,
-      email,
-      bio,
-      persona: personaSelected.id,
-      codeword: codeword ? '[REDACTED]' : 'empty',
-    });
 
     if (firstname && codeword && email && personaSelected.id) {
       const result = await createProfile({

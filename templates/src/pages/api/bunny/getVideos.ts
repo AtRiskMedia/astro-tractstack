@@ -4,7 +4,7 @@ import { getTenantId } from '@/utils/tenantResolver';
 export const prerender = false;
 
 const getBackendUrl = () => {
-  return import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  return import.meta.env.PUBLIC_GO_BACKEND;
 };
 
 export const GET: APIRoute = async ({ request, locals }) => {

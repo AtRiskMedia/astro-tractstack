@@ -8,8 +8,7 @@ import path from 'node:path';
 export const POST: APIRoute = async ({ request, locals }) => {
   const tenantId =
     locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   try {
     // Forward authentication cookies to the backend

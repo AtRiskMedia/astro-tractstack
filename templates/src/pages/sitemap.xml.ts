@@ -30,8 +30,7 @@ export const GET: APIRoute = async ({ locals }) => {
   const tenantId = getTenantId({ locals });
 
   // Fetch content map and brand config
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   let contentMap: any[] = [];
   let brandConfig = null;

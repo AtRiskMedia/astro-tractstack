@@ -119,8 +119,7 @@ export default function APIConfigSection({
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const setSectionOpen = (key: string, open: boolean) =>
     setOpenSections((current) => ({ ...current, [key]: open }));
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   // Bunny Stream
   const isDevMode = import.meta.env.DEV;

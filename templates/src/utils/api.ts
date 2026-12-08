@@ -43,7 +43,7 @@ export interface TractStackEvent {
 
 function getConfig() {
   return {
-    goBackend: import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080',
+    goBackend: import.meta.env.PUBLIC_GO_BACKEND,
   };
 }
 

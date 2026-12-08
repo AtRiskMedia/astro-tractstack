@@ -9,8 +9,7 @@ const VERBOSE = false;
 export async function createBackendSession(
   tenantId: string
 ): Promise<{ sessionId: string; fingerprintId?: string }> {
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   if (VERBOSE)
     console.log(
@@ -166,8 +165,7 @@ async function validateSessionWithBackend(
   fingerprintToken: string | undefined,
   tenantId: string
 ): Promise<string | null | undefined> {
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   if (VERBOSE)
     console.log(`[session.ts] Validating session with backend...`, {

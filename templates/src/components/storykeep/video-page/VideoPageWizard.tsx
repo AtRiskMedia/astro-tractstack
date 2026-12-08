@@ -145,8 +145,7 @@ export default function VideoPageWizard({
     window.TRACTSTACK_CONFIG?.tenantId ||
     import.meta.env.PUBLIC_TENANTID ||
     'default';
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   // The new page's id, minted once for this run of the wizard.
   const storyFragmentId = useRef(ulid()).current;

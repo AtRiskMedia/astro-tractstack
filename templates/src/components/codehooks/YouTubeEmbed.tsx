@@ -70,8 +70,7 @@ export async function reportYouTubePlay(paneId: string): Promise<void> {
   await (window as any).TractStackApp?.ready();
   const config = window.TRACTSTACK_CONFIG;
   if (!paneId || !config?.sessionId || !config.storyfragmentId) return;
-  const backendUrl =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const backendUrl = import.meta.env.PUBLIC_GO_BACKEND;
   try {
     await fetch(`${backendUrl}/api/v1/state`, {
       method: 'POST',

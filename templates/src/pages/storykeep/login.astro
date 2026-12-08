@@ -24,7 +24,7 @@ if (isAuthenticated(Astro) && !forceLogin) {
   return Astro.redirect(redirectPath);
 }
 
-const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 const isDev = import.meta.env.DEV;
 const isInitialized = isTenantInitialized(tenantId);
 const brandConfig = await getBrandConfig(tenantId);

@@ -37,7 +37,7 @@ const backendErrorMessage = (text: string): string | null => {
 };
 
 const getBackendUrl = () => {
-  return import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  return import.meta.env.PUBLIC_GO_BACKEND;
 };
 
 export const POST: APIRoute = async ({ request, locals }) => {

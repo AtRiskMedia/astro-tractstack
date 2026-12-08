@@ -20,7 +20,7 @@ if (healthCheckRedirect !== undefined) {
 
 const { contextSlug } = Astro.params || {};
 
-const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
 // Get context pane data by slug
 let contextPaneData, sessionId;

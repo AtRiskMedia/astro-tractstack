@@ -21,8 +21,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
 
     // Get tenant info from environment
-    const backendUrl =
-      import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+    const backendUrl = import.meta.env.PUBLIC_GO_BACKEND;
 
     // Prepare request to Go backend
     const backendRequest = {

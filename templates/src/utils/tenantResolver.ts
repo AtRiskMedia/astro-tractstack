@@ -121,8 +121,7 @@ export async function resolveTenantId(
 
   let tenantId: string | null = null;
   try {
-    const goBackend =
-      import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+    const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
     const response = await fetch(
       `${goBackend}/api/v1/resolve-domain?host=${encodeURIComponent(hostname)}`,
       { signal: AbortSignal.timeout(LOOKUP_TIMEOUT) }

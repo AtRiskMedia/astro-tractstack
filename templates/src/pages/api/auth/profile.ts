@@ -1,8 +1,7 @@
 import type { APIRoute } from '@/types/astro';
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  const GO_BACKEND =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const GO_BACKEND = import.meta.env.PUBLIC_GO_BACKEND;
 
   try {
     // Forward the request to the Go backend

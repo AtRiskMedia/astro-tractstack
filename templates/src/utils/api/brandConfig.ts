@@ -126,8 +126,7 @@ export async function getFullBrandConfig(
   tenantId: string,
   cookie?: string
 ): Promise<BrandConfig> {
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
   const response = await fetch(`${goBackend}/api/v1/config/brand/full`, {
     method: 'GET',
     credentials: 'include',

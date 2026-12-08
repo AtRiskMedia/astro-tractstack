@@ -63,8 +63,7 @@ export default function TranscriptsTable({
   onRefresh,
   onChanged,
 }: TranscriptsTableProps) {
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   const [searchTerm, setSearchTerm] = useState('');
   const [isDeleting, setIsDeleting] = useState<string | null>(null);

@@ -47,8 +47,7 @@ const PaneMagicPathPanel = ({ nodeId, setMode }: PaneMagicPathPanelProps) => {
   const fetchBeliefs = async () => {
     try {
       setIsLoading(true);
-      const goBackend =
-        import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+      const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
       // Get all belief IDs first
       const idsResponse = await fetch(`${goBackend}/api/v1/nodes/beliefs`, {
@@ -155,8 +154,7 @@ const PaneMagicPathPanel = ({ nodeId, setMode }: PaneMagicPathPanelProps) => {
           customValues,
         };
 
-        const goBackend =
-          import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+        const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
         const response = await fetch(
           `${goBackend}/api/v1/nodes/beliefs/${beliefId}`,

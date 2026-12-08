@@ -10,7 +10,7 @@ if (healthCheckRedirect !== undefined) {
   return healthCheckRedirect;
 }
 
-const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
 const url = new URL(Astro.request.url);
 const token = url.searchParams.get('token') || '';

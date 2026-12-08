@@ -13,6 +13,7 @@ import { homedir } from 'os';
 import { execSync } from 'child_process';
 import prompts from 'prompts';
 import kleur from 'kleur';
+import { checkGoBackend } from '../dist/index.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -199,12 +200,8 @@ ${kleur.bold('Examples:')}
       message: 'TractStack Go backend URL:',
       initial: envDefaults.goBackend,
       validate: (value) => {
-        try {
-          new URL(value);
-          return true;
-        } catch {
-          return 'Please enter a valid URL';
-        }
+        const problem = checkGoBackend(value);
+        return problem ? `The address ${problem}` : true;
       },
     });
   } else {
@@ -443,7 +440,7 @@ src/content/generated/
 
     if (!configFile) {
       console.log(kleur.red('❌ No Astro config file found'));
-      return;
+      process.exit(1);
     }
 
     try {
@@ -492,8 +489,9 @@ export default defineConfig({
       console.log(kleur.green(`✅ Updated ${configFile}`));
     } catch (error) {
       console.log(
-        kleur.red(`❌ Failed to update ${configFile}:`, error.message)
+        kleur.red(`❌ Failed to update ${configFile}: ${error.message}`)
       );
+      process.exit(1);
     }
   }
 
@@ -550,7 +548,10 @@ export default defineConfig({
     writeFileSync('package.json', JSON.stringify(pkg, null, 2));
     console.log(kleur.green('✅ Updated package.json scripts'));
   } catch (error) {
-    console.log(kleur.red('❌ Failed to update package.json:', error.message));
+    console.log(
+      kleur.red(`❌ Failed to update package.json: ${error.message}`)
+    );
+    process.exit(1);
   }
 
   await updateAstroConfig();
@@ -565,10 +566,11 @@ export default defineConfig({
     //console.log(kleur.green('✅ Formatted project files'));
   } catch (error) {
     console.log(
-      kleur.yellow(
-        '⚠️ Setup completed, but run `pnpm astro build && pnpm format` to finish'
+      kleur.red(
+        '\n❌ Setup is not finished: the first build failed. Fix the error above, then run create-tractstack again.'
       )
     );
+    process.exit(1);
   }
 
   // Success message
@@ -579,7 +581,6 @@ export default defineConfig({
 
   if (finalResponses.enableMultiTenant) {
     console.log('\n' + kleur.bold('Multi-tenant features enabled:'));
-    console.log(`  • Tenant registration: ${kleur.cyan('/sandbox/register')}`);
     console.log(`  • Subdomain routing middleware added`);
     console.log(
       `\n${kleur.yellow('Note:')} Make sure your Go backend has ENABLE_MULTI_TENANT=true`
@@ -594,4 +595,7 @@ export default defineConfig({
   console.log('\n📚 Documentation: https://tractstack.org');
 }
 
-main().catch(console.error);
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

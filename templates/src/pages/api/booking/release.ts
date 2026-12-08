@@ -2,8 +2,7 @@ import type { APIRoute } from '@/types/astro';
 import { isTraceId } from '@/utils/traceId';
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  const GO_BACKEND =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const GO_BACKEND = import.meta.env.PUBLIC_GO_BACKEND;
 
   try {
     const { traceId, holdSecret } = await request.json();

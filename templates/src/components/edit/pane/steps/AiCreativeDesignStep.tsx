@@ -119,8 +119,7 @@ export const AiCreativeDesignStep = ({
         },
       };
 
-      const goBackend =
-        import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+      const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
       const tenantId =
         (window as any).TRACTSTACK_CONFIG?.tenantId ||

@@ -28,8 +28,7 @@ async function mayCompile(request: Request, tenantId: string) {
 
   const cookieHeader = request.headers.get('cookie');
   if (!cookieHeader) return false;
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
   try {
     const statusResponse = await fetch(`${goBackend}/api/v1/auth/status`, {
       headers: { Cookie: cookieHeader, 'X-Tenant-ID': tenantId },

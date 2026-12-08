@@ -117,8 +117,7 @@ export default function SaveModal({
   const [nothingToSave, setNothingToSave] = useState(false);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const isCreateMode = slug === 'create';
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
   const tenantId =
     window.TRACTSTACK_CONFIG?.tenantId ||
     import.meta.env.PUBLIC_TENANTID ||

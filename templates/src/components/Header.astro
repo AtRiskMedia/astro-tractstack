@@ -369,7 +369,7 @@ if (hasCart) {
         {/* Iframe Container: loaded only while the modal is open (see the script) */}
         <iframe
           id="admin-sysop-iframe"
-          data-src={`${import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080'}/sysop/?tenant=${encodeURIComponent(tenantId)}`}
+          data-src={`${import.meta.env.PUBLIC_GO_BACKEND}/sysop/?tenant=${encodeURIComponent(tenantId)}`}
           class="h-full w-full border-0"
           title="Admin System Operations Panel"
         />
@@ -423,8 +423,6 @@ if (hasCart) {
           const result = await response.json();
 
           if (result.success) {
-            console.log('StoryKeep: Logout successful');
-
             // Clear any remaining TractStack user profile data
             const tractStackKeys = [];
             for (let i = 0; i < localStorage.length; i++) {
@@ -435,7 +433,6 @@ if (hasCart) {
             }
             tractStackKeys.forEach((key) => localStorage.removeItem(key));
 
-            console.log('TractStack: Complete logout finished');
             // Redirect to home page
             window.location.href = '/';
           } else {

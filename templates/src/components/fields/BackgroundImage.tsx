@@ -51,8 +51,7 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
   useEffect(() => {
     const loadFiles = async () => {
       try {
-        const goBackend =
-          import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+        const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
         // First, get all file IDs
         const idsResponse = await fetch(`${goBackend}/api/v1/nodes/files`, {

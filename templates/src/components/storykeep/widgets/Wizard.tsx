@@ -144,8 +144,7 @@ export default function Wizard({
 
         let homeData = null;
         if (homePage) {
-          const goBackend =
-            import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+          const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
           const response = await fetch(
             `${goBackend}/api/v1/nodes/storyfragments/home`,
             {

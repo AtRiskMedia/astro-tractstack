@@ -10,7 +10,7 @@ if (healthCheckRedirect !== undefined) {
   return healthCheckRedirect;
 }
 
-const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
 const isDev = import.meta.env.DEV;
 const isInitialized = isTenantInitialized(tenantId);

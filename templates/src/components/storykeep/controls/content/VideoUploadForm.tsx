@@ -30,8 +30,7 @@ export default function VideoUploadForm({
   hasAAI,
   onChanged,
 }: VideoUploadFormProps) {
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');

@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { AstroIntegrationLogger } from '@/types/astro';
 
@@ -605,12 +605,6 @@ export async function injectTemplateFiles(
         '../templates/src/components/compositor/preview/ListContentPreview.tsx'
       ),
       dest: 'src/components/compositor/preview/ListContentPreview.tsx',
-    },
-    {
-      src: resolve(
-        '../templates/src/components/compositor/preview/FeaturedArticlePreview.tsx'
-      ),
-      dest: 'src/components/compositor/preview/FeaturedArticlePreview.tsx',
     },
 
     // Server side stores
@@ -1787,12 +1781,6 @@ export async function injectTemplateFiles(
         '../templates/src/components/storykeep/controls/content/ContentBrowser.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/ContentBrowser.tsx',
-    },
-    {
-      src: resolve(
-        '../templates/src/components/form/content/ContentSummary.tsx'
-      ),
-      dest: 'src/components/form/content/ContentSummary.tsx',
     },
     {
       src: resolve(
@@ -3004,7 +2992,16 @@ export async function injectTemplateFiles(
       : []),
   ];
 
-  // Process each file: create directories, copy or create placeholders, and log results
+  // A missing source is a packaging mistake: stop before anything is written.
+  const missing = templateFiles.filter((file) => !existsSync(file.src));
+  if (missing.length > 0) {
+    throw new Error(
+      `TractStack: the package is missing ${missing.map((file) => file.src).join(', ')}`
+    );
+  }
+
+  // Write each file, and stop at the end if any could not be written
+  const failed: string[] = [];
   for (const file of templateFiles) {
     try {
       const destDir = dirname(file.dest);
@@ -3023,14 +3020,9 @@ export async function injectTemplateFiles(
           file.dest === '.gitignore');
 
       if (!existsSync(file.dest) || shouldOverwrite) {
-        if (existsSync(file.src)) {
-          copyFileSync(file.src, file.dest);
-          logger.info(`Updated ${file.dest}`);
-        } else {
-          const placeholder = createPlaceholder(file.dest);
-          writeFileSync(file.dest, placeholder);
-          logger.info(`Created placeholder ${file.dest}`);
-        }
+        // Not copyFileSync: it deletes a target that another user of the group owns.
+        writeFileSync(file.dest, readFileSync(file.src));
+        logger.info(`Updated ${file.dest}`);
       } else if (file.protected) {
         logger.info(`Protected: ${file.dest} (skipped overwrite)`);
       } else {
@@ -3038,46 +3030,11 @@ export async function injectTemplateFiles(
       }
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.error(`Failed to create ${file.dest}: ${message}`);
+      logger.error(`Failed to write ${file.dest}: ${message}`);
+      failed.push(file.dest);
     }
   }
-}
-
-/**
- * Creates a placeholder file content based on the file extension.
- * @param filePath - Destination path of the file
- * @returns Placeholder content for the file
- */
-function createPlaceholder(filePath: string): string {
-  if (filePath.endsWith('.astro')) {
-    return `---
-// TractStack placeholder component
----
-<div>TractStack placeholder: ${filePath}</div>`;
+  if (failed.length > 0) {
+    throw new Error(`TractStack: could not write ${failed.join(', ')}`);
   }
-
-  if (filePath.endsWith('.tsx')) {
-    return `// TractStack placeholder component
-export default function Placeholder() {
-  return <div>TractStack placeholder: ${filePath}</div>;
-}`;
-  }
-
-  if (filePath.endsWith('.ts')) {
-    return `// TractStack placeholder utility
-export const placeholder = "${filePath}";`;
-  }
-
-  //  if (filePath.endsWith('.cjs')) {
-  //    return `/** @type {import('tailwindcss').Config} */
-  //module.exports = {
-  //  content: ["./src/**/*.{astro,html,js,jsx,md,mdx,ts,tsx}"],
-  //  theme: {
-  //    extend: {},
-  //  },
-  //  plugins: [],
-  //};`;
-  //  }
-
-  return `# TractStack placeholder: ${filePath}`;
 }

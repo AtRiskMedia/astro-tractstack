@@ -37,7 +37,7 @@ if (authCheck) {
 // account, and only this one, to sign in again.
 const username = getCurrentUser(Astro)!.username;
 
-const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
 const brandConfig = await loadStoryKeepBrandConfig(Astro, tenantId);
 if (brandConfig instanceof Response) {

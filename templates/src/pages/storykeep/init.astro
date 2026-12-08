@@ -59,8 +59,6 @@ const mainStylesUrl = isDev
               }
             }
             tractStackKeys.forEach((key) => localStorage.removeItem(key));
-
-            console.log('TractStack: Clean slate initialization complete');
           } catch (error) {
             console.warn('TractStack: Error during clean slate init:', error);
           }

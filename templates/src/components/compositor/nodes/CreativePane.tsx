@@ -186,8 +186,7 @@ export const CreativePane = ({
           import.meta.env.PUBLIC_TENANTID ||
           'default';
 
-        const goBackend =
-          import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+        const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
         // Only the /sandbox editor sets a sandbox token; it has no session, so its
         // previews go through the sandbox proxy, as callAaiAPI does.

@@ -10,6 +10,6 @@
       "@/*": ["./templates/src/*"]
     }
   },
-  "include": ["index.ts", "config.ts", "utils/**/*.ts"],
+  "include": ["index.ts", "utils/**/*.ts"],
   "exclude": ["templates/src/**/*"]
 }

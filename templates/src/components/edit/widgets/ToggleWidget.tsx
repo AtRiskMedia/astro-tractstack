@@ -40,8 +40,7 @@ export default function ToggleWidget({ node, onUpdate }: ToggleWidgetProps) {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const goBackend =
-          import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+        const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
         const idsResponse = await fetch(`${goBackend}/api/v1/nodes/beliefs`, {
           headers: {

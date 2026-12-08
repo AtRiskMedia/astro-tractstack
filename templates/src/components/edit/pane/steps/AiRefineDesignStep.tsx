@@ -94,8 +94,7 @@ export const AiRefineDesignStep = ({
         import.meta.env.PUBLIC_TENANTID ||
         'default';
 
-      const goBackend =
-        import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+      const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
       // 4. Send AST to backend to get SAFE/Sanitized HTML for preview
       // Only the /sandbox editor sets a sandbox token; it has no session, so its
