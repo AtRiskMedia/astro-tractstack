@@ -17,7 +17,6 @@ interface AddPaneCodeHookPanelProps {
   setMode: (mode: PaneAddMode) => void;
   isStoryFragment?: boolean;
   isContextPane?: boolean;
-  isSandboxMode?: boolean;
 }
 
 const AddPaneCodeHookPanel = ({
@@ -26,7 +25,6 @@ const AddPaneCodeHookPanel = ({
   setMode,
   isStoryFragment = false,
   isContextPane = false,
-  isSandboxMode = false,
 }: AddPaneCodeHookPanelProps) => {
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -42,25 +40,17 @@ const AddPaneCodeHookPanel = ({
 
   const availableCodeHooks = codehookMapStore.get();
 
-  const isHookVisibleInPicker = (hookName: string) => {
-    if (hookName === 'get-crafting' && !isSandboxMode) {
-      return false;
-    }
-    return true;
-  };
-
-  // Filter hooks based on search query and the sandbox gate. The list itself
-  // already holds only the hooks this tenant is offered (offeredCodeHooks).
-  const filteredHooks = useMemo(() => {
-    const hooks =
+  // Filter hooks based on search query. The list itself already holds only the
+  // hooks this tenant is offered (offeredCodeHooks).
+  const filteredHooks = useMemo(
+    () =>
       query === ''
         ? [...availableCodeHooks]
         : availableCodeHooks.filter((hook) =>
             hook.toLowerCase().includes(query.toLowerCase())
-          );
-
-    return hooks.filter(isHookVisibleInPicker);
-  }, [availableCodeHooks, query, isSandboxMode]);
+          ),
+    [availableCodeHooks, query]
+  );
 
   // Create collection for Ark UI Combobox
   const collection = useMemo(() => {

@@ -119,7 +119,6 @@ const AddPanePanel = ({
           setMode={setMode}
           isStoryFragment={isStoryFragment}
           isContextPane={isContextPane}
-          isSandboxMode={isSandboxMode}
         />
       ) : mode === PaneAddMode.PASTE ? (
         <AddPanePanel_paste

@@ -178,12 +178,6 @@ export async function injectTemplateFiles(
       dest: 'src/components/compositor/nodes/Pane.tsx',
     },
     {
-      src: resolve(
-        '../templates/src/components/codehooks/SandboxRegisterForm.tsx'
-      ),
-      dest: 'src/components/codehooks/SandboxRegisterForm.tsx',
-    },
-    {
       src: resolve('../templates/src/components/compositor/nodes/Markdown.tsx'),
       dest: 'src/components/compositor/nodes/Markdown.tsx',
     },
@@ -2967,13 +2961,6 @@ export async function injectTemplateFiles(
     ...(config?.includeExamples
       ? [
           {
-            src: resolve(
-              '../templates/custom/with-examples/SandboxLauncher.tsx'
-            ),
-            dest: 'src/custom/SandboxLauncher.tsx',
-            protected: true,
-          },
-          {
             src: resolve('../templates/custom/with-examples/CustomHero.astro'),
             dest: 'src/custom/CustomHero.astro',
             protected: true,
@@ -2981,11 +2968,6 @@ export async function injectTemplateFiles(
           {
             src: resolve('../templates/src/pages/codehooks/custom-hero.astro'),
             dest: 'src/pages/codehooks/custom-hero.astro',
-            protected: true,
-          },
-          {
-            src: resolve('../templates/src/pages/codehooks/get-crafting.astro'),
-            dest: 'src/pages/codehooks/get-crafting.astro',
             protected: true,
           },
         ]
