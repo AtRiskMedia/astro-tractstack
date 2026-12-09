@@ -135,46 +135,43 @@ function GuideCard({ block }: { block: GuideBlock }) {
 }
 
 export default function ExtendGuide() {
-  const [baseCopyFailed, setBaseCopyFailed] = useState(false);
+  const [open, setOpen] = useState(false);
 
   return (
-    <div className="mb-4 max-w-xl">
-      <div className="mb-4 border border-black/10 p-4">
-        <div className="flex w-full items-center gap-2">
-          <h2 className="min-w-0 flex-1 font-action text-lg">
-            Extend with an AI agent
-          </h2>
-          <CopyButton
-            text={baseBlock.context}
-            label="Copy base agent context"
-            onFailed={() => setBaseCopyFailed(true)}
-          />
-        </div>
-        {guideIntro.map((line) => (
-          <p key={line} className="mt-1 text-sm text-black text-opacity-70">
-            {line}
-          </p>
-        ))}
-        {baseCopyFailed && (
-          <div className="mt-1">
-            <ContextFallback text={baseBlock.context} />
-          </div>
+    <div className="mb-4 max-w-xl border border-black/10 p-2 text-sm">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex w-full items-center gap-1 text-left font-action text-base"
+        onClick={() => setOpen((o) => !o)}
+      >
+        {open ? (
+          <ChevronDownIcon className="h-4 w-4" />
+        ) : (
+          <ChevronRightIcon className="h-4 w-4" />
         )}
-      </div>
-
-      <div className="border border-black/10 p-2 text-sm">
-        <GuideCard block={baseBlock} />
-        <p className="mb-1 text-xs text-black text-opacity-60">
-          Building blocks
-        </p>
-        {buildingBlocks.map((block) => (
-          <GuideCard key={block.id} block={block} />
-        ))}
-        <p className="mb-1 text-xs text-black text-opacity-60">
-          Publish and verify
-        </p>
-        <GuideCard block={publishBlock} />
-      </div>
+        Extend with an AI agent
+      </button>
+      {open && (
+        <div className="pl-2">
+          {guideIntro.map((line) => (
+            <p key={line} className="mb-2 text-xs text-black text-opacity-60">
+              {line}
+            </p>
+          ))}
+          <GuideCard block={baseBlock} />
+          <p className="mb-1 text-xs text-black text-opacity-60">
+            Building blocks
+          </p>
+          {buildingBlocks.map((block) => (
+            <GuideCard key={block.id} block={block} />
+          ))}
+          <p className="mb-1 text-xs text-black text-opacity-60">
+            Publish and verify
+          </p>
+          <GuideCard block={publishBlock} />
+        </div>
+      )}
     </div>
   );
 }

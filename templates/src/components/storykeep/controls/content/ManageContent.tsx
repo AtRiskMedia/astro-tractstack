@@ -4,7 +4,7 @@ import {
   restoreTabNavigation,
 } from '@/stores/navigation';
 import { getFullContentMap } from '@/stores/analytics';
-import { getBrandConfig } from '@/utils/api/brandConfig';
+import { getFullBrandConfig } from '@/utils/api/brandConfig';
 import { classNames } from '@/utils/helpers';
 import { getMenuById } from '@/utils/api/menuConfig';
 import { getBeliefById } from '@/utils/api/beliefConfig';
@@ -92,7 +92,7 @@ const ManageContent = ({
   useEffect(() => {
     if (!brandConfig && !loading) {
       setLoading(true);
-      getBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default')
+      getFullBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default')
         .then(setBrandConfig)
         .catch(console.error)
         .finally(() => setLoading(false));
@@ -107,7 +107,7 @@ const ManageContent = ({
         window.TRACTSTACK_CONFIG?.tenantId || 'default'
       );
       setCurrentContentMap(newContentMap);
-      getBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default').then(
+      getFullBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default').then(
         setBrandConfig
       );
     } catch (error) {

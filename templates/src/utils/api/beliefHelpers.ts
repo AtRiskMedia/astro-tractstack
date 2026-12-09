@@ -4,6 +4,11 @@ import type {
   FieldErrors,
 } from '@/types/tractstack';
 
+// Longest custom value, in characters (values are ASCII, so also bytes).
+// Must match Go's MaxBeliefValueLength, which caps the same value both when
+// a belief is saved and when a visitor's click sends it.
+export const MAX_BELIEF_VALUE_LENGTH = 128;
+
 export function convertToLocalState(beliefNode: BeliefNode): BeliefNodeState {
   return {
     id: beliefNode.id,
@@ -52,6 +57,10 @@ export function validateBeliefNode(state: BeliefNodeState): FieldErrors {
     } else {
       const valueRegex = /^[a-zA-Z]([a-zA-Z0-9?!]| (?=[a-zA-Z0-9?!]))*$/;
       for (const value of state.customValues) {
+        if (value.length > MAX_BELIEF_VALUE_LENGTH) {
+          errors.customValues = `Values must be at most ${MAX_BELIEF_VALUE_LENGTH} characters.`;
+          break;
+        }
         if (value.trim() && !valueRegex.test(value)) {
           errors.customValues =
             'Values must start with a letter, have no double or trailing spaces, and use valid characters.';

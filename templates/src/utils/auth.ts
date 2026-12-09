@@ -37,14 +37,26 @@ function getExpectedTenantId(astro: any): string {
   );
 }
 
+/**
+ * The tenant's session cookie names. Go writes them per tenant, so tenants on one
+ * node never share a cookie.
+ */
+function adminCookieName(tenantId: string): string {
+  return `admin_auth_${tenantId}`;
+}
+
+function editorCookieName(tenantId: string): string {
+  return `editor_auth_${tenantId}`;
+}
+
 function getClaims(astro: any): AdminAuthClaims | null {
   const expectedTenantId = getExpectedTenantId(astro);
-  const adminCookie = astro.cookies.get('admin_auth');
+  const adminCookie = astro.cookies.get(adminCookieName(expectedTenantId));
   if (adminCookie?.value) {
     const claims = validateAdminToken(adminCookie.value, expectedTenantId);
     if (claims && claims.role === 'admin') return claims;
   }
-  const editorCookie = astro.cookies.get('editor_auth');
+  const editorCookie = astro.cookies.get(editorCookieName(expectedTenantId));
   if (editorCookie?.value) {
     const claims = validateAdminToken(editorCookie.value, expectedTenantId);
     if (claims && claims.role === 'editor') return claims;
@@ -91,7 +103,7 @@ export function getCurrentUser(astro: any): CurrentUser | null {
     name: claims.name || '',
     username: claims.username || '',
     role: claims.role,
-    isMain: claims.main === true || (!claims.sub && claims.role === 'admin'),
+    isMain: claims.main === true,
     mustChangePassword: claims.mcp === true,
   };
 }
@@ -155,13 +167,13 @@ function requireMustChangeGate(astro: any): Response | undefined {
  */
 export function getAdminToken(astro: any): string | null {
   const expectedTenantId = getExpectedTenantId(astro);
-  const adminCookie = astro.cookies.get('admin_auth');
+  const adminCookie = astro.cookies.get(adminCookieName(expectedTenantId));
   if (adminCookie?.value) {
     const claims = validateAdminToken(adminCookie.value, expectedTenantId);
     if (claims?.role === 'admin') return adminCookie.value;
   }
 
-  const editorCookie = astro.cookies.get('editor_auth');
+  const editorCookie = astro.cookies.get(editorCookieName(expectedTenantId));
   if (editorCookie?.value) {
     const claims = validateAdminToken(editorCookie.value, expectedTenantId);
     if (claims?.role === 'editor') return editorCookie.value;
@@ -192,9 +204,6 @@ function validateAdminToken(
     if (Date.now() / 1000 > claims.exp) return null;
 
     if (claims.tenantId !== expectedTenantId) return null;
-
-    // Pre-cutover editor cookies without sub are rejected (backend also rejects)
-    if (claims.role === 'editor' && !claims.sub) return null;
 
     return claims;
   } catch {

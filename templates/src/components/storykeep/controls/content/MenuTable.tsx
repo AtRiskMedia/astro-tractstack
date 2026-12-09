@@ -133,7 +133,7 @@ export default function MenuTable({
       onRefresh();
     } catch (error) {
       console.error('Delete failed:', error);
-      alert('Failed to delete menu. Please try again.');
+      alert(error instanceof Error ? error.message : 'Failed to delete menu');
     } finally {
       setIsDeleting(null);
     }

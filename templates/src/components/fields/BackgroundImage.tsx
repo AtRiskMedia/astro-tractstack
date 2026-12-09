@@ -8,7 +8,7 @@ import FolderIcon from '@heroicons/react/24/outline/FolderIcon';
 import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import ChevronUpDownIcon from '@heroicons/react/24/outline/ChevronUpDownIcon';
 import { getCtx } from '@/stores/nodes';
-import { cloneDeep } from '@/utils/helpers';
+import { cloneDeep, backgroundSizeForObjectFit } from '@/utils/helpers';
 import { settingsPanelStore } from '@/stores/storykeep';
 import type {
   ImageFileNode,
@@ -51,8 +51,7 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
   useEffect(() => {
     const loadFiles = async () => {
       try {
-        const goBackend =
-          import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+        const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
         // First, get all file IDs
         const idsResponse = await fetch(`${goBackend}/api/v1/nodes/files`, {
@@ -117,17 +116,6 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
     }
   }, [paneNode, allNodes]);
 
-  const deleteExistingBgNodes = () => {
-    const childNodes = ctx.getChildNodeIDs(paneNode.id);
-    const bgNodes = childNodes
-      .map((id) => allNodes.get(id))
-      .filter((node) => node?.nodeType === 'BgPane');
-
-    bgNodes.forEach((node) => {
-      if (node) ctx.deleteNode(node.id);
-    });
-  };
-
   const handleFileSelect = (details: { value: string[] }) => {
     const fileId = details.value[0];
     if (!fileId) return;
@@ -139,7 +127,6 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
     }
 
     setIsSelectingFile(false);
-    deleteExistingBgNodes();
 
     const bgNodeId = ulid();
     const defaultAlt = file.filename
@@ -160,9 +147,7 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
       position: bgImageNode?.position || 'background',
       size: bgImageNode?.size || 'equal',
     };
-    ctx.addNode(updatedBgNode);
-    const updatedPaneNode = cloneDeep(paneNode);
-    ctx.modifyNodes([updatedPaneNode]);
+    ctx.replaceBackground(paneId, updatedBgNode);
     setBgImageNode(updatedBgNode);
     setLocalAltDescription(updatedBgNode.alt || '');
     const currentSignal = settingsPanelStore.get();
@@ -198,8 +183,6 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
       reader.readAsDataURL(file);
       const base64 = await base64Promise;
 
-      deleteExistingBgNodes();
-
       const bgNodeId = ulid();
       const defaultAlt = `Decorative Image - ${filename.split('.').slice(0, -1).join('.')}`;
       const updatedBgNode: BgImageNode = {
@@ -215,9 +198,7 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
         position: bgImageNode?.position || 'background',
         size: bgImageNode?.size || 'equal',
       };
-      ctx.addNode(updatedBgNode);
-      const updatedPaneNode = cloneDeep(paneNode);
-      ctx.modifyNodes([updatedPaneNode]);
+      ctx.replaceBackground(paneId, updatedBgNode);
       setBgImageNode(updatedBgNode);
       setLocalAltDescription(defaultAlt);
       onUpdate();
@@ -324,7 +305,7 @@ const BackgroundImage = ({ paneId, onUpdate }: BackgroundImageProps) => {
               className="h-full w-full"
               style={{
                 backgroundImage: `url(${bgImageNode.base64Data || bgImageNode.src})`,
-                backgroundSize: objectFit,
+                backgroundSize: backgroundSizeForObjectFit(objectFit),
                 backgroundRepeat: 'no-repeat',
                 backgroundPosition: 'center',
               }}

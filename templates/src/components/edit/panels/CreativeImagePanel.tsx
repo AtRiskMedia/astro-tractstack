@@ -14,6 +14,8 @@ import { hasArtpacksStore } from '@/stores/storykeep';
 import ImageUpload, { type ImageParams } from '@/components/fields/ImageUpload';
 import type { BasePanelProps, PaneNode } from '@/types/compositorTypes';
 
+const PLACEHOLDER_IMAGE = '/static.jpg';
+
 interface CreativeImagePanelProps extends BasePanelProps {
   mode: 'img' | 'bg';
 }
@@ -32,6 +34,7 @@ const CreativeImagePanel = ({
   const [activeTab, setActiveTab] = useState<'upload' | 'artpack'>('upload');
   const [altDescription, setAltDescription] = useState('');
   const [isExternal, setIsExternal] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [isArtpackModalOpen, setIsArtpackModalOpen] = useState(false);
   const [selectedCollection, setSelectedCollection] = useState<string>('t8k');
@@ -82,11 +85,40 @@ const CreativeImagePanel = ({
 
   if (!paneNode || !assetMeta) return null;
 
+  const isExternalSrc = (src: string) =>
+    src.startsWith('http') && !src.includes(window.location.origin);
+
+  // Stores the change. When it cannot be stored (the CSS compile failed), the
+  // element on the page and this panel go back to what the pane holds.
+  const storeAsset = async (updates: Record<string, unknown>) => {
+    setError(null);
+    try {
+      await ctx.updateCreativeAsset(paneNode.id, childId || '', updates);
+    } catch (e) {
+      const stored = (ctx.allNodes.get().get(paneNode.id) as PaneNode)?.htmlAst
+        ?.editableElements?.[childId || ''];
+      const el = document.querySelector(
+        `[data-ast-id="${childId}"]`
+      ) as HTMLElement | null;
+      if (el && stored) {
+        if (mode === 'img') {
+          const img = el as HTMLImageElement;
+          img.src = stored.src || '';
+          img.srcset = stored.srcSet || '';
+          img.alt = stored.alt || '';
+        } else {
+          el.style.backgroundImage = `url('${stored.src || ''}')`;
+        }
+      }
+      setAltDescription(stored?.alt || '');
+      setIsExternal(isExternalSrc(stored?.src || ''));
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const handleUpdate = (params: Partial<ImageParams>) => {
     const newSrc = params.src || '';
-    const isNowExternal =
-      newSrc.startsWith('http') && !newSrc.includes(window.location.origin);
-    setIsExternal(isNowExternal);
+    setIsExternal(isExternalSrc(newSrc));
 
     const el = document.querySelector(
       `[data-ast-id="${childId}"]`
@@ -101,7 +133,7 @@ const CreativeImagePanel = ({
       }
     }
 
-    (ctx as any).updateCreativeAsset(paneNode.id, childId, {
+    storeAsset({
       src: params.src,
       srcSet: params.srcSet,
       fileId: params.fileId,
@@ -114,6 +146,8 @@ const CreativeImagePanel = ({
     });
   };
 
+  // Removing puts the placeholder image in, as a standard pane's image does,
+  // so the element stays an image that can be chosen again.
   const handleRemove = () => {
     setIsExternal(false);
 
@@ -122,18 +156,22 @@ const CreativeImagePanel = ({
     ) as HTMLElement;
     if (el) {
       if (mode === 'img') {
-        (el as HTMLImageElement).src = '';
+        (el as HTMLImageElement).src = PLACEHOLDER_IMAGE;
         (el as HTMLImageElement).srcset = '';
       } else if (mode === 'bg') {
-        el.style.backgroundImage = 'none';
+        el.style.backgroundImage = `url('${PLACEHOLDER_IMAGE}')`;
       }
     }
 
-    (ctx as any).updateCreativeAsset(paneNode.id, childId, {
-      src: '',
+    storeAsset({
+      src: PLACEHOLDER_IMAGE,
       fileId: undefined,
       base64Data: undefined,
       srcSet: undefined,
+      collection: null,
+      image: null,
+      isCssBackground: mode === 'bg',
+      tagName: mode === 'img' ? 'img' : assetMeta.tagName,
     });
   };
 
@@ -146,9 +184,7 @@ const CreativeImagePanel = ({
         el.alt = val;
       }
 
-      (ctx as any).updateCreativeAsset(paneNode.id, childId, {
-        alt: val,
-      });
+      storeAsset({ alt: val });
     }
   };
 
@@ -270,6 +306,12 @@ const CreativeImagePanel = ({
                 Current: {assetMeta.src.split('/').pop()}
               </div>
             )}
+          </div>
+        )}
+
+        {error && (
+          <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+            {error}
           </div>
         )}
 

@@ -24,7 +24,14 @@ function logError(message, ...args) {
 // STATE & CONFIGURATION
 // ============================================================================
 
-let paneViewTimes = new Map();
+// The panes themselves; belief widgets inside a pane carry data-pane-id too.
+const PANE_SELECTOR = '.pane-fragment-container, .context-pane-container';
+const THRESHOLD_GLOSSED = 7000;
+const THRESHOLD_READ = 42000;
+
+// The panes in view, and since when each is being looked at (visible tab only).
+const visiblePanes = new Set();
+const paneViewTimes = new Map();
 let globalObserver = null;
 let isPageInitialized = false;
 
@@ -35,37 +42,80 @@ let isPageInitialized = false;
 /**
  * A generic utility to send state updates to the backend API.
  * @param {object} data - The payload for the state update.
+ * @param {object} options
+ * @param {boolean} options.leaving - The page may be going away: send now, in a
+ *   form that outlives it (no custom headers, so no CORS preflight).
+ * @param {boolean} options.stream - The answer comes back over the stream, so a
+ *   lost connection is restored first.
+ * @returns {Promise<boolean>} Whether the server accepted it.
  */
-async function sendStateUpdate(data) {
-  if (!window.TractStackApp) {
+async function sendStateUpdate(data, { leaving = false, stream = false } = {}) {
+  const app = window.TractStackApp;
+  if (!app) {
     logError('Singleton not found, cannot send state update.');
-    return;
+    return false;
   }
-  const config = window.TractStackApp.getConfig();
+  // The page this belongs to, also if the visitor moves on while it waits.
+  const { storyfragmentId } = app.getConfig();
+  if (!app.getConfig().sessionId || !storyfragmentId) return false;
 
-  if (!config.sessionId || !config.storyfragmentId) {
-    return;
-  }
+  if (!leaving) await app.ready({ stream });
+  const { backendUrl, tenantId } = app.getConfig();
+  const sessionId = app.sessionId || app.pageSessionId;
 
-  const url = `${config.backendUrl}/api/v1/state`;
+  const url = `${backendUrl}/api/v1/state`;
   const body = { paneId: '', duration: 0, ...data };
   log('Sending state update to backend.', { url, body });
 
   try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'X-Tenant-ID': config.tenantId,
-        'X-TractStack-Session-ID': config.sessionId,
-        'X-StoryFragment-ID': config.storyfragmentId,
-      },
-      body: new URLSearchParams(body),
-    });
+    const response = leaving
+      ? await fetch(`${url}?tenantId=${encodeURIComponent(tenantId)}`, {
+          method: 'POST',
+          keepalive: true,
+          body: new URLSearchParams({ ...body, sessionId, storyfragmentId }),
+        })
+      : await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Tenant-ID': tenantId,
+            'X-TractStack-Session-ID': sessionId,
+            'X-StoryFragment-ID': storyfragmentId,
+          },
+          body: new URLSearchParams(body),
+        });
     if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    return true;
   } catch (error) {
     logError('Failed to send state update.', { error, data });
+    return false;
   }
+}
+
+/** Starts timing a pane in view; a hidden tab is not being read. */
+function startPaneView(paneId) {
+  if (!document.hidden && !paneViewTimes.has(paneId)) {
+    paneViewTimes.set(paneId, Date.now());
+  }
+}
+
+/** Ends a pane's view and reports it when it was long enough to count. */
+function endPaneView(paneId, options) {
+  const startTime = paneViewTimes.get(paneId);
+  if (!startTime) return;
+  paneViewTimes.delete(paneId);
+
+  const duration = Date.now() - startTime;
+  if (duration < THRESHOLD_GLOSSED) return;
+  sendStateUpdate(
+    {
+      beliefId: paneId,
+      beliefType: 'Pane',
+      beliefValue: duration >= THRESHOLD_READ ? 'READ' : 'GLOSSED',
+      duration,
+    },
+    options
+  );
 }
 
 /**
@@ -87,37 +137,23 @@ function initAnalyticsTracking(config) {
         const paneId = entry.target.getAttribute('data-pane-id');
         if (!paneId) return;
         if (entry.isIntersecting) {
-          if (!paneViewTimes.has(paneId)) {
-            paneViewTimes.set(paneId, Date.now());
-          }
+          visiblePanes.add(paneId);
+          startPaneView(paneId);
         } else {
-          const startTime = paneViewTimes.get(paneId);
-          if (startTime) {
-            const duration = Date.now() - startTime;
-            paneViewTimes.delete(paneId);
-            const THRESHOLD_GLOSSED = 7000;
-            const THRESHOLD_READ = 42000;
-            let eventVerb = null;
-            if (duration >= THRESHOLD_READ) eventVerb = 'READ';
-            else if (duration >= THRESHOLD_GLOSSED) eventVerb = 'GLOSSED';
-            if (eventVerb) {
-              sendStateUpdate({
-                beliefId: paneId,
-                beliefType: 'Pane',
-                beliefValue: eventVerb,
-                duration,
-              });
-            }
-          }
+          visiblePanes.delete(paneId);
+          endPaneView(paneId);
         }
       });
     },
     { threshold: 0.1, rootMargin: '0px' }
   );
 
-  const panes = document.querySelectorAll('[data-pane-id]');
+  const panes = document.querySelectorAll(PANE_SELECTOR);
   log(`Observing ${panes.length} panes for visibility tracking.`);
   panes.forEach((pane) => globalObserver.observe(pane));
+
+  // A context page is a single pane, not a story: it has no page view.
+  if (document.querySelector('.context-pane-container')) return;
 
   const hasTrackedEntered =
     localStorage.getItem('tractstack_entered_tracked') === 'true';
@@ -127,8 +163,9 @@ function initAnalyticsTracking(config) {
       beliefId: storyfragmentId,
       beliefType: 'StoryFragment',
       beliefValue: 'ENTERED',
+    }).then((accepted) => {
+      if (accepted) localStorage.setItem('tractstack_entered_tracked', 'true');
     });
-    localStorage.setItem('tractstack_entered_tracked', 'true');
   }
 
   if (storyfragmentId) {
@@ -142,29 +179,22 @@ function initAnalyticsTracking(config) {
 }
 
 /**
- * Flushes any pending analytics events, typically called before the page unloads.
+ * Ends every pane view: the page is being left, or its tab was hidden, which is
+ * the last a phone reports before it discards a tab.
  */
 function flushPendingPaneEvents() {
-  if (paneViewTimes.size === 0) return;
-  log('Flushing pending pane view events before page unload.');
-  const flushTime = Date.now();
-  paneViewTimes.forEach((startTime, paneId) => {
-    const duration = flushTime - startTime;
-    const THRESHOLD_GLOSSED = 7000;
-    const THRESHOLD_READ = 42000;
-    let eventVerb = null;
-    if (duration >= THRESHOLD_READ) eventVerb = 'READ';
-    else if (duration >= THRESHOLD_GLOSSED) eventVerb = 'GLOSSED';
-    if (eventVerb) {
-      sendStateUpdate({
-        beliefId: paneId,
-        beliefType: 'Pane',
-        beliefValue: eventVerb,
-        duration,
-      });
-    }
-  });
-  paneViewTimes.clear();
+  log('Flushing pending pane view events.');
+  [...paneViewTimes.keys()].forEach((paneId) =>
+    endPaneView(paneId, { leaving: true })
+  );
+}
+
+/**
+ * The tab is looked at again. The observer reports changes only, so the panes
+ * still in view are started here.
+ */
+function resumePaneViews() {
+  visiblePanes.forEach(startPaneView);
 }
 
 /**
@@ -180,6 +210,17 @@ function configureHtmxForPage() {
 
   log('Configuring HTMX listeners for new page view.', {
     selfRequestsOnly: htmx.config.selfRequestsOnly,
+  });
+
+  // A click made while the connection is lost restores it first, so the click
+  // is not dropped and its answer reaches the page.
+  htmx.on('htmx:confirm', function (evt) {
+    const app = window.TractStackApp;
+    if (!app || evt.detail.path !== '/api/v1/state' || app.isConnected()) {
+      return;
+    }
+    evt.preventDefault();
+    app.ready({ stream: true }).then(() => evt.detail.issueRequest(true));
   });
 
   htmx.on('htmx:configRequest', function (evt) {
@@ -208,14 +249,13 @@ function configureHtmxForPage() {
       const unsetPayload = {
         unsetBeliefIds: originalPayload.beliefId,
         paneId: originalPayload.paneId || '',
-        gotoPaneID: originalPayload.gotoPaneID || '',
       };
 
       log('Step 1: Sending UNSET request.', unsetPayload);
-      await sendStateUpdate(unsetPayload);
+      await sendStateUpdate(unsetPayload, { stream: true });
 
       log('Step 2: Sending original IDENTIFY_AS request.', originalPayload);
-      await sendStateUpdate(originalPayload);
+      await sendStateUpdate(originalPayload, { stream: true });
     }
   });
 
@@ -276,23 +316,23 @@ function processStoryfragmentUpdate(update, config) {
         const hxValsObject = {
           unsetBeliefIds: visibilityValue.join(','),
           paneId: paneId,
-          gotoPaneID: update.gotoPaneId || '',
+          goBack: '1',
         };
-        unsetDiv.innerHTML = `
-          <button
-            type="button"
-            class="text-mydarkgrey absolute right-2 top-2 z-10 rounded-full bg-white p-1.5 hover:bg-black hover:text-white"
-            title="Go Back"
-            hx-post="/api/v1/state"
-            hx-trigger="click"
-            hx-swap="none"
-            hx-vals='${JSON.stringify(hxValsObject)}'
-            hx-preserve="true"
-          >
-            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
-            </svg>
-          </button>`;
+        // The belief keys are editor-written: they go in as an attribute
+        // value, never as markup.
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className =
+          'text-mydarkgrey absolute right-2 top-2 z-10 rounded-full bg-white p-1.5 hover:bg-black hover:text-white';
+        button.title = 'Go Back';
+        button.setAttribute('hx-post', '/api/v1/state');
+        button.setAttribute('hx-trigger', 'click');
+        button.setAttribute('hx-swap', 'none');
+        button.setAttribute('hx-vals', JSON.stringify(hxValsObject));
+        button.setAttribute('hx-preserve', 'true');
+        button.innerHTML =
+          '<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" /></svg>';
+        unsetDiv.replaceChildren(button);
         htmx.process(unsetDiv);
       } else {
         log(`Clearing "unset" button for pane ${paneId}`);
@@ -368,7 +408,7 @@ function resetViewState() {
   log('Resetting view state before new page preparation.');
   flushPendingPaneEvents();
   isPageInitialized = false;
-  paneViewTimes.clear();
+  visiblePanes.clear();
 }
 
 if (!window.tractstackViewLifecycleListenersAttached) {
@@ -402,12 +442,10 @@ if (!window.tractstackViewLifecycleListenersAttached) {
         beliefValue = target.value;
       }
 
-      sendStateUpdate({
-        beliefId,
-        beliefType,
-        beliefValue,
-        paneId: paneId || '',
-      });
+      sendStateUpdate(
+        { beliefId, beliefType, beliefValue, paneId: paneId || '' },
+        { stream: true }
+      );
     }
   });
 
@@ -425,7 +463,14 @@ if (!window.tractstackViewLifecycleListenersAttached) {
     }
   });
 
-  window.addEventListener('beforeunload', flushPendingPaneEvents);
+  window.addEventListener('pagehide', flushPendingPaneEvents);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushPendingPaneEvents();
+    else resumePaneViews();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) resumePaneViews();
+  });
 
   function closeModal() {
     const el = document.getElementById('t8k-modal');
@@ -446,10 +491,8 @@ if (!window.tractstackViewLifecycleListenersAttached) {
       if (parsed.protocol !== 'https:') return;
       src = parsed.href;
     } else if (detail.hookId && /^[A-Za-z0-9_-]+$/.test(detail.hookId)) {
-      const cfg = window.TractStackApp ? window.TractStackApp.getConfig() : {};
       const q = new URLSearchParams({
         paneId: '',
-        tenantId: cfg.tenantId || 'default',
         modal: '1',
       });
       src = `/codehooks/${detail.hookId}?${q}`;

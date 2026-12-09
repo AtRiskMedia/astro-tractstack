@@ -5,7 +5,7 @@ import StoryKeepDashboard from '@/components/storykeep/Dashboard';
 import StoryKeepDashboard_Shopify from '@/components/storykeep/Dashboard_Shopify';
 import { requireAdminOrEditor, isAuthenticated, isAdmin } from '@/utils/auth';
 import { getFullContentMap } from '@/stores/analytics';
-import { getBrandConfig } from '@/utils/api/brandConfig';
+import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { getResourcesByIds } from '@/utils/api/resourceConfig';
 import { preHealthCheck } from '@/utils/backend';
 import type { ResourceNode } from '@/types/compositorTypes';
@@ -24,7 +24,10 @@ if (authCheck) {
 }
 
 // Fetch configuration early to check enablement
-const brandConfig = await getBrandConfig(tenantId);
+const brandConfig = await loadStoryKeepBrandConfig(Astro, tenantId);
+if (brandConfig instanceof Response) {
+  return brandConfig;
+}
 
 if (!brandConfig.FEATURE_STORE) {
   return Astro.redirect('/storykeep');

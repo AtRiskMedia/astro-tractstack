@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { atom } from 'nanostores';
 import { SPAN_TYPES } from '@/constants/spanTypes';
 import { debounce } from '@/utils/helpers';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import {
   transcriptHelpers,
   TRANSCRIPT_MAX_CHUNKS_PER_READ,
-  type MomentInput,
-  type MomentSpan,
   type ResolvedMoment,
   type ResolvedMomentSpan,
   type Transcript,
@@ -23,17 +22,28 @@ import TranscriptToolbar, { type SearchResultGroup } from './TranscriptToolbar';
 import MomentList from './MomentList';
 import TranscriptPlayer from './TranscriptPlayer';
 import {
+  addSpanOp,
   applyEditOp,
   boundRangeFor,
+  createSerialQueue,
   displayText,
+  editsStorageKey,
   freeRangeAround,
   momentAtWord,
+  moveBoundOp,
+  moveMomentOrder,
   normalizeForSearch,
+  parseStoredEditOps,
   parseTimecode,
+  removeSpanOp,
+  renameOp,
+  runMomentUpdate,
   searchTranscript,
   segmentIndexForWord,
+  serializeStoredEditOps,
   wordIndexAtMs,
   type EditOp,
+  type MomentOp,
 } from './transcriptUtils';
 
 interface TranscriptWorkspaceProps {
@@ -71,17 +81,33 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-function toInput(moment: ResolvedMoment, spans: MomentSpan[]): MomentInput {
-  return {
-    label: moment.label,
-    startWord: moment.startWord,
-    endWord: moment.endWord,
-    spans: spans.map((span) => ({
-      type: span.type,
-      startWord: span.startWord,
-      endWord: span.endWord,
-    })),
-  };
+// The unsaved corrections of a transcript, kept in sessionStorage so a reload
+// in the same tab does not lose them. A failed read or write (storage full or
+// turned off) is ignored: the corrections then just don't survive a reload.
+function readStoredOps(transcriptId: string): EditOp[] {
+  try {
+    return parseStoredEditOps(
+      window.sessionStorage.getItem(editsStorageKey(transcriptId)),
+      transcriptId
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredOps(transcriptId: string, ops: EditOp[]): void {
+  try {
+    if (ops.length === 0) {
+      window.sessionStorage.removeItem(editsStorageKey(transcriptId));
+    } else {
+      window.sessionStorage.setItem(
+        editsStorageKey(transcriptId),
+        serializeStoredEditOps(transcriptId, ops)
+      );
+    }
+  } catch {
+    // Ignored on purpose.
+  }
 }
 
 // The transcript workspace of one video: mark moments, make selections inside
@@ -104,15 +130,26 @@ export default function TranscriptWorkspace({
     excluded: [],
   });
   const [saveState, setSaveState] = useState<SaveState>('idle');
+  // How many corrections left unsaved by a reload were applied again.
+  const [reappliedCount, setReappliedCount] = useState(0);
   const editsRef = useRef(edits);
   const versionRef = useRef(0);
   const unsavedOpsRef = useRef<EditOp[]>([]);
   const savingRef = useRef(false);
 
-  // Every moment as stored, in position order. Writes are built from these.
-  const [moments, setMoments] = useState<ResolvedMoment[]>([]);
+  // Every moment as the server last confirmed it, in position order. The ref
+  // is what queued writes are built from; the state is what is shown.
+  const [moments, setMomentsState] = useState<ResolvedMoment[]>([]);
+  const momentsRef = useRef<ResolvedMoment[]>([]);
+  const setMoments = (next: ResolvedMoment[]) => {
+    momentsRef.current = next;
+    setMomentsState(next);
+  };
   const [activeMomentId, setActiveMomentId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Moment writes queued or running. They run one at a time.
+  const [queueLength, setQueueLength] = useState(0);
+  const momentQueue = useMemo(() => createSerialQueue(setQueueLength), []);
+  const busy = queueLength > 0;
   const [actionError, setActionError] = useState<string | null>(null);
 
   const [tool, setTool] = useState<TranscriptTool>('moments');
@@ -182,9 +219,18 @@ export default function TranscriptWorkspace({
           transcriptHelpers.getMoments(loadedTranscriptId),
         ]);
         if (cancelled) return;
-        editsRef.current = loadedTranscript.edits.data;
+        // Corrections a reload left unsaved are applied again over the loaded
+        // ones, and saved once the transcript is set (the effect below).
+        const storedOps = readStoredOps(loadedTranscriptId);
+        const loadedEdits = storedOps.reduce(
+          applyEditOp,
+          loadedTranscript.edits.data
+        );
+        unsavedOpsRef.current = storedOps;
+        setReappliedCount(storedOps.length);
+        editsRef.current = loadedEdits;
         versionRef.current = loadedTranscript.edits.version;
-        setEdits(loadedTranscript.edits.data);
+        setEdits(loadedEdits);
         setTranscript(loadedTranscript);
         setMoments(loadedMoments);
 
@@ -256,6 +302,7 @@ export default function TranscriptWorkspace({
         }
         versionRef.current = result.version;
         unsavedOpsRef.current = unsavedOpsRef.current.slice(sentOps);
+        writeStoredOps(transcriptId, unsavedOpsRef.current);
       }
       setSaveState('saved');
     } catch (error) {
@@ -273,6 +320,8 @@ export default function TranscriptWorkspace({
 
   const applyEdit = (op: EditOp) => {
     unsavedOpsRef.current = [...unsavedOpsRef.current, op];
+    writeStoredOps(transcriptId, unsavedOpsRef.current);
+    setReappliedCount(0);
     const next = applyEditOp(editsRef.current, op);
     editsRef.current = next;
     setEdits(next);
@@ -285,6 +334,34 @@ export default function TranscriptWorkspace({
       void flushEdits();
     };
   }, [flushEdits]);
+
+  // Corrections applied again after a reload are saved as soon as the
+  // transcript is known.
+  useEffect(() => {
+    if (transcriptId && unsavedOpsRef.current.length > 0) void flushEdits();
+  }, [transcriptId, flushEdits]);
+
+  // Reload, tab close, Back and links ask while corrections or moment writes
+  // are not yet saved.
+  useUnsavedGuard(
+    () =>
+      unsavedOpsRef.current.length > 0 ||
+      savingRef.current ||
+      momentQueue.length() > 0
+  );
+
+  const handleClose = () => {
+    if (
+      unsavedOpsRef.current.length > 0 &&
+      saveState === 'error' &&
+      !window.confirm(
+        'Your corrections are not saved. Close the transcript anyway?'
+      )
+    ) {
+      return;
+    }
+    onClose?.();
+  };
 
   const handleCommitOverride = useStableCallback(
     (wordIndex: number, text: string) => {
@@ -322,96 +399,102 @@ export default function TranscriptWorkspace({
 
   // --- Moments -----------------------------------------------------------
 
-  // Runs one change to the moments and shows its error, if any.
-  const runMomentAction = async (action: () => Promise<void>) => {
-    setBusy(true);
-    setActionError(null);
-    try {
-      await action();
-    } catch (error) {
-      setActionError(errorMessage(error, 'The change could not be saved.'));
-    } finally {
-      setBusy(false);
-    }
+  // Queues one write to the moments. Writes run one at a time, each built
+  // from what the server last confirmed, and a failure shows its message.
+  const enqueueMomentWrite = (run: () => Promise<void>) => {
+    momentQueue.enqueue(async () => {
+      try {
+        await run();
+      } catch (error) {
+        setActionError(errorMessage(error, 'The change could not be saved.'));
+      }
+    });
   };
 
-  const replaceMoment = (updated: ResolvedMoment) => {
-    setMoments((current) =>
-      current.map((moment) => (moment.id === updated.id ? updated : moment))
+  const storeMoment = (updated: ResolvedMoment) => {
+    setMoments(
+      momentsRef.current.map((moment) =>
+        moment.id === updated.id ? updated : moment
+      )
     );
   };
 
-  const saveMoment = (moment: ResolvedMoment, input: MomentInput) =>
-    runMomentAction(async () => {
-      replaceMoment(await transcriptHelpers.updateMoment(moment.id, input));
+  // After another tab deleted a moment: show the moments as they are now.
+  const reloadDeletedElsewhere = async () => {
+    setActionError('This moment was deleted elsewhere.');
+    const reloaded = await transcriptHelpers.getMoments(transcriptId);
+    setMoments(reloaded);
+    setActiveMomentId((current) =>
+      current !== null && reloaded.some((moment) => moment.id === current)
+        ? current
+        : null
+    );
+  };
+
+  // Queues one change to a moment as an operation, not as a finished body:
+  // when it runs, and again after a version conflict, it is built from the
+  // moment as it is then.
+  const queueMomentUpdate = (momentId: string, op: MomentOp) =>
+    enqueueMomentWrite(async () => {
+      const outcome = await runMomentUpdate({
+        momentId,
+        op,
+        getMoment: (id) =>
+          momentsRef.current.find((moment) => moment.id === id),
+        storeMoment,
+        update: transcriptHelpers.updateMoment,
+      });
+      if (outcome.kind === 'refused') {
+        setActionError(outcome.message);
+      } else if (outcome.kind === 'conflict') {
+        setActionError(
+          'This moment keeps changing elsewhere. Your change was not saved.'
+        );
+      } else if (outcome.kind === 'gone') {
+        await reloadDeletedElsewhere();
+      }
     });
 
   const createMoment = (range: WordRange) =>
-    runMomentAction(async () => {
+    enqueueMomentWrite(async () => {
       const created = await transcriptHelpers.createMoment(transcriptId, {
         label: '',
         startWord: range.startWord,
         endWord: range.endWord,
         spans: [],
       });
-      setMoments((current) => [...current, created]);
+      setMoments([...momentsRef.current, created]);
       setActiveMomentId(created.id);
     });
 
-  const addSpan = (moment: ResolvedMoment, type: string, range: WordRange) =>
-    saveMoment(
-      moment,
-      toInput(moment, [
-        ...moment.spans,
-        { type, startWord: range.startWord, endWord: range.endWord },
-      ])
-    );
-
   const handleRemoveSpan = useStableCallback(
     (momentId: string, span: ResolvedMomentSpan) => {
-      const moment = moments.find((candidate) => candidate.id === momentId);
-      if (!moment) return;
-      void saveMoment(
-        moment,
-        toInput(
-          moment,
-          moment.spans.filter(
-            (candidate) =>
-              candidate.type !== span.type ||
-              candidate.startWord !== span.startWord ||
-              candidate.endWord !== span.endWord
-          )
-        )
-      );
+      queueMomentUpdate(momentId, removeSpanOp(span));
     }
   );
 
   const handleRename = (momentId: string, label: string) => {
-    const moment = moments.find((candidate) => candidate.id === momentId);
-    if (!moment || moment.label === label) return;
-    void saveMoment(moment, { ...toInput(moment, moment.spans), label });
+    setActionError(null);
+    queueMomentUpdate(momentId, renameOp(label));
   };
 
   const handleMove = (momentId: string, direction: 'up' | 'down') => {
-    const index = moments.findIndex((moment) => moment.id === momentId);
-    const target = direction === 'up' ? index - 1 : index + 1;
-    if (index < 0 || target < 0 || target >= moments.length) return;
-
-    const reordered = [...moments];
-    [reordered[index], reordered[target]] = [
-      reordered[target],
-      reordered[index],
-    ];
-    void runMomentAction(async () => {
-      await transcriptHelpers.reorderMoments(
-        transcriptId,
-        reordered.map((moment) => moment.id)
+    setActionError(null);
+    enqueueMomentWrite(async () => {
+      const current = momentsRef.current;
+      const order = moveMomentOrder(
+        current.map((moment) => moment.id),
+        momentId,
+        direction
       );
+      if (!order) return;
+      await transcriptHelpers.reorderMoments(transcriptId, order);
+      const byId = new Map(current.map((moment) => [moment.id, moment]));
       setMoments(
-        reordered.map((moment, position) => ({
-          ...moment,
-          position: position + 1,
-        }))
+        order.flatMap((id, position) => {
+          const moment = byId.get(id);
+          return moment ? [{ ...moment, position: position + 1 }] : [];
+        })
       );
     });
   };
@@ -424,12 +507,21 @@ export default function TranscriptWorkspace({
     );
     if (!confirmed) return;
 
-    void runMomentAction(async () => {
-      await transcriptHelpers.deleteMoment(momentId);
-      setMoments((current) =>
-        current.filter((candidate) => candidate.id !== momentId)
+    setActionError(null);
+    enqueueMomentWrite(async () => {
+      try {
+        await transcriptHelpers.deleteMoment(momentId);
+      } catch (error) {
+        if ((error as { status?: number } | null)?.status === 404) {
+          await reloadDeletedElsewhere();
+          return;
+        }
+        throw error;
+      }
+      setMoments(
+        momentsRef.current.filter((candidate) => candidate.id !== momentId)
       );
-      if (activeMomentId === momentId) setActiveMomentId(null);
+      setActiveMomentId((current) => (current === momentId ? null : current));
     });
   };
 
@@ -584,22 +676,14 @@ export default function TranscriptWorkspace({
           endWord: Math.max(pick.startWord, wordIndex),
         };
         setPick(null);
-        void createMoment(range);
+        createMoment(range);
       }
       return;
     }
 
     if (pick && pick.kind === 'bound') {
-      const moment = moments.find(
-        (candidate) => candidate.id === pick.momentId
-      );
       setPick(null);
-      if (!moment) return;
-      void saveMoment(moment, {
-        ...toInput(moment, moment.spans),
-        startWord: pick.bound === 'start' ? wordIndex : moment.startWord,
-        endWord: pick.bound === 'stop' ? wordIndex : moment.endWord,
-      });
+      queueMomentUpdate(pick.momentId, moveBoundOp(pick.bound, wordIndex));
       return;
     }
 
@@ -622,10 +706,13 @@ export default function TranscriptWorkspace({
         setPick(null);
         if (sentenceIndex < 0) return;
         const sentence = transcript.sentences[sentenceIndex];
-        void addSpan(activeMoment, spanType, {
-          startWord: Math.max(sentence[0], activeMoment.startWord),
-          endWord: Math.min(sentence[1], activeMoment.endWord),
-        });
+        queueMomentUpdate(
+          activeMoment.id,
+          addSpanOp(spanType, {
+            startWord: Math.max(sentence[0], activeMoment.startWord),
+            endWord: Math.min(sentence[1], activeMoment.endWord),
+          })
+        );
         return;
       }
       if (pick && pick.kind === 'select') {
@@ -634,7 +721,7 @@ export default function TranscriptWorkspace({
           endWord: Math.max(pick.startWord, wordIndex),
         };
         setPick(null);
-        void addSpan(activeMoment, spanType, range);
+        queueMomentUpdate(activeMoment.id, addSpanOp(spanType, range));
       } else {
         setPick({ kind: 'select', startWord: wordIndex });
       }
@@ -771,7 +858,7 @@ export default function TranscriptWorkspace({
     spanCounts[span.type] = (spanCounts[span.type] || 0) + 1;
   });
 
-  const saveLabel =
+  const saveStateLabel =
     saveState === 'saving'
       ? 'Saving corrections...'
       : saveState === 'saved'
@@ -779,6 +866,15 @@ export default function TranscriptWorkspace({
         : saveState === 'error'
           ? 'Corrections not saved. They are tried again with your next change.'
           : '';
+  const reappliedLabel =
+    reappliedCount === 0
+      ? ''
+      : reappliedCount === 1
+        ? 'Re-applied 1 correction that was not saved.'
+        : `Re-applied ${reappliedCount} corrections that were not saved.`;
+  const saveLabel = [reappliedLabel, saveStateLabel]
+    .filter((label) => label !== '')
+    .join(' ');
 
   if (loadError) {
     return (
@@ -843,7 +939,7 @@ export default function TranscriptWorkspace({
         }}
         momentCount={moments.length}
         onShowMoments={() => setShowMoments(true)}
-        onClose={onClose}
+        onClose={onClose ? handleClose : undefined}
       />
 
       {actionError && (

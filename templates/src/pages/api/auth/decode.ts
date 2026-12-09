@@ -1,8 +1,7 @@
 import type { APIRoute } from '@/types/astro';
 
 export const GET: APIRoute = async ({ request, locals }) => {
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
   const tenantId =
     locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
 

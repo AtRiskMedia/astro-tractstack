@@ -1,4 +1,5 @@
 import type { APIRoute } from '@/types/astro';
+import { safeLocalPath } from '@/utils/safeUrl';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const tenantId =
@@ -20,8 +21,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
 
     // Get tenant info from environment
-    const backendUrl =
-      import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+    const backendUrl = import.meta.env.PUBLIC_GO_BACKEND;
 
     // Prepare request to Go backend
     const backendRequest = {
@@ -65,7 +65,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
           JSON.stringify({
             success: true,
             role: result.role || 'authenticated',
-            redirect: redirect || '/storykeep',
+            redirect: safeLocalPath(redirect, '/storykeep'),
           }),
           {
             status: 200,

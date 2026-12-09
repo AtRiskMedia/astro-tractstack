@@ -4,8 +4,21 @@ import YouTubeLive from '@/components/codehooks/YouTubeLive';
 import { parseCodeHookBladeContext } from '@/lib/codeHookHelper';
 import { getCurrentBroadcast } from '@/lib/youtubeLive';
 
-const { tenantId, paneId } = parseCodeHookBladeContext(Astro.url.searchParams);
+const { tenantId, paneId } = parseCodeHookBladeContext(
+  Astro.url.searchParams,
+  Astro.locals
+);
 const broadcast = await getCurrentBroadcast(tenantId);
+// The clock the countdown starts from: the server and the browser then draw
+// the same first text.
+const renderedAt = Date.now();
+// client:load, not client:visible: with no broadcast the view renders nothing,
+// and it still has to keep asking so a stream that starts shows.
 ---
 
-<YouTubeLive broadcast={broadcast} paneId={paneId} client:only="react" />
+<YouTubeLive
+  broadcast={broadcast}
+  paneId={paneId}
+  renderedAt={renderedAt}
+  client:load
+/>

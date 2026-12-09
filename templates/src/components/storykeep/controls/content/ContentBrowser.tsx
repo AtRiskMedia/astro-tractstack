@@ -8,9 +8,10 @@ import {
 import { classNames } from '@/utils/helpers';
 import type { FullContentMapItem } from '@/types/tractstack';
 
+// A page with its distinct visitors in the selected range.
 interface HotItem {
   id: string;
-  totalEvents: number;
+  visitors: number;
 }
 
 interface ContentBrowserProps {
@@ -74,11 +75,11 @@ const ContentBrowser = ({
     })
     .sort((a, b) => {
       if (showMostActive && hotContent && hotContent.length > 0) {
-        const aEvents =
-          hotContent.find((h: HotItem) => h.id === a.id)?.totalEvents || 0;
-        const bEvents =
-          hotContent.find((h: HotItem) => h.id === b.id)?.totalEvents || 0;
-        return bEvents - aEvents;
+        const aVisitors =
+          hotContent.find((h: HotItem) => h.id === a.id)?.visitors || 0;
+        const bVisitors =
+          hotContent.find((h: HotItem) => h.id === b.id)?.visitors || 0;
+        return bVisitors - aVisitors;
       }
       return 0;
     });
@@ -166,8 +167,8 @@ const ContentBrowser = ({
     return `${formatDate(startDate)}, ${formatTime(startDate)} to ${formatDate(endDate)}, ${formatTime(endDate)} (${timeZone})`;
   };
 
-  const getEventCount = (pageId: string) => {
-    return hotContent.find((h: HotItem) => h.id === pageId)?.totalEvents || 0;
+  const getVisitorCount = (pageId: string) => {
+    return hotContent.find((h: HotItem) => h.id === pageId)?.visitors || 0;
   };
 
   if (!isClient) return null;
@@ -183,7 +184,7 @@ const ContentBrowser = ({
 
       <div className="mb-6 space-y-4">
         <div className="text-sm font-bold text-gray-700">
-          Showing events from:
+          Showing visitors from:
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -272,7 +273,7 @@ const ContentBrowser = ({
         <>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {paginatedPages.map((page) => {
-              const events = getEventCount(page.id);
+              const visitors = getVisitorCount(page.id);
 
               return (
                 <div
@@ -315,7 +316,9 @@ const ContentBrowser = ({
                     </div>
                     <div className="mt-1 flex items-center justify-between text-xs text-gray-600">
                       <span>
-                        {isAnalyticsLoading ? 'Loading...' : `${events} events`}
+                        {isAnalyticsLoading
+                          ? 'Loading...'
+                          : `${visitors} visitor${visitors === 1 ? '' : 's'}`}
                       </span>
                     </div>
                     <div className="mt-2 flex gap-2">

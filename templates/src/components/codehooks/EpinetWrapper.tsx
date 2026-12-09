@@ -10,6 +10,7 @@ import {
   epinetCustomFilters,
   getEpinetCustomFilters,
   setEpinetCustomFilters,
+  expandHourlyNodeActivity,
   type AppliedFilter,
 } from '@/stores/analytics';
 import { TractStackAPI } from '@/utils/api';
@@ -41,29 +42,40 @@ const EpinetWrapper = ({
 }) => {
   const $epinetCustomFilters = useStore(epinetCustomFilters);
 
+  // The promoted epinet (the lowest id if several are promoted), else the one
+  // with the lowest id: the rule the server's /analytics/all uses, so the
+  // dashboard and this widget describe the same journey. It is known from the
+  // content map, so the server renders the same loading box the browser starts
+  // with.
+  const epinetId = useMemo<string | null>(() => {
+    const epinets = fullContentMap.filter((item) => item.type === 'Epinet');
+    const promoted = epinets.filter((item) => item.promoted);
+    const candidates = promoted.length > 0 ? promoted : epinets;
+    if (candidates.length === 0) return null;
+    return candidates.reduce((lowest, item) =>
+      item.id < lowest.id ? item : lowest
+    ).id;
+  }, [fullContentMap]);
+
+  // The data only ever loads in the browser, so a pane with an epinet starts
+  // as loading.
   const [analytics, setAnalytics] = useState<{
     epinet: any;
     isLoading: boolean;
     status: string;
     error: string | null;
-  }>({
+  }>(() => ({
     epinet: null,
-    isLoading: false,
-    status: 'idle',
+    isLoading: epinetId !== null,
+    status: epinetId !== null ? 'loading' : 'idle',
     error: null,
-  });
+  }));
 
   const [pollingTimer, setPollingTimer] = useState<NodeJS.Timeout | null>(null);
   const [pollingAttempts, setPollingAttempts] = useState(0);
-  const [epinetId, setEpinetId] = useState<string | null>(null);
 
   const MAX_POLLING_ATTEMPTS = 3;
   const POLLING_DELAYS = [2000, 5000, 10000];
-
-  const api = useMemo(
-    () => new TractStackAPI(window.TRACTSTACK_CONFIG?.tenantId || 'default'),
-    []
-  );
 
   useEffect(() => {
     return () => {
@@ -72,32 +84,6 @@ const EpinetWrapper = ({
       }
     };
   }, [pollingTimer]);
-
-  useEffect(() => {
-    const discoverEpinetId = async () => {
-      try {
-        const promotedEpinet = fullContentMap.find(
-          (item) => item.type === 'Epinet' && item.promoted
-        );
-        if (promotedEpinet) {
-          setEpinetId(promotedEpinet.id);
-          return;
-        }
-        const firstEpinet = fullContentMap.find(
-          (item) => item.type === 'Epinet'
-        );
-        if (firstEpinet) {
-          setEpinetId(firstEpinet.id);
-          return;
-        }
-        setEpinetId(null);
-      } catch (error) {
-        console.error('Error discovering epinet ID:', error);
-        setEpinetId(null);
-      }
-    };
-    discoverEpinetId();
-  }, [fullContentMap]);
 
   useEffect(() => {
     const nowUTC = new Date();
@@ -203,6 +189,10 @@ const EpinetWrapper = ({
         );
       }
 
+      // Built here, in the browser: the tenant comes from the page's config.
+      const api = new TractStackAPI(
+        window.TRACTSTACK_CONFIG?.tenantId || 'default'
+      );
       const response = await api.get(
         `/api/v1/analytics/epinet/${epinetId}?${params.toString()}`
       );
@@ -239,7 +229,9 @@ const EpinetWrapper = ({
           {
             ...$epinetCustomFilters,
             userCounts: result.userCounts || [],
-            hourlyNodeActivity: result.hourlyNodeActivity || {},
+            hourlyNodeActivity: expandHourlyNodeActivity(
+              result.hourlyNodeActivity
+            ),
             availableFilters: result?.availableFilters || [],
           }
         );
@@ -266,7 +258,7 @@ const EpinetWrapper = ({
     } finally {
       setAnalytics((prev) => ({ ...prev, isLoading: false }));
     }
-  }, [epinetId, $epinetCustomFilters, pollingAttempts, api]);
+  }, [epinetId, $epinetCustomFilters, pollingAttempts]);
 
   const { epinet, isLoading, status, error } = analytics;
 

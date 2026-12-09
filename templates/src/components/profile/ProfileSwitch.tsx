@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { ProfileCreate } from './ProfileCreate';
 import { ProfileEdit } from './ProfileEdit';
 import { ProfileUnlock } from './ProfileUnlock';
+import { ProfileForgot } from './ProfileForgot';
+import { ProfileReset } from './ProfileReset';
 import { ProfileStorage } from '@/utils/profileStorage';
 
 // Define profile restoration function for v2 thin client
@@ -103,15 +105,48 @@ async function tryFastPassUnlock(): Promise<boolean> {
   }
 }
 
-export const ProfileSwitch = () => {
-  const [mode, setMode] = useState<'unset' | 'create' | 'unlock' | 'edit'>(
-    'unset'
-  );
+// The codeword-reset link's token (?reset=<token>), if this page was opened from it.
+function resetTokenFromURL(): string {
+  try {
+    return new URLSearchParams(window.location.search).get('reset') || '';
+  } catch {
+    return '';
+  }
+}
+
+// Drops ?reset= from the address bar once the link has been used or given up.
+function clearResetTokenFromURL(): void {
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('reset')) {
+    url.searchParams.delete('reset');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }
+}
+
+interface ProfileSwitchProps {
+  // Resend is connected, so the codeword can be reset by email.
+  hasResend?: boolean;
+}
+
+export const ProfileSwitch = ({ hasResend = false }: ProfileSwitchProps) => {
+  const [mode, setMode] = useState<
+    'unset' | 'create' | 'unlock' | 'edit' | 'forgot' | 'reset'
+  >('unset');
   const [isLoading, setIsLoading] = useState(true);
+  const [resetToken, setResetToken] = useState('');
 
   useEffect(() => {
     const initProfileMode = async () => {
       setIsLoading(true);
+
+      // Opened from the emailed codeword-reset link.
+      const token = resetTokenFromURL();
+      if (token) {
+        setResetToken(token);
+        setMode('reset');
+        setIsLoading(false);
+        return;
+      }
 
       // Check if we've been directed to show the unlock form
       if (ProfileStorage.shouldShowUnlock()) {
@@ -224,6 +259,28 @@ export const ProfileSwitch = () => {
     );
   }
 
+  // The emailed reset link opens a full-screen dialog over the page.
+  if (mode === 'reset') {
+    return (
+      <ProfileReset
+        token={resetToken}
+        onSuccess={() => {
+          clearResetTokenFromURL();
+          handleProfileSuccess();
+        }}
+        onRequestNew={() => {
+          clearResetTokenFromURL();
+          setMode('forgot');
+        }}
+        onCancel={() => {
+          // Back to the page as it is without the link.
+          clearResetTokenFromURL();
+          window.location.reload();
+        }}
+      />
+    );
+  }
+
   // Don't render anything if mode is unset
   if (mode === 'unset') {
     return <div />;
@@ -245,6 +302,14 @@ export const ProfileSwitch = () => {
             <ProfileUnlock
               initialEmail={ProfileStorage.getLastEmail() || undefined}
               onSuccess={handleProfileSuccess}
+              hasResend={hasResend}
+              onForgot={() => setMode('forgot')}
+            />
+          )}
+          {mode === 'forgot' && (
+            <ProfileForgot
+              initialEmail={ProfileStorage.getLastEmail() || undefined}
+              onBack={() => setMode('unlock')}
             />
           )}
           {mode === 'edit' && <ProfileEdit onSuccess={handleProfileSuccess} />}

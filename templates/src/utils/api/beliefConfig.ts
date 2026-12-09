@@ -1,4 +1,4 @@
-import { TractStackAPI } from '../api';
+import { TractStackAPI, apiErrorMessage } from '../api';
 import { convertToBackendFormat, convertToLocalState } from './beliefHelpers';
 import type { BeliefNode, BeliefNodeState } from '@/types/tractstack';
 
@@ -41,7 +41,12 @@ export async function deleteBelief(
   beliefId: string
 ): Promise<void> {
   const api = new TractStackAPI(tenantId);
-  await api.request(`/api/v1/nodes/beliefs/${beliefId}`, { method: 'DELETE' });
+  const response = await api.request(`/api/v1/nodes/beliefs/${beliefId}`, {
+    method: 'DELETE',
+  });
+  if (!response.success) {
+    throw new Error(apiErrorMessage(response, 'Failed to delete belief'));
+  }
 }
 
 /**

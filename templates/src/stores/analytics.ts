@@ -1,9 +1,16 @@
 import { atom, computed } from 'nanostores';
 import { TractStackAPI } from '@/utils/api';
 
-interface AvailableFilter {
+// One choice of a belief filter: `value` is sent back to the server unchanged,
+// `label` is what the pill shows.
+export interface FilterValue {
+  value: string;
+  label: string;
+}
+
+export interface AvailableFilter {
   beliefSlug: string;
-  values: string[];
+  values: FilterValue[];
 }
 
 export interface AppliedFilter {
@@ -17,6 +24,7 @@ export interface EpinetFiltersState {
   selectedUserId: string | null;
   startTimeUTC: string | null;
   endTimeUTC: string | null;
+  // count is the visitor's active hours in the range.
   userCounts: Array<{ id: string; count: number; isKnown: boolean }>;
   hourlyNodeActivity: Record<
     string,
@@ -30,6 +38,41 @@ export interface EpinetFiltersState {
   >;
   availableFilters: AvailableFilter[];
   appliedFilters: AppliedFilter[];
+}
+
+export type HourlyNodeActivity = EpinetFiltersState['hourlyNodeActivity'];
+
+// The hourlyNodeActivity shape the Go analytics endpoints send: each visitor id
+// once in `visitors`, and per hour and content the event counts and the indexes
+// of that content's visitors.
+export interface HourlyNodeActivityPayload {
+  visitors?: string[];
+  hours?: Record<
+    string,
+    Record<string, { events?: Record<string, number>; visitors?: number[] }>
+  >;
+}
+
+// expandHourlyNodeActivity maps the endpoints' indexed shape back to the
+// hour -> content -> { events, visitorIds } shape the table view reads.
+export function expandHourlyNodeActivity(
+  payload: HourlyNodeActivityPayload | null | undefined
+): HourlyNodeActivity {
+  const visitors = payload?.visitors ?? [];
+  const result: HourlyNodeActivity = {};
+  for (const [hourKey, contents] of Object.entries(payload?.hours ?? {})) {
+    const hour: HourlyNodeActivity[string] = {};
+    for (const [contentId, data] of Object.entries(contents)) {
+      hour[contentId] = {
+        events: data.events ?? {},
+        visitorIds: (data.visitors ?? [])
+          .map((index) => visitors[index])
+          .filter((id): id is string => typeof id === 'string'),
+      };
+    }
+    result[hourKey] = hour;
+  }
+  return result;
 }
 
 export interface TenantFullContentMapState {

@@ -21,8 +21,10 @@ import {
 } from '@/utils/api/transcriptHelpers';
 import {
   executeSavePipeline,
+  SessionExpiredError,
   type SaveStage,
 } from '@/utils/compositor/savePipeline';
+import SignInDialog from '@/components/edit/state/SignInDialog';
 import {
   assembleVideoPage,
   buildPanePreviewContext,
@@ -98,6 +100,8 @@ interface VideoPageWizardProps {
   restored?: { instances: VideoPageInstances };
   // Called once the wizard is closed without a page being made.
   onClose: () => void;
+  // The signed-in account; only it may sign in again when the session expired.
+  username: string;
 }
 
 // One thing the wizard generates: the intro, or one moment.
@@ -117,6 +121,8 @@ type AcceptStage =
   | { kind: 'idle' }
   | { kind: 'saving'; progress: number; message: string }
   | { kind: 'save-failed'; error: string }
+  // The save found the sign-in expired before writing anything.
+  | { kind: 'signing-in' }
   | { kind: 'linking' }
   | { kind: 'link-failed'; error: string }
   | { kind: 'opening' };
@@ -132,14 +138,14 @@ export default function VideoPageWizard({
   designLibrary,
   restored,
   onClose,
+  username,
 }: VideoPageWizardProps) {
   const { resource, recipe, recipeRef, title, slug } = setup;
   const tenantId =
     window.TRACTSTACK_CONFIG?.tenantId ||
     import.meta.env.PUBLIC_TENANTID ||
     'default';
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   // The new page's id, minted once for this run of the wizard.
   const storyFragmentId = useRef(ulid()).current;
@@ -536,7 +542,7 @@ export default function VideoPageWizard({
           hydrate: false,
           tenantId,
           backendUrl: goBackend,
-          pendingHomePageSlug: null,
+          pendingHomePageId: null,
         },
         {
           setStage: (stage) =>
@@ -558,11 +564,15 @@ export default function VideoPageWizard({
         }
       );
     } catch (error) {
+      busyRef.current = false;
+      if (error instanceof SessionExpiredError) {
+        setAccept({ kind: 'signing-in' });
+        return;
+      }
       setAccept({
         kind: 'save-failed',
         error: errorMessage(error, 'The page could not be saved.'),
       });
-      busyRef.current = false;
       return;
     }
 
@@ -589,6 +599,7 @@ export default function VideoPageWizard({
 
   const saving =
     accept.kind === 'saving' ||
+    accept.kind === 'signing-in' ||
     accept.kind === 'linking' ||
     accept.kind === 'opening';
   // Once the page is saved the wizard can only finish.
@@ -864,6 +875,20 @@ export default function VideoPageWizard({
 
   return (
     <>
+      {accept.kind === 'signing-in' && (
+        <SignInDialog
+          username={username}
+          tenantId={tenantId}
+          goBackend={goBackend}
+          onSignedIn={() => void handleAccept()}
+          onCancel={() =>
+            setAccept({
+              kind: 'save-failed',
+              error: 'Your sign-in has expired.',
+            })
+          }
+        />
+      )}
       <div className="fixed inset-0 z-103 bg-black bg-opacity-75" />
       <div className="fixed inset-0 z-104 flex flex-col bg-white">
         <header className="flex-shrink-0 border-b border-gray-200 px-4 py-3 md:px-6">

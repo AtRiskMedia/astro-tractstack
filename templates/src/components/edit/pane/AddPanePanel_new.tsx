@@ -19,6 +19,7 @@ import { convertStorageToLiveTemplate } from '@/utils/compositor/designLibraryHe
 import { DirectInjectStep } from './steps/DirectInjectStep';
 import { CreativeInjectStep } from './steps/CreativeInjectStep';
 import type { StoryFragmentNode } from '@/types/compositorTypes';
+import { useRevealOnChange } from '@/hooks/useRevealOnChange';
 
 type Step =
   | 'initial'
@@ -57,6 +58,7 @@ const AddPaneNewPanel = ({
   const isTemplate = useStore(ctx.isTemplate);
 
   const [step, setStep] = useState<Step>('initial');
+  const rootRef = useRevealOnChange<HTMLDivElement>(step);
   const [layoutChoice, setLayoutChoice] = useState<LayoutChoice>('standard');
   const [error, setError] = useState<string | null>(null);
   const [selectedLibraryEntry, setSelectedLibraryEntry] =
@@ -133,19 +135,14 @@ const AddPaneNewPanel = ({
       insertTemplate.title = '';
       insertTemplate.slug = '';
 
-      let newPaneId: string | undefined | null;
+      const newPaneId = ctx.addTemplatePane(
+        ownerId,
+        insertTemplate,
+        nodeId,
+        first ? 'before' : 'after'
+      );
 
-      if (isContextPane) {
-        insertTemplate.isContextPane = true;
-        newPaneId = ctx.addContextTemplatePane(ownerId, insertTemplate);
-      } else {
-        newPaneId = ctx.addTemplatePane(
-          ownerId,
-          insertTemplate,
-          nodeId,
-          first ? 'before' : 'after'
-        );
-
+      if (!isContextPane) {
         const storyFragment = cloneDeep(
           ctx.allNodes.get().get(ownerId)
         ) as StoryFragmentNode;
@@ -412,7 +409,7 @@ const AddPaneNewPanel = ({
   };
 
   return (
-    <div className="bg-white p-2 shadow-inner">
+    <div ref={rootRef} className="bg-white p-2 shadow-inner">
       <div className="group mb-2 flex w-full items-center gap-1 rounded-md bg-white p-1.5">
         <button
           onClick={() => setParentMode(PaneAddMode.DEFAULT, first)}

@@ -1,6 +1,6 @@
 ---
 export const partial = true;
-import YouTubeSingle from '@/components/codehooks/YouTubeSingle';
+import YouTubeSingle from '@/components/codehooks/YouTubeSingle.astro';
 import {
   parseCodeHookBladeContext,
   resolveCodeHookResources,
@@ -8,7 +8,8 @@ import {
 import { getFeatureFlags } from '@/lib/featureFlags';
 
 const { tenantId, paneId, optionsStr, options } = parseCodeHookBladeContext(
-  Astro.url.searchParams
+  Astro.url.searchParams,
+  Astro.locals
 );
 // With YouTube switched off the pane shows nothing.
 const { youtubeViews } = await getFeatureFlags(tenantId);
@@ -19,11 +20,6 @@ const resources = youtubeViews
 
 {
   youtubeViews && (
-    <YouTubeSingle
-      options={options}
-      resources={resources}
-      paneId={paneId}
-      client:only="react"
-    />
+    <YouTubeSingle options={options} resources={resources} paneId={paneId} />
   )
 }

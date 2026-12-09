@@ -39,6 +39,8 @@ const Impression = ({ payload, currentPage, config }: ImpressionProps) => {
 
     // Send analytics event (simplified V2 pattern)
     try {
+      // Restores a lost connection first, so the event is not dropped.
+      await (window as any).TractStackApp?.ready();
       const tractStackConfig = window.TRACTSTACK_CONFIG;
       if (tractStackConfig?.sessionId) {
         const formData: { [key: string]: string } = {
@@ -47,8 +49,7 @@ const Impression = ({ payload, currentPage, config }: ImpressionProps) => {
           beliefValue: 'CLICKED',
           paneId: payload.parentId || '',
         };
-        const backendUrl =
-          import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+        const backendUrl = import.meta.env.PUBLIC_GO_BACKEND;
 
         await fetch(`${backendUrl}/api/v1/state`, {
           method: 'POST',

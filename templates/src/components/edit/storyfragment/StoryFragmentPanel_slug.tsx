@@ -5,7 +5,7 @@ import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import LockClosedIcon from '@heroicons/react/24/outline/LockClosedIcon';
 import { Switch } from '@ark-ui/react/switch';
 import { getCtx } from '@/stores/nodes';
-import { pendingHomePageSlugStore } from '@/stores/storykeep';
+import { pendingHomePageIdStore } from '@/stores/storykeep';
 import { cloneDeep } from '@/utils/helpers';
 import { brandConfigStore } from '@/stores/storykeep';
 import {
@@ -30,8 +30,8 @@ const StoryFragmentSlugPanel = ({
   const [canSave, setCanSave] = useState(false);
   const homeSlug = brandConfigStore.get()?.HOME_SLUG || `hello`;
   const isHomeSlug = slug === homeSlug;
-  const pendingHomePageSlug = useStore(pendingHomePageSlugStore);
-  const isSetAsHomePage = pendingHomePageSlug === slug;
+  const pendingHomePageId = useStore(pendingHomePageIdStore);
+  const isSetAsHomePage = pendingHomePageId === nodeId;
 
   const ctx = getCtx();
   const allNodes = ctx.allNodes.get();
@@ -134,9 +134,9 @@ const StoryFragmentSlugPanel = ({
 
   const handleSetAsHomePageChange = (details: { checked: boolean }) => {
     if (details.checked) {
-      pendingHomePageSlugStore.set(slug);
+      pendingHomePageIdStore.set(nodeId);
     } else {
-      pendingHomePageSlugStore.set(null);
+      pendingHomePageIdStore.set(null);
     }
   };
 

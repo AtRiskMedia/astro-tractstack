@@ -1,0 +1,30 @@
+---
+export const partial = true;
+import ServiceList from '@/components/commerce/ServiceList';
+import {
+  parseCodeHookBladeContext,
+  resolveCodeHookResources,
+} from '@/lib/codeHookHelper';
+import { getFeatureFlags } from '@/lib/featureFlags';
+
+const { tenantId, optionsStr, options } = parseCodeHookBladeContext(
+  Astro.url.searchParams,
+  Astro.locals
+);
+// With Bookings switched off the pane shows nothing.
+const { store, bookings } = await getFeatureFlags(tenantId);
+const resources = bookings
+  ? await resolveCodeHookResources(tenantId, optionsStr, 'service-list')
+  : [];
+---
+
+{
+  bookings && (
+    <ServiceList
+      options={options}
+      resources={resources}
+      features={{ store, bookings }}
+      client:visible
+    />
+  )
+}

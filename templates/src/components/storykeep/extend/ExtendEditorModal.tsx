@@ -19,6 +19,8 @@ export type FileHistorySlot = {
 export default function ExtendEditorModal({
   open,
   onClose,
+  canDelete,
+  onDelete,
   tabs,
   activeKey,
   preview,
@@ -36,6 +38,8 @@ export default function ExtendEditorModal({
 }: {
   open: boolean;
   onClose: () => void;
+  canDelete: (tab: EditorTab) => boolean;
+  onDelete: (tab: EditorTab) => void;
   tabs: EditorTab[];
   activeKey: string | null;
   preview: { path: string; size?: number; mtime?: string } | null;
@@ -91,6 +95,15 @@ export default function ExtendEditorModal({
                   : activeTab?.path || tabs[0]?.path || 'Editor'}
               </Dialog.Title>
               <div className="flex shrink-0 items-center gap-2">
+                {!showPreview && activeTab && canDelete(activeTab) ? (
+                  <button
+                    type="button"
+                    className="rounded bg-red-50 px-3 py-1.5 text-sm font-bold text-red-700 hover:bg-red-100"
+                    onClick={() => onDelete(activeTab)}
+                  >
+                    Delete
+                  </button>
+                ) : null}
                 {!showPreview && activeTab ? (
                   <button
                     type="button"

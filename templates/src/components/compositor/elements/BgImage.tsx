@@ -1,4 +1,5 @@
 import type { BgImageNode, ViewportKey } from '@/types/compositorTypes';
+import { backgroundSizeForObjectFit } from '@/utils/helpers';
 
 interface BgImageProps {
   payload: BgImageNode;
@@ -54,7 +55,7 @@ export const BgImage = ({ payload, viewportKey }: BgImageProps) => {
         className="absolute left-0 top-0 h-full w-full"
         style={{
           backgroundImage: `url(${imageSrc})`,
-          backgroundSize: payload.objectFit || 'cover',
+          backgroundSize: backgroundSizeForObjectFit(payload.objectFit),
           backgroundRepeat: 'no-repeat',
           backgroundPosition: 'center',
           zIndex: 0,
@@ -104,7 +105,7 @@ export const BgImage = ({ payload, viewportKey }: BgImageProps) => {
       className={`absolute left-0 top-0 h-full w-full ${buildResponsiveClass()}`}
       style={{
         backgroundImage: `url(${imageSrc})`,
-        backgroundSize: payload.objectFit || 'cover',
+        backgroundSize: backgroundSizeForObjectFit(payload.objectFit),
         backgroundRepeat: 'no-repeat',
         backgroundPosition: 'center',
         zIndex: 0,

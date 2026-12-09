@@ -12,6 +12,7 @@ import { getCtx } from '@/stores/nodes';
 import { classNames } from '@/utils/helpers';
 import type { ToolModeVal } from '@/types/compositorTypes';
 import { selectionStore, resetSelectionStore } from '@/stores/selection';
+import { describeSelection } from '@/utils/compositor/selectionRange';
 
 const storykeepToolModes = [
   {
@@ -48,6 +49,22 @@ const StoryKeepToolMode = ({ isContext }: StoryKeepToolModeProps) => {
   const hasPanes = useStore(ctx.hasPanes);
 
   const isSelectionActive = $selection.isActive;
+
+  // An action that cannot be completed on this selection is disabled, and
+  // its title says why.
+  const selected = describeSelection(
+    ctx.allNodes.get(),
+    ctx.parentNodes.get(),
+    $selection
+  );
+  const linkBlocked = selected.insideLink
+    ? 'This selection is inside a link'
+    : selected.containsLink
+      ? 'This selection already contains a link'
+      : null;
+  const carouselBlocked = selected.containsElement
+    ? 'A word carousel needs plain text'
+    : null;
 
   const className =
     'w-8 h-8 py-1 rounded-xl bg-white text-myblue hover:bg-mygreen/20 hover:text-black hover:rotate-3 cursor-pointer transition-all';
@@ -156,18 +173,20 @@ const StoryKeepToolMode = ({ isContext }: StoryKeepToolModeProps) => {
               <button
                 type="button"
                 onClick={handleLinkClick}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-700 shadow-sm hover:bg-blue-200"
+                disabled={linkBlocked !== null}
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-700 shadow-sm hover:bg-blue-200 disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="Create link"
-                title="Hyperlink"
+                title={linkBlocked ?? 'Hyperlink'}
               >
                 <LinkIcon className="h-5 w-5" />
               </button>
               <button
                 type="button"
                 onClick={handleCarouselClick}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-700 shadow-sm hover:bg-blue-200"
+                disabled={carouselBlocked !== null}
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-700 shadow-sm hover:bg-blue-200 disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="Create Word Carousel"
-                title="Word Carousel"
+                title={carouselBlocked ?? 'Word Carousel'}
               >
                 <ChatBubbleBottomCenterTextIcon className="h-5 w-5" />
               </button>

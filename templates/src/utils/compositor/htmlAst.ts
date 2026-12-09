@@ -4,6 +4,7 @@ import type {
   HtmlAstNode,
   EditableElementMetadata,
 } from '@/types/compositorTypes';
+import { sandboxTokenStore } from '@/stores/storykeep';
 
 const VERBOSE = false;
 
@@ -52,36 +53,40 @@ export async function htmlToHtmlAst(
 ): Promise<CreativePanePayload> {
   logger.group(`htmlToHtmlAst Trace:`);
   logger.log('Input HTML:', html);
-  let apiResult = {
-    css: '',
-    viewportCss: { xs: '', md: '', xl: '' },
-    classMap: {} as Record<string, string>,
-    ruleMap: {} as Record<string, string>,
-  };
-
+  // Only the /sandbox editor sets a sandbox token; it has no session, so the
+  // compile is allowed by the token, as callAaiAPI's relay is.
+  const sandboxToken = sandboxTokenStore.get();
+  let res: Response;
   try {
-    const res = await fetch('/api/css', {
+    res = await fetch('/api/css', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(sandboxToken && { 'X-Sandbox-Token': sandboxToken }),
+      },
       body: JSON.stringify({ html, css: userCss }),
     });
-
-    if (res.ok) {
-      const data = await res.json();
-      if (data.success) {
-        apiResult = {
-          css: data.css,
-          viewportCss: data.viewportCss,
-          classMap: data.classMap,
-          ruleMap: data.ruleMap,
-        };
-      }
-    } else {
-      logger.error('CSS API Error:', res.status, res.statusText);
-    }
   } catch (e) {
-    logger.error('Tailwind API Fetch Failed', e);
+    throw new Error(
+      `Could not compile the styles: ${e instanceof Error ? e.message : String(e)}`
+    );
   }
+
+  // A failed compile is an error for the caller: a pane stored without its
+  // CSS would lose all styling. Only a compiled answer says success; the body
+  // of a refusal may not be JSON (a proxy).
+  const data = await res.json().catch(() => null);
+  if (!data?.success) {
+    throw new Error(
+      `Could not compile the styles: ${data?.error || `HTTP ${res.status}`}`
+    );
+  }
+  const apiResult = {
+    css: data.css as string,
+    viewportCss: data.viewportCss as { xs: string; md: string; xl: string },
+    classMap: data.classMap as Record<string, string>,
+    ruleMap: data.ruleMap as Record<string, string>,
+  };
 
   // Initialize the registry with the maps provided by the server
   const styleRegistry = new StyleRegistry(
@@ -175,11 +180,18 @@ export function extractTextFromAst(tree: HtmlAstNode[]): string {
     .trim();
 }
 
+// The tree holds decoded values (they come from the DOM), so they are escaped
+// here and nowhere else; attributes are written in double quotes.
+const escapeText = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escapeAttribute = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
 /**
  * Serializes the AST back to a raw HTML string to feed the pipeline.
  * Preserves data-ast-id to maintain node identity during regeneration.
  */
-function serializeAstToHtml(nodes: HtmlAstNode[]): string {
+export function serializeAstToHtml(nodes: HtmlAstNode[]): string {
   const voidTags = new Set([
     'area',
     'base',
@@ -199,14 +211,14 @@ function serializeAstToHtml(nodes: HtmlAstNode[]): string {
 
   return nodes
     .map((node) => {
-      if (node.tag === 'text') return node.text || '';
+      if (node.tag === 'text') return escapeText(node.text || '');
 
       const attrs = Object.entries(node.attrs || {})
-        .map(([key, value]) => `${key}="${value}"`)
+        .map(([key, value]) => `${key}="${escapeAttribute(value)}"`)
         .join(' ');
 
       // Crucial: Inject the ID back so the pipeline re-claims it
-      const idAttr = node.id ? `data-ast-id="${node.id}"` : '';
+      const idAttr = node.id ? `data-ast-id="${escapeAttribute(node.id)}"` : '';
       const space = attrs || idAttr ? ' ' : '';
       const combinedAttrs = [idAttr, attrs].filter(Boolean).join(' ');
 
@@ -570,7 +582,7 @@ export async function regenerateCreativePane(
         delete targetNode.attrs.srcset;
       }
     }
-    if (updates.alt) {
+    if (updates.alt !== undefined) {
       targetNode.attrs.alt = updates.alt;
     }
     if (updates.href && updates.tagName === 'a') {
@@ -637,17 +649,27 @@ export async function regenerateCreativePane(
   return newPayload;
 }
 
+/**
+ * Uploads every pending base64 image of a creative pane and puts the uploaded file
+ * in its place. A failed image does not stop the others: the result holds the pane
+ * with every image that did upload, plus the elements that failed, so the caller can
+ * keep the uploads and fail the save (a retry then uploads only the rest).
+ */
 export async function scanAndReplaceBase64(
   payload: CreativePanePayload,
   uploadFn: (
     base64: string
   ) => Promise<{ fileId: string; src: string; srcSet?: string }>
-): Promise<CreativePanePayload> {
+): Promise<{
+  payload: CreativePanePayload;
+  failed: { elementId: string; message: string }[];
+}> {
   logger.group('scanAndReplaceBase64');
   let currentPayload = JSON.parse(
     JSON.stringify(payload)
   ) as CreativePanePayload;
   const elements = currentPayload.editableElements || {};
+  const failed: { elementId: string; message: string }[] = [];
   let modifiedCount = 0;
 
   for (const [astId, meta] of Object.entries(elements)) {
@@ -678,13 +700,19 @@ export async function scanAndReplaceBase64(
         modifiedCount++;
       } catch (err) {
         logger.error(`[Base64] Failed to upload asset for ${astId}`, err);
+        failed.push({
+          elementId: astId,
+          message: err instanceof Error ? err.message : String(err),
+        });
       }
     }
   }
 
-  logger.log(`Scan complete. Modified ${modifiedCount} elements.`);
+  logger.log(
+    `Scan complete. Modified ${modifiedCount} elements, ${failed.length} failed.`
+  );
   logger.groupEnd();
-  return currentPayload;
+  return { payload: currentPayload, failed };
 }
 
 export function extractFileIdsFromAst(payload: CreativePanePayload): string[] {
@@ -704,86 +732,6 @@ export function extractFileIdsFromAst(payload: CreativePanePayload): string[] {
     logger.groupEnd();
   }
   return results;
-}
-
-/**
- * Simple Markdown to HTML converter.
- * Handles:
- * - Headers (## through ######)
- * - Unordered lists (- item)
- * - Bold (**text**)
- * - Italic (*text*)
- * - Links ([text](url))
- * - Paragraphs (everything else)
- */
-export function markdownToHtml(markdown: string): string {
-  const lines = markdown.split('\n');
-  let html = '';
-  let inList = false;
-
-  const parseInline = (text: string): string => {
-    return (
-      text
-        // Bold: **text**
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        // Italic: *text*
-        .replace(/\*(.*?)\*/g, '<em>$1</em>')
-        // Link: [text](url)
-        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
-    );
-  };
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-
-    // Skip empty lines, but close list if open
-    if (!trimmed) {
-      if (inList) {
-        html += '</ul>';
-        inList = false;
-      }
-      continue;
-    }
-
-    // Headers (## to ######) - Note: Ignoring # (h1) as per standard rules
-    const headerMatch = trimmed.match(/^(#{2,6})\s+(.*)$/);
-    if (headerMatch) {
-      if (inList) {
-        html += '</ul>';
-        inList = false;
-      }
-      const level = headerMatch[1].length;
-      const content = parseInline(headerMatch[2]);
-      html += `<h${level}>${content}</h${level}>`;
-      continue;
-    }
-
-    // Unordered Lists (- item)
-    const listMatch = trimmed.match(/^-\s+(.*)$/);
-    if (listMatch) {
-      if (!inList) {
-        html += '<ul>';
-        inList = true;
-      }
-      const content = parseInline(listMatch[1]);
-      html += `<li>${content}</li>`;
-      continue;
-    }
-
-    // Paragraphs (default block)
-    if (inList) {
-      html += '</ul>';
-      inList = false;
-    }
-    html += `<p>${parseInline(trimmed)}</p>`;
-  }
-
-  // Close any remaining open list
-  if (inList) {
-    html += '</ul>';
-  }
-
-  return html;
 }
 
 /**

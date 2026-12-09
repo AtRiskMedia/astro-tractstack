@@ -1,11 +1,10 @@
 ---
 import { ulid } from 'ulid';
-import { createHmac } from 'node:crypto';
 import Layout from '@/layouts/Layout.astro';
 import Header from '@/components/Header.astro';
 import { getFullContentMap } from '@/stores/analytics';
 import { getBrandConfig } from '@/utils/api/brandConfig';
-import { availableCodeHookIds } from '@/custom/codehooks';
+import { codeHookBladeIds } from '@/lib/codeHookBlades';
 import { offeredCodeHooks } from '@/constants/codehooks';
 import StoryKeepHeader from '@/components/edit/Header';
 import StoryKeepToolBar from '@/components/edit/ToolBar';
@@ -13,8 +12,15 @@ import StoryKeepToolMode from '@/components/edit/ToolMode';
 import SettingsPanel from '@/components/edit/SettingsPanel';
 import { Compositor } from '@/components/compositor/Compositor';
 import { preHealthCheck } from '@/utils/backend';
+import {
+  SANDBOX_SID_COOKIE,
+  mintSandboxToken,
+  sandboxSecret,
+  sandboxSid,
+} from '@/utils/sandboxToken';
 
-if (!import.meta.env.PRIVATE_SANDBOX_SECRET) {
+const secret = sandboxSecret();
+if (!secret) {
   return Astro.redirect('/');
 }
 
@@ -27,7 +33,7 @@ if (healthCheckRedirect !== undefined) {
 }
 
 const brandConfig = await getBrandConfig(tenantId);
-const availableCodeHooks = offeredCodeHooks(availableCodeHookIds, brandConfig);
+const availableCodeHooks = offeredCodeHooks(codeHookBladeIds, brandConfig);
 const emptyStoryFragment = {
   id: ulid(),
   nodeType: 'StoryFragment' as const,
@@ -49,11 +55,18 @@ for (const [key, value] of Astro.url.searchParams) {
   urlParams[key] = value === '' ? true : value;
 }
 
-const timestamp = Date.now().toString();
-const signature = createHmac('sha256', import.meta.env.PRIVATE_SANDBOX_SECRET)
-  .update(timestamp)
-  .digest('hex');
-const sandboxToken = `${timestamp}.${signature}`;
+// The token works only with this browser's sandbox cookie. A second tab keeps
+// the cookie the first one was given.
+const existingSid = Astro.cookies.get(SANDBOX_SID_COOKIE)?.value;
+const sid = sandboxSid(existingSid);
+if (sid !== existingSid) {
+  Astro.cookies.set(SANDBOX_SID_COOKIE, sid, {
+    httpOnly: true,
+    sameSite: 'strict',
+    path: '/',
+  });
+}
+const sandboxToken = mintSandboxToken(secret, sid, Date.now());
 ---
 
 <Layout
@@ -82,6 +95,7 @@ const sandboxToken = `${timestamp}.${signature}`;
     <StoryKeepHeader
       slug="sandbox"
       isContext={false}
+      username=""
       isSandboxMode={true}
       client:only="react"
     />

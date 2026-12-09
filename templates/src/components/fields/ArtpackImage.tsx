@@ -10,7 +10,7 @@ import ChevronUpDownIcon from '@heroicons/react/24/outline/ChevronUpDownIcon';
 import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import { getCtx } from '@/stores/nodes';
 import { hasArtpacksStore, settingsPanelStore } from '@/stores/storykeep';
-import { cloneDeep } from '@/utils/helpers';
+import { cloneDeep, backgroundSizeForObjectFit } from '@/utils/helpers';
 import type { ArtpackImageNode, PaneNode } from '@/types/compositorTypes';
 
 export interface ArtpackImageProps {
@@ -114,17 +114,6 @@ const ArtpackImage = ({ paneId, onUpdate }: ArtpackImageProps) => {
     ].join(', ');
   };
 
-  const deleteExistingBgNodes = () => {
-    const childNodes = ctx.getChildNodeIDs(paneNode.id);
-    const bgNodes = childNodes
-      .map((id) => allNodes.get(id))
-      .filter((node) => node?.nodeType === 'BgPane');
-
-    bgNodes.forEach((node) => {
-      if (node) ctx.deleteNode(node.id);
-    });
-  };
-
   const handleSelectArtpackImage = (collection: string, image: string) => {
     const src = `/artpacks/${collection}/${image}_1920px.webp`;
     const srcSet = buildImageSrcSet(collection, image);
@@ -132,8 +121,6 @@ const ArtpackImage = ({ paneId, onUpdate }: ArtpackImageProps) => {
     setSelectedCollection(collection);
     setSelectedImage(image);
     setPreviewUrl(`/artpacks/${collection}/${image}_1080px.webp`);
-
-    deleteExistingBgNodes();
 
     const artNodeId = ulid();
     const updatedArtNode: ArtpackImageNode = {
@@ -150,9 +137,7 @@ const ArtpackImage = ({ paneId, onUpdate }: ArtpackImageProps) => {
       position: artpackNode?.position || 'background',
       size: artpackNode?.size || 'equal',
     };
-    ctx.addNode(updatedArtNode);
-    const updatedPaneNode = cloneDeep(paneNode);
-    ctx.modifyNodes([updatedPaneNode]);
+    ctx.replaceBackground(paneId, updatedArtNode);
     setArtpackNode(updatedArtNode);
     setIsModalOpen(false);
     const currentSignal = settingsPanelStore.get();
@@ -259,7 +244,7 @@ const ArtpackImage = ({ paneId, onUpdate }: ArtpackImageProps) => {
               className="h-full w-full"
               style={{
                 backgroundImage: `url(${previewUrl})`,
-                backgroundSize: objectFit,
+                backgroundSize: backgroundSizeForObjectFit(objectFit),
                 backgroundRepeat: 'no-repeat',
                 backgroundPosition: 'center',
               }}

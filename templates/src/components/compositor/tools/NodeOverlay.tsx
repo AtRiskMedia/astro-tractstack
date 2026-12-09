@@ -101,9 +101,15 @@ export const NodeOverlay = ({
     initToolDragListeners();
   };
 
+  // While a button is dragged out of Add Elements, the zones follow the
+  // element being dragged, not the one selected in the toolbar.
+  const insertTagName =
+    dragStore.isDragging && dragStore.dragType === 'insert' && dragStore.payload
+      ? dragStore.payload
+      : toolAddMode || 'p';
   const canInsert =
     toolMode === 'insert'
-      ? ctx.allowInsert(nodeId, toolAddMode || 'p')
+      ? ctx.allowInsert(nodeId, insertTagName)
       : { allowInsertBefore: false, allowInsertAfter: false };
 
   const isReorderMode = toolMode === 'reorder';
@@ -117,6 +123,12 @@ export const NodeOverlay = ({
   const activeLocation = isDragTarget
     ? dragStore.activeDropZone?.location
     : null;
+
+  // In Reorder a zone is tinted only as the drop zone the drag has accepted,
+  // never by the pointer alone: a refused target shows nothing.
+  const zoneHoverClass = isReorderMode
+    ? ''
+    : 'hover:bg-blue-500 hover:bg-opacity-10';
 
   const iconSrc = getIconForTag(node.tagName);
 
@@ -195,7 +207,7 @@ export const NodeOverlay = ({
               'flex-1 transition-colors duration-200',
               activeLocation === 'before'
                 ? 'bg-blue-500 bg-opacity-10'
-                : 'hover:bg-blue-500 hover:bg-opacity-10',
+                : zoneHoverClass,
               canInsert.allowInsertBefore || isReorderMode
                 ? 'cursor-pointer'
                 : 'cursor-not-allowed opacity-0'
@@ -225,7 +237,7 @@ export const NodeOverlay = ({
               'flex-1 transition-colors duration-200',
               activeLocation === 'after'
                 ? 'bg-blue-500 bg-opacity-10'
-                : 'hover:bg-blue-500 hover:bg-opacity-10',
+                : zoneHoverClass,
               canInsert.allowInsertAfter || isReorderMode
                 ? 'cursor-pointer'
                 : 'cursor-not-allowed opacity-0'

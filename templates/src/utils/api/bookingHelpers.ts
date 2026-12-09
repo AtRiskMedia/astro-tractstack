@@ -1,20 +1,6 @@
-import { customerDetails } from '@/stores/shopify';
+import { customerDetails } from '@/stores/commerce';
 
 export const bookingHelpers = {
-  /**
-   * Checks if a user profile already exists for a given email via the BFF.
-   */
-  lookupLead: async (email: string) => {
-    const response = await fetch('/api/auth/lookup-lead', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ email }),
-    });
-    return await response.json();
-  },
-
   /**
    * Asks backend for availability slots
    */
@@ -31,57 +17,66 @@ export const bookingHelpers = {
 
   /**
    * Places a temporary hold on a specific slot for the manifest of services and pickup products.
+   * The lead's profile token proves the leadId; httpStatus is 401 or 403 when it is
+   * missing, expired or another lead's. The server sets the end from the booked services
+   * and returns startTime and endTime.
    */
   holdSlot: async (
     traceId: string,
     startTime: string,
-    endTime: string,
     resourceIds: string[],
     appointmentMode: 'IN_PERSON' | 'REMOTE'
   ) => {
     const details = customerDetails.get();
+    const profileToken = localStorage.getItem('tractstack_profile_token');
 
     const response = await fetch('/api/booking/hold', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...(profileToken && { Authorization: `Bearer ${profileToken}` }),
       },
       body: JSON.stringify({
         traceId,
         leadId: details.leadId,
         resourceIds,
         startTime,
-        endTime,
         appointmentMode,
       }),
     });
-    return await response.json();
+    const data = await response.json();
+    return { ...data, httpStatus: response.status };
   },
 
   /**
-   * Releases a temporary hold, typically used when a user abandons checkout.
+   * Releases a temporary hold, typically used when a user abandons checkout. The hold's
+   * secret, returned by holdSlot, proves the caller made it. httpStatus is 409 when the
+   * hold went to Shopify checkout: it now belongs to the checkout, so the caller drops
+   * its trace id and secret without an error.
    */
-  releaseHold: async (traceId: string) => {
+  releaseHold: async (traceId: string, holdSecret: string) => {
     const response = await fetch('/api/booking/release', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ traceId }),
+      body: JSON.stringify({ traceId, holdSecret }),
     });
-    return await response.json();
+    const data = await response.json();
+    return { ...data, httpStatus: response.status };
   },
 
   /**
-   * Confirms a pending hold, finalizing the booking for free services.
+   * Confirms a pending hold, finalizing the booking for free services. The hold's
+   * secret proves the caller made it.
    */
-  confirmBooking: async (traceId: string) => {
+  confirmBooking: async (traceId: string, holdSecret: string) => {
     const response = await fetch('/api/booking/confirm', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ traceId }),
+      body: JSON.stringify({ traceId, holdSecret }),
     });
     return await response.json();
   },

@@ -10,7 +10,7 @@ import {
   getCurrentUser,
 } from '@/utils/auth';
 import { getFullContentMap } from '@/stores/analytics';
-import { getBrandConfig } from '@/utils/api/brandConfig';
+import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { preHealthCheck } from '@/utils/backend';
 
 const tenantId =
@@ -39,7 +39,10 @@ const currentSub = currentUser?.sub || '';
 const userIsAuthenticated = isAuthenticated(Astro);
 const role = userIsAdmin ? `admin` : userIsAuthenticated ? `editor` : null;
 
-const brandConfig = await getBrandConfig(tenantId);
+const brandConfig = await loadStoryKeepBrandConfig(Astro, tenantId);
+if (brandConfig instanceof Response) {
+  return brandConfig;
+}
 const initializing = !brandConfig.SITE_INIT;
 
 // Redirect to branding page during initial setup

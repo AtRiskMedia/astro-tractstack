@@ -595,3 +595,10 @@ export function getResourceImage(
     srcSet: '',
   };
 }
+
+// The CSS background-size for an image's "Object Fit" choice: "fill" is not a
+// background size, so it stretches to both edges.
+export function backgroundSizeForObjectFit(objectFit?: string): string {
+  if (objectFit === 'fill') return '100% 100%';
+  return objectFit || 'cover';
+}

@@ -60,7 +60,9 @@ const StyleElementRemovePanel = ({
     const allNodes = ctx.allNodes.get();
 
     // Get mutable copies of both nodes
-    const elementNode = allNodes.get(node.id) as FlatNode;
+    const liveElementNode = allNodes.get(node.id) as FlatNode;
+    if (!liveElementNode) return;
+    const elementNode = cloneDeep(liveElementNode);
     const markdownNode = cloneDeep(
       allNodes.get(parentNode.id) as MarkdownPaneFragmentNode
     );

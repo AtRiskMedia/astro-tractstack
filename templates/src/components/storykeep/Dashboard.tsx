@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getBrandConfig } from '@/utils/api/brandConfig';
+import { getFullBrandConfig } from '@/utils/api/brandConfig';
 import { classNames } from '@/utils/helpers';
 import Wizard from './widgets/Wizard';
 import type { FullContentMapItem, BrandConfig } from '@/types/tractstack';
@@ -66,7 +66,9 @@ export default function StoryKeepDashboard({
           name: 'Branding',
           current: activeTab === 'branding',
         },
-        ...(role === 'admin' || role === 'editor'
+        // Extend belongs to single-tenant installs, where the site owns its server.
+        ...((role === 'admin' || role === 'editor') &&
+        import.meta.env.PUBLIC_ENABLE_MULTI_TENANT !== 'true'
           ? [
               {
                 id: 'extend',
@@ -139,7 +141,7 @@ export default function StoryKeepDashboard({
     // Only fetch if no external brandConfig provided and we don't have internal config
     if (!brandConfig && !internalBrandConfig && !loading) {
       setLoading(true);
-      getBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default')
+      getFullBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default')
         .then((config) => {
           setInternalBrandConfig(config);
           // If we have a callback, also notify parent

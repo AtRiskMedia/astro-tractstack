@@ -1,8 +1,9 @@
 ---
 import { getBrandConfig } from '@/utils/api/brandConfig';
+import { safeLocalPath } from '@/utils/safeUrl';
 
-const originalUrl = Astro.url.searchParams.get('from') || '/';
-const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+const originalUrl = safeLocalPath(Astro.url.searchParams.get('from'), '/');
+const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
 const brandConfig = await getBrandConfig(tenantId);

@@ -15,15 +15,14 @@ export const POST: APIRoute = async ({ cookies, url, locals }) => {
       sameSite: 'lax',
     };
 
-    cookies.delete('admin_auth', cookieOptions);
-    cookies.delete('editor_auth', cookieOptions);
+    cookies.delete(`admin_auth_${tenantId}`, cookieOptions);
+    cookies.delete(`editor_auth_${tenantId}`, cookieOptions);
 
     const responseHeaders = new Headers({
       'Content-Type': 'application/json',
     });
 
-    const backendUrl =
-      import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+    const backendUrl = import.meta.env.PUBLIC_GO_BACKEND;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);

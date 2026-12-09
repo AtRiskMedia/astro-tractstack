@@ -1,10 +1,16 @@
 ---
 import Layout from '@/layouts/Layout.astro';
-import CartReset from '@/components/shopify/CartReset';
+import CartReset from '@/components/commerce/CartReset';
 import { getBrandConfig } from '@/utils/api/brandConfig';
+import { preHealthCheck } from '@/utils/backend';
 
 const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
+
+const healthCheckRedirect = await preHealthCheck(tenantId);
+if (healthCheckRedirect !== undefined) {
+  return healthCheckRedirect;
+}
 
 const brandConfig = await getBrandConfig(tenantId);
 if (!brandConfig.FEATURE_STORE && !brandConfig.FEATURE_BOOKINGS) {

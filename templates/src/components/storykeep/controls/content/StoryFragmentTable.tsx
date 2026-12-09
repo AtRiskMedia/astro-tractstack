@@ -7,7 +7,7 @@ import {
   orphanAnalysisStore,
   loadOrphanAnalysis,
 } from '@/stores/orphanAnalysis';
-import { TractStackAPI } from '@/utils/api';
+import { TractStackAPI, apiErrorMessage } from '@/utils/api';
 import UsageCell from '../UsageCell';
 import type { FullContentMapItem } from '@/types/tractstack';
 
@@ -142,15 +142,16 @@ const StoryFragmentTable = ({
       const api = new TractStackAPI(
         window.TRACTSTACK_CONFIG?.tenantId || 'default'
       );
-      await api.request(`/api/v1/nodes/storyfragments/${id}`, {
+      const response = await api.request(`/api/v1/nodes/storyfragments/${id}`, {
         method: 'DELETE',
       });
+      if (!response.success) {
+        alert(apiErrorMessage(response, 'Failed to delete story fragment'));
+        return;
+      }
 
       // Reload the page to refresh the data
       window.location.reload();
-    } catch (error) {
-      console.error('Delete failed:', error);
-      alert('Failed to delete story fragment. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -193,7 +194,10 @@ const StoryFragmentTable = ({
           type="text"
           placeholder="Search story fragments..."
           value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setCurrentPage(1);
+          }}
           className="w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-cyan-700 focus:ring-cyan-700"
         />
       </div>

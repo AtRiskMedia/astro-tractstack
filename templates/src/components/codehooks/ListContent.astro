@@ -66,6 +66,16 @@ const sortedStories = [...filteredStories].sort((a, b) => {
 // The initial display
 const initialStories = sortedStories.slice(0, pageSize);
 const totalPages = Math.ceil(sortedStories.length / pageSize);
+
+// What the pagination script gets: only the fields it shows.
+const clientStories = sortedStories.map((story) => ({
+  title: story.title,
+  description: story.description,
+  topics: (story.topics || []).slice(0, 3),
+  href: `/${story.slug}`,
+  thumbSrc: story.thumbSrc,
+  thumbSrcSet: story.thumbSrcSet,
+}));
 ---
 
 <div
@@ -237,7 +247,7 @@ const totalPages = Math.ceil(sortedStories.length / pageSize);
 <script
   is:inline
   define:vars={{
-    sortedStories,
+    sortedStories: clientStories,
     pageSize,
   }}
 >
@@ -251,36 +261,66 @@ const totalPages = Math.ceil(sortedStories.length / pageSize);
   const nextPageBtn = document.getElementById('next-page');
 
   // === DOM UPDATING ===
+  // Every story field is editor-written text: it goes in as text or as an
+  // attribute value, never as markup.
   function createStoryItem(story) {
-    const imageHtml = story.thumbSrc
-      ? `<img src="${story.thumbSrc}" srcset="${story.thumbSrcSet || ''}" alt="${story.title}" style="aspect-ratio: 1200 / 630;" class="w-36 flex-shrink-0 rounded-md md:w-48 xl:w-72">`
-      : '';
-    const descriptionHtml = story.description
-      ? `<p class="text-sm text-gray-800 line-clamp-2">${story.description}</p>`
-      : '';
-    const topicsHtml =
-      story.topics && story.topics.length > 0
-        ? `<div class="mt-4 flex flex-wrap gap-1">${story.topics
-            .slice(0, 3)
-            .map(
-              (topic) =>
-                `<span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-800">${topic}</span>`
-            )
-            .join('')}</div>`
-        : '';
+    const link = document.createElement('a');
+    link.setAttribute('href', story.href);
+    link.className = 'group block';
 
-    return `
-      <a href="/${story.slug}" class="group block">
-        <div class="flex items-start space-x-4 rounded-md p-2 group-hover:bg-slate-200/20">
-          ${imageHtml}
-          <div class="flex-1">
-            <h3 class="text-lg font-bold text-black transition-colors group-hover:text-gray-900">${story.title}</h3>
-            ${descriptionHtml}
-            ${topicsHtml}
-          </div>
-        </div>
-      </a>
-    `;
+    const row = document.createElement('div');
+    row.className =
+      'flex items-start space-x-4 rounded-md p-2 group-hover:bg-slate-200/20';
+
+    if (story.thumbSrc) {
+      const image = document.createElement('img');
+      image.setAttribute('src', story.thumbSrc);
+      image.setAttribute('srcset', story.thumbSrcSet || '');
+      image.setAttribute('alt', story.title);
+      image.style.aspectRatio = '1200 / 630';
+      image.className = 'w-36 flex-shrink-0 rounded-md md:w-48 xl:w-72';
+      row.appendChild(image);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'flex-1';
+
+    const heading = document.createElement('h3');
+    heading.className =
+      'text-lg font-bold text-black transition-colors group-hover:text-gray-900';
+    heading.textContent = story.title;
+    body.appendChild(heading);
+
+    if (story.description) {
+      const description = document.createElement('p');
+      description.className = 'text-sm text-gray-800 line-clamp-2';
+      description.textContent = story.description;
+      body.appendChild(description);
+    }
+
+    if (story.topics.length > 0) {
+      const topics = document.createElement('div');
+      topics.className = 'mt-4 flex flex-wrap gap-1';
+      story.topics.forEach((topic) => {
+        const badge = document.createElement('span');
+        badge.className =
+          'inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-800';
+        badge.textContent = topic;
+        topics.appendChild(badge);
+      });
+      body.appendChild(topics);
+    }
+
+    row.appendChild(body);
+    link.appendChild(row);
+    return link;
+  }
+
+  function createColumn(stories) {
+    const column = document.createElement('div');
+    column.className = 'space-y-6 md:w-1/2';
+    column.replaceChildren(...stories.map(createStoryItem));
+    return column;
   }
 
   function updateDisplayedContent() {
@@ -290,16 +330,16 @@ const totalPages = Math.ceil(sortedStories.length / pageSize);
     const pageData = sortedStories.slice(startIdx, endIdx);
 
     if (mobileContainer)
-      mobileContainer.innerHTML = pageData.map(createStoryItem).join('');
+      mobileContainer.replaceChildren(...pageData.map(createStoryItem));
 
     if (desktopContainer) {
       const midpoint = Math.ceil(pageData.length / 2);
       const leftCol = pageData.slice(0, midpoint);
       const rightCol = pageData.slice(midpoint);
-      desktopContainer.innerHTML = `
-          <div class="space-y-6 md:w-1/2">${leftCol.map(createStoryItem).join('')}</div>
-          <div class="space-y-6 md:w-1/2">${rightCol.map(createStoryItem).join('')}</div>
-        `;
+      desktopContainer.replaceChildren(
+        createColumn(leftCol),
+        createColumn(rightCol)
+      );
     }
 
     // Update pagination state

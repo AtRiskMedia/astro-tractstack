@@ -8,7 +8,7 @@ import NumberInput from '@/components/form/NumberInput';
 import EnumSelect from '@/components/form/EnumSelect';
 import UnsavedChangesBar from '@/components/form/UnsavedChangesBar';
 import {
-  getBrandConfig,
+  getFullBrandConfig,
   saveBrandConfigWithStateUpdate,
 } from '@/utils/api/brandConfig';
 import { convertToLocalState } from '@/utils/api/brandHelpers';
@@ -401,7 +401,7 @@ const KnownResourceForm = ({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    getBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default')
+    getFullBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default')
       .then(setBrandConfig)
       .catch((err) => {
         console.error('Failed to load brand configuration:', err);

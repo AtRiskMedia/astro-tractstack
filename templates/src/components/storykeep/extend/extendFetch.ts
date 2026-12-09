@@ -1,7 +1,4 @@
-export type ExtendFetchOptions = RequestInit & {
-  /** SysOp bearer for multi source calls; never replaces X-Tenant-ID. */
-  sysopToken?: string | null;
-};
+export type ExtendFetchOptions = RequestInit;
 
 function tenantId(): string | null {
   if (typeof window === 'undefined') return null;
@@ -32,14 +29,11 @@ export async function extendFetch(
   }
   const base = goBackend().replace(/\/$/, '');
   const url = `${base}${path.startsWith('/') ? path : `/${path}`}`;
-  const { sysopToken, headers: extra, ...rest } = options;
+  const { headers: extra, ...rest } = options;
   const headers: Record<string, string> = {
     'X-Tenant-ID': tid,
     ...(extra as Record<string, string>),
   };
-  if (sysopToken) {
-    headers['Authorization'] = `Bearer ${sysopToken}`;
-  }
   if (
     rest.body &&
     typeof rest.body === 'string' &&
@@ -53,8 +47,4 @@ export async function extendFetch(
     credentials: 'include',
     headers,
   });
-}
-
-export function getTenantId(): string | null {
-  return tenantId();
 }

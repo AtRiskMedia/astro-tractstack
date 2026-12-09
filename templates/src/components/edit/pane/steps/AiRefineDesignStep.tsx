@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRevealOnChange } from '@/hooks/useRevealOnChange';
 import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
 import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
@@ -6,6 +7,7 @@ import ArrowPathRoundedSquareIcon from '@heroicons/react/24/outline/ArrowPathRou
 import prompts from '@/constants/prompts.json';
 import { htmlToHtmlAst, cleanHtml } from '@/utils/compositor/htmlAst';
 import { callAaiAPI } from '@/utils/compositor/aiGeneration';
+import { sandboxTokenStore } from '@/stores/storykeep';
 import type { TemplatePane } from '@/types/compositorTypes';
 
 interface AiRefineDesignStepProps {
@@ -92,26 +94,41 @@ export const AiRefineDesignStep = ({
         import.meta.env.PUBLIC_TENANTID ||
         'default';
 
-      const goBackend =
-        import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+      const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
       // 4. Send AST to backend to get SAFE/Sanitized HTML for preview
-      const response = await fetch(
-        `${goBackend}/api/v1/fragments/ast-preview`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Tenant-ID': tenantId,
-          },
-          body: JSON.stringify({
-            id: 'temp-refine-preview',
-            title: 'Refine Preview',
-            tree: htmlAst.tree,
-            simulateFrontend: true,
-          }),
-        }
-      );
+      // Only the /sandbox editor sets a sandbox token; it has no session, so its
+      // previews go through the sandbox proxy, as callAaiAPI does.
+      const sandboxToken = sandboxTokenStore.get();
+      const previewBody = {
+        id: 'temp-refine-preview',
+        title: 'Refine Preview',
+        tree: htmlAst.tree,
+        simulateFrontend: true,
+      };
+      const response = sandboxToken
+        ? await fetch(`/api/sandbox`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Tenant-ID': tenantId,
+              'X-Sandbox-Token': sandboxToken,
+            },
+            credentials: 'include',
+            body: JSON.stringify({
+              action: 'ast-preview',
+              payload: previewBody,
+            }),
+          })
+        : await fetch(`${goBackend}/api/v1/fragments/ast-preview`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Tenant-ID': tenantId,
+            },
+            credentials: 'include',
+            body: JSON.stringify(previewBody),
+          });
 
       if (!response.ok) {
         const text = await response.text();
@@ -154,9 +171,17 @@ export const AiRefineDesignStep = ({
     setPreviewHtml('');
   };
 
+  // The form, the wait and the preview replace one another.
+  const viewRef = useRevealOnChange<HTMLDivElement>(
+    `${isGenerating}:${reviewMode && !!previewHtml}`
+  );
+
   if (isGenerating) {
     return (
-      <div className="flex min-h-96 flex-col items-center justify-center space-y-4 p-8">
+      <div
+        ref={viewRef}
+        className="flex min-h-96 flex-col items-center justify-center space-y-4 p-8"
+      >
         <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-cyan-600"></div>
         <div className="text-center">
           <p className="font-bold text-gray-900">
@@ -172,7 +197,7 @@ export const AiRefineDesignStep = ({
 
   if (reviewMode && previewHtml) {
     return (
-      <div className="relative flex h-full flex-col">
+      <div ref={viewRef} className="relative flex h-full flex-col">
         <div className="absolute right-4 top-4 z-50 flex gap-2">
           <button
             onClick={handleCancel}
@@ -211,7 +236,7 @@ export const AiRefineDesignStep = ({
   }
 
   return (
-    <div className="space-y-6 p-4">
+    <div ref={viewRef} className="space-y-6 p-4">
       <div className="text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-purple-50">
           <SparklesIcon

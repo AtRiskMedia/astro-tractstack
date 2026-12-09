@@ -8,6 +8,28 @@ export interface APIResponse<T = any> {
   data?: T;
   error?: string;
   message?: string;
+  // The HTTP status, when the server answered.
+  status?: number;
+  // What still uses the item, when a delete was refused as in use (409).
+  usedBy?: UsageRef[];
+}
+
+export interface UsageRef {
+  id: string;
+  title: string;
+}
+
+// The text to show for a failed request: the server's error, followed by the titles of
+// whatever still uses the item when the server listed them.
+export function apiErrorMessage(
+  response: APIResponse,
+  fallback: string
+): string {
+  const message = response.error || fallback;
+  if (!response.usedBy || response.usedBy.length === 0) {
+    return message;
+  }
+  return `${message} by:\n${response.usedBy.map((user) => user.title).join('\n')}`;
 }
 
 export interface TractStackEvent {
@@ -21,7 +43,7 @@ export interface TractStackEvent {
 
 function getConfig() {
   return {
-    goBackend: import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080',
+    goBackend: import.meta.env.PUBLIC_GO_BACKEND,
   };
 }
 
@@ -80,6 +102,8 @@ export class TractStackAPI {
           success: false,
           error: data.error || `HTTP ${response.status}`,
           data: data.data,
+          status: response.status,
+          usedBy: data.usedBy,
         };
       }
 
@@ -87,6 +111,7 @@ export class TractStackAPI {
         success: true,
         data: data.data || data,
         message: data.message,
+        status: response.status,
       };
     } catch (error) {
       return {

@@ -127,6 +127,17 @@ export default function ShopifyDashboard({}) {
             alert={(salesMetrics?.orphanOrdersMonth || 0) > 0}
           />
         </div>
+        {salesMetrics?.byCurrency && salesMetrics.byCurrency.length > 0 && (
+          <p className="text-sm text-gray-600">
+            Not included above, in other currencies:{' '}
+            {salesMetrics.byCurrency
+              .map(
+                (c) =>
+                  `${c.paidOrderTotalMonth} ${c.currencyCode} this month (year: ${c.paidOrderTotalYear}, all time: ${c.paidOrderTotalAllTime})`
+              )
+              .join(' · ')}
+          </p>
+        )}
       </section>
 
       <section className="space-y-4">

@@ -3,6 +3,7 @@ import Layout from '@/layouts/Layout.astro';
 import { ProfileSwitch } from '@/components/profile/ProfileSwitch';
 import { ProfileConsent } from '@/components/profile/ProfileConsent';
 import { preHealthCheck } from '@/utils/backend';
+import { getBrandConfig } from '@/utils/api/brandConfig';
 
 const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
@@ -11,6 +12,10 @@ const healthCheckRedirect = await preHealthCheck(tenantId);
 if (healthCheckRedirect !== undefined) {
   return healthCheckRedirect;
 }
+
+// The codeword can be reset by email only where Resend is connected.
+const brandConfig = await getBrandConfig(tenantId);
+const hasResend = brandConfig?.HAS_RESEND === true;
 
 const config = {
   title: 'Configure your Session',
@@ -68,7 +73,7 @@ const config = {
 
           <!-- Profile Switch Component -->
           <div class="pt-6">
-            <ProfileSwitch client:load />
+            <ProfileSwitch hasResend={hasResend} client:load />
           </div>
 
           <div class="pt-8 text-sm text-gray-600">

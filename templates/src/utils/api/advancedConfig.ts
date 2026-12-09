@@ -26,7 +26,6 @@ export async function getAdvancedConfigStatus(
     if (
       typeof data.tursoConfigured !== 'boolean' ||
       typeof data.tursoTokenSet !== 'boolean' ||
-      typeof data.adminPasswordSet !== 'boolean' ||
       typeof data.aaiAPIKeySet !== 'boolean' ||
       typeof data.shopifyStorefrontTokenSet !== 'boolean' ||
       typeof data.shopifyApiSecretSet !== 'boolean' ||

@@ -20,6 +20,12 @@ import { PatchOp } from '@/stores/nodesHistory';
 import { cloneDeep } from '@/utils/helpers';
 import { isPaneNode, isGridLayoutNode } from './typeGuards';
 import { processClassesForViewports } from '@/utils/compositor/reduceNodesClassNames';
+import { safeHref } from '@/utils/safeUrl';
+import {
+  applyShortcuts,
+  type ShortcutSegment,
+  type TypedShortcut,
+} from '@/utils/compositor/textShortcuts';
 import type {
   BaseNode,
   FlatNode,
@@ -120,67 +126,144 @@ export const canEditText = (
   return editableTags.includes(tagName);
 };
 
-export function parseMarkdownToNodes(
-  html: string,
-  parentId: string
-): FlatNode[] {
-  // Generate a base timestamp for unique IDs
-  let uniqueCounter = Date.now();
+// Marks the caret in a sanitised copy of an editing block (a private-use
+// character that no text holds).
+const CARET_MARK = '\uE000';
 
-  // Clean input text - handle special characters and markdown-like syntax
-  html = html
-    .replace(/&nbsp;|\u00A0/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/<br>/g, '');
-
-  // Handle wiki-style [[link]] - add a unique placeholder href
-  html = html.replace(/\[\[([^\]]+?)\]\]/g, (_, content) => {
-    return `<a href="#placeholder-${uniqueCounter++}">${content}</a>`;
-  });
-
-  // Handle markdown-style [text](url) links
-  html = html.replace(/\[([^\]]+?)\]\(([^)]+?)\)/g, (_, text, url) => {
-    return `<a href="${url}">${text}</a>`;
-  });
-
-  // Handle other markdown formatting - avoid processing inside existing tags
-  html = html
-    .replace(
-      /(?<!<a[^>]*?>[^<]*)\*\*(.+?)\*\*(?![^<]*?<\/a>)/g,
-      '<strong>$1</strong>'
-    )
-    .replace(/(?<!<a[^>]*?>[^<]*)\*(.+?)\*(?![^<]*?<\/a>)/g, '<em>$1</em>');
-
-  // Use browser's DOM parser instead of character-by-character parsing
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(`<div>${html}</div>`, 'text/html');
-
-  // Process the DOM tree
-  return extractNodesFromDOM(
-    doc.body.firstElementChild as HTMLElement,
-    parentId
-  );
+/**
+ * The HTML of an editing block without the editor's own elements. Everything
+ * the editor draws inside a block must carry one of these markers, or it is
+ * saved as page content:
+ * - `data-attr="exclude"` or the class `compositor-chrome`: the element is removed;
+ * - the class `compositor-wrapper` or `data-node-overlay`: the element is
+ *   replaced by its children.
+ * With a caret, the copy holds CARET_MARK at that position.
+ */
+export function sanitizeEditableHtml(
+  element: HTMLElement,
+  caret?: { node: Node; offset: number }
+): string {
+  const copy = element.cloneNode(true) as HTMLElement;
+  if (caret && caret.node.nodeType === Node.TEXT_NODE) {
+    // The same child indices lead to the same node in the copy.
+    const path: number[] = [];
+    for (
+      let node: Node = caret.node;
+      node !== element;
+      node = node.parentNode!
+    ) {
+      if (!node.parentNode) return copy.innerHTML;
+      path.unshift(
+        Array.prototype.indexOf.call(node.parentNode.childNodes, node)
+      );
+    }
+    const target = path.reduce<Node>(
+      (node, index) => node.childNodes[index],
+      copy
+    );
+    (target as Text).insertData(caret.offset, CARET_MARK);
+  }
+  copy
+    .querySelectorAll('.compositor-chrome, [data-attr="exclude"]')
+    .forEach((el) => el.remove());
+  copy
+    .querySelectorAll('.compositor-wrapper, [data-node-overlay]')
+    .forEach((el) => el.replaceWith(...Array.from(el.childNodes)));
+  return copy.innerHTML;
 }
 
+// Parses sanitised block HTML. A line break becomes one space, and text
+// nodes that touch are joined.
+function parseEditableHtml(html: string): HTMLElement {
+  const doc = new DOMParser().parseFromString(
+    `<div>${html}</div>`,
+    'text/html'
+  );
+  const root = doc.body.firstElementChild as HTMLElement;
+  root.querySelectorAll('br').forEach((br) => br.replaceWith(' '));
+  root.normalize();
+  return root;
+}
+
+// A DOM text node's text as it is saved: no zero-width spaces, and plain
+// spaces for the non-breaking ones the browser and the editor put in.
+const savedText = (node: Node): string =>
+  (node.textContent || '').replace(/\u200B/g, '').replace(/\u00A0/g, ' ');
+
+// The saved text of every text node of the parsed block, in reading order.
+function collectTextRuns(element: Node, runs: string[] = []): string[] {
+  element.childNodes.forEach((child) => {
+    if (child.nodeType === Node.TEXT_NODE) {
+      const text = savedText(child);
+      if (text) runs.push(text);
+    } else if (child.nodeType === Node.ELEMENT_NODE) {
+      collectTextRuns(child, runs);
+    }
+  });
+  return runs;
+}
+
+/**
+ * The text nodes an editing block would be saved with, and where the caret
+ * sits among them. Read while the user types, to notice a shortcut being
+ * closed.
+ */
+export function editableTextRunsAtCaret(
+  element: HTMLElement,
+  caret: { node: Node; offset: number }
+): { runs: string[]; caretRun: number; caretOffset: number } | null {
+  const marked = collectTextRuns(
+    parseEditableHtml(sanitizeEditableHtml(element, caret))
+  );
+  const caretRun = marked.findIndex((run) => run.includes(CARET_MARK));
+  if (caretRun === -1) return null;
+  const caretOffset = marked[caretRun].indexOf(CARET_MARK);
+  const runs = marked.map((run) => run.replace(CARET_MARK, ''));
+  return { runs, caretRun, caretOffset };
+}
+
+const newTextNode = (copy: string, parentId: string): FlatNode =>
+  ({
+    id: ulid(),
+    nodeType: 'TagElement',
+    tagName: 'text',
+    parentId,
+    copy,
+  }) as FlatNode;
+
+// The nodes of one text's segments: text, bold, italic and links.
+export function segmentsToNodes(
+  segments: ShortcutSegment[],
+  parentId: string
+): FlatNode[] {
+  return segments.flatMap((segment) => {
+    if (segment.type === 'text') return [newTextNode(segment.copy, parentId)];
+    const node = {
+      id: ulid(),
+      nodeType: 'TagElement',
+      tagName: segment.type === 'link' ? 'a' : segment.type,
+      parentId,
+    } as FlatNode;
+    if (segment.type === 'link') {
+      node.href = safeHref(segment.href);
+      return [node, newTextNode(segment.copy, node.id)];
+    }
+    return [node, ...segmentsToNodes(segment.children, node.id)];
+  });
+}
+
+// `segments` holds one entry per non-empty text node, in reading order.
 function extractNodesFromDOM(
   element: HTMLElement,
   parentId: string,
-  onInsertSignal?: (tagName: string, nodeId: string) => void
+  segments: ShortcutSegment[][]
 ): FlatNode[] {
   const results: FlatNode[] = [];
 
   Array.from(element.childNodes).forEach((child) => {
     if (child.nodeType === Node.TEXT_NODE) {
-      const text = child.textContent || '';
-      const sanitizedText = text.replace(/\u200B/g, '');
-      if (sanitizedText) {
-        results.push({
-          id: ulid(),
-          nodeType: 'TagElement',
-          tagName: 'text',
-          parentId,
-          copy: sanitizedText,
-        } as FlatNode);
+      if (savedText(child)) {
+        results.push(...segmentsToNodes(segments.shift() || [], parentId));
       }
     } else if (child.nodeType === Node.ELEMENT_NODE) {
       const elem = child as HTMLElement;
@@ -207,11 +290,7 @@ function extractNodesFromDOM(
       }
 
       results.push(node);
-
-      const childNodes = extractNodesFromDOM(elem, nodeId, onInsertSignal);
-      if (childNodes.length > 0) {
-        results.push(...childNodes);
-      }
+      results.push(...extractNodesFromDOM(elem, nodeId, segments));
     }
   });
 
@@ -225,77 +304,50 @@ export function findLinkDestinationInHtml(html: string): string | null {
   return linkElement ? linkElement.getAttribute('href') : null;
 }
 
-export function moveNodeAtLocationInContext(
-  oldParentNodes: string[],
-  originalIdx: number,
-  newLocationNode: BaseNode,
-  insertNodeId: string,
+// A new array without the id; an id that is not there removes nothing.
+export function removeFromArray(arr: readonly string[], id: string): string[] {
+  return arr.filter((item) => item !== id);
+}
+
+// A new array with the id at the index, clamped to the list. An id that is
+// already there is moved, never doubled.
+export function insertAt(
+  arr: readonly string[],
+  id: string,
+  index: number
+): string[] {
+  const result = removeFromArray(arr, id);
+  result.splice(Math.max(0, Math.min(index, result.length)), 0, id);
+  return result;
+}
+
+// Takes a node out of one parent's list and puts it into another's (or the
+// same one's) at the index. Every list, and the node when its parent changes,
+// is replaced by a changed copy: nothing that was live is changed in place.
+export function placeNodeInContext(
+  ctx: NodesContext,
   nodeId: string,
-  location: 'before' | 'after',
-  node: BaseNode,
-  ctx: NodesContext
+  fromParentId: string,
+  toParentId: string,
+  index: number
 ) {
-  if (oldParentNodes) {
-    oldParentNodes.splice(originalIdx, 1);
+  const parentNodes = new Map(ctx.parentNodes.get());
+  const fromList = parentNodes.get(fromParentId);
+  if (fromList) {
+    parentNodes.set(fromParentId, removeFromArray(fromList, nodeId));
   }
-
-  const newLocationParentNodes = ctx.getChildNodeIDs(
-    newLocationNode.parentId || ''
+  parentNodes.set(
+    toParentId,
+    insertAt(parentNodes.get(toParentId) || [], nodeId, index)
   );
-  // now grab parent nodes, check if we have inner node
-  if (
-    insertNodeId &&
-    newLocationParentNodes &&
-    newLocationParentNodes?.indexOf(insertNodeId) !== -1
-  ) {
-    const spliceIdx = newLocationParentNodes.indexOf(nodeId);
-    if (spliceIdx !== -1) {
-      newLocationParentNodes.splice(newLocationParentNodes.indexOf(nodeId), 1);
-    }
-    if (location === 'before') {
-      newLocationParentNodes.splice(
-        newLocationParentNodes.indexOf(insertNodeId),
-        0,
-        nodeId
-      );
-    } else {
-      newLocationParentNodes.splice(
-        newLocationParentNodes.indexOf(insertNodeId) + 1,
-        0,
-        nodeId
-      );
-    }
-  }
+  ctx.parentNodes.set(parentNodes);
 
-  if (node.nodeType === 'Pane') {
-    const storyFragmentId = ctx.getClosestNodeTypeFromId(
-      node.id,
-      'StoryFragment'
-    );
-    const storyFragment = ctx.allNodes
-      .get()
-      .get(storyFragmentId) as StoryFragmentNode;
-    if (storyFragment) {
-      const spliceIdx = storyFragment.paneIds.indexOf(nodeId);
-      if (spliceIdx !== -1) {
-        storyFragment.paneIds.splice(spliceIdx, 1);
-      }
-      if (location === 'before') {
-        storyFragment.paneIds.splice(
-          storyFragment.paneIds.indexOf(insertNodeId),
-          0,
-          nodeId
-        );
-      } else {
-        storyFragment.paneIds.splice(
-          storyFragment.paneIds.indexOf(insertNodeId) + 1,
-          0,
-          nodeId
-        );
-      }
-    }
+  const node = ctx.allNodes.get().get(nodeId);
+  if (node && node.parentId !== toParentId) {
+    const allNodes = new Map(ctx.allNodes.get());
+    allNodes.set(nodeId, { ...node, parentId: toParentId });
+    ctx.allNodes.set(allNodes);
   }
-  node.parentId = newLocationNode.parentId;
 }
 
 export function createEmptyStorykeep(id: string) {
@@ -317,20 +369,29 @@ export function createEmptyStorykeep(id: string) {
 }
 
 /**
- * Processes HTML content into a flat node structure, preserving formatting and interactive elements.
- * @param html The raw HTML string to process
- * @param parentId The parent node's ID
- * @param originalNodes Optional array of original nodes to match interactive elements against
- * @param onInsertSignal Optional callback to signal insertion of new interactive elements
+ * Turns the sanitised HTML of an editing block into its child nodes. Elements
+ * keep their ids and get their settings back from the original nodes; text is
+ * kept as typed, except for the shortcuts the user typed in this edit.
+ * @param html The block's HTML from sanitizeEditableHtml
+ * @param parentId The block's ID
+ * @param originalNodes The block's links, buttons and spans before the edit
+ * @param onInsertSignal Called for each new link, button or image
+ * @param typedShortcuts The shortcuts the user closed while typing
  * @returns Array of parsed FlatNode objects
  */
 export function processRichTextToNodes(
   html: string,
   parentId: string,
   originalNodes: FlatNode[] = [],
-  onInsertSignal?: (tagName: string, nodeId: string) => void
+  onInsertSignal?: (tagName: string, nodeId: string) => void,
+  typedShortcuts: readonly TypedShortcut[] = []
 ): FlatNode[] {
-  const parsedNodes = parseMarkdownToNodes(html, parentId);
+  const root = parseEditableHtml(html);
+  const parsedNodes = extractNodesFromDOM(
+    root,
+    parentId,
+    applyShortcuts(collectTextRuns(root), typedShortcuts)
+  );
 
   if (parsedNodes.length === 0) return [];
 
@@ -513,22 +574,44 @@ export function extractClassesFromNodes(dirtyNodes: BaseNode[]): string[] {
   return Array.from(uniqueClasses);
 }
 
+// The grid actions write the maps themselves, so they mark the pane changed
+// here: that is what makes Save appear. Undo restores the pane as it was.
+function markPaneChanged(allNodes: Map<string, BaseNode>, paneId: string) {
+  const paneNode = allNodes.get(paneId);
+  if (paneNode) allNodes.set(paneId, { ...paneNode, isChanged: true });
+}
+
 export function revertFromGrid(gridLayoutId: string) {
   const ctx = getCtx();
-  const originalAllNodes = new Map(ctx.allNodes.get());
-  const originalParentNodes = new Map(ctx.parentNodes.get());
 
-  const gridLayoutNode = originalAllNodes.get(gridLayoutId) as GridLayoutNode;
+  const gridLayoutNode = ctx.allNodes.get().get(gridLayoutId) as GridLayoutNode;
   if (!gridLayoutNode || !gridLayoutNode.parentId) return;
 
-  const paneNode = originalAllNodes.get(gridLayoutNode.parentId) as PaneNode;
+  const paneNode = ctx.allNodes.get().get(gridLayoutNode.parentId) as PaneNode;
   if (!paneNode || !isPaneNode(paneNode)) return;
 
-  const childIds = originalParentNodes.get(gridLayoutId) || [];
+  const childIds = [...(ctx.parentNodes.get().get(gridLayoutId) || [])];
+  const droppedColumnIds = childIds.slice(1);
+
+  // Reverting keeps column 1 only: ask before blocks are removed with the rest.
+  const blockCount = droppedColumnIds.reduce(
+    (count, columnId) => count + ctx.getChildNodeIDs(columnId).length,
+    0
+  );
+  if (
+    blockCount > 0 &&
+    !window.confirm(
+      `Revert to a single column? This removes ${blockCount} block(s) from the other columns.`
+    )
+  ) {
+    return;
+  }
+
+  const paneSnapshot = ctx.snapshotPane(paneNode.id);
 
   const redoLogic = () => {
-    const newAllNodes = new Map(originalAllNodes);
-    const newParentNodes = new Map(originalParentNodes);
+    const newAllNodes = new Map(ctx.allNodes.get());
+    const newParentNodes = new Map(ctx.parentNodes.get());
 
     if (childIds.length === 0) {
       const paneChildren = [...(newParentNodes.get(paneNode.id) || [])];
@@ -557,15 +640,20 @@ export function revertFromGrid(gridLayoutId: string) {
       }
       newParentNodes.set(paneNode.id, paneChildren);
 
-      const nodesToDeleteIds = [gridLayoutId, ...childIds.slice(1)];
+      // The dropped columns go with everything below them.
+      const nodesToDeleteIds = [gridLayoutId];
+      const collect = (id: string) => {
+        nodesToDeleteIds.push(id);
+        (newParentNodes.get(id) || []).forEach(collect);
+      };
+      droppedColumnIds.forEach(collect);
       nodesToDeleteIds.forEach((id) => {
         newAllNodes.delete(id);
         newParentNodes.delete(id);
       });
     }
 
-    const updatedPaneNode = cloneDeep(paneNode);
-    newAllNodes.set(paneNode.id, updatedPaneNode);
+    markPaneChanged(newAllNodes, paneNode.id);
 
     ctx.allNodes.set(newAllNodes);
     ctx.parentNodes.set(newParentNodes);
@@ -574,8 +662,7 @@ export function revertFromGrid(gridLayoutId: string) {
   };
 
   const undoLogic = () => {
-    ctx.allNodes.set(originalAllNodes);
-    ctx.parentNodes.set(originalParentNodes);
+    ctx.restorePane(paneSnapshot);
     ctx.notifyNode('root');
   };
 
@@ -591,25 +678,25 @@ export function revertFromGrid(gridLayoutId: string) {
 export function convertToGrid(markdownNodeId: string) {
   const ctx = getCtx();
 
-  const originalAllNodes = new Map(ctx.allNodes.get());
-  const originalParentNodes = new Map(ctx.parentNodes.get());
-
-  const markdownNode = originalAllNodes.get(
-    markdownNodeId
-  ) as MarkdownPaneFragmentNode;
+  const markdownNode = ctx.allNodes
+    .get()
+    .get(markdownNodeId) as MarkdownPaneFragmentNode;
   if (!markdownNode || !markdownNode.parentId) return;
 
-  const paneNode = originalAllNodes.get(markdownNode.parentId) as PaneNode & {
+  const paneNode = ctx.allNodes.get().get(markdownNode.parentId) as PaneNode & {
     markdownId?: string;
     markdownBody?: string;
   };
   if (!paneNode || !isPaneNode(paneNode)) return;
 
+  const paneSnapshot = ctx.snapshotPane(paneNode.id);
+  // Made once: a redo must build the same nodes later steps refer to.
   const gridLayoutId = ulid();
+  const newColumnNodeId = ulid();
 
   const redoLogic = () => {
-    const newAllNodes = new Map(originalAllNodes);
-    const newParentNodes = new Map(originalParentNodes);
+    const newAllNodes = new Map(ctx.allNodes.get());
+    const newParentNodes = new Map(ctx.parentNodes.get());
 
     const newGridLayoutNode: GridLayoutNode = {
       id: gridLayoutId,
@@ -628,7 +715,6 @@ export function convertToGrid(markdownNodeId: string) {
     updatedMarkdownNode.defaultClasses = {};
 
     // Create a new, truly empty MarkdownNode for the second column.
-    const newColumnNodeId = ulid();
     const newColumnNode: MarkdownPaneFragmentNode = {
       id: newColumnNodeId,
       parentId: gridLayoutId,
@@ -641,7 +727,7 @@ export function convertToGrid(markdownNodeId: string) {
 
     newAllNodes.set(gridLayoutId, newGridLayoutNode);
     newAllNodes.set(markdownNodeId, updatedMarkdownNode);
-    newAllNodes.set(paneNode.id, { ...cloneDeep(paneNode) });
+    markPaneChanged(newAllNodes, paneNode.id);
     newAllNodes.set(newColumnNodeId, newColumnNode);
 
     const paneChildren = [...(newParentNodes.get(paneNode.id) || [])];
@@ -660,8 +746,7 @@ export function convertToGrid(markdownNodeId: string) {
   };
 
   const undoLogic = () => {
-    ctx.allNodes.set(originalAllNodes);
-    ctx.parentNodes.set(originalParentNodes);
+    ctx.restorePane(paneSnapshot);
     ctx.notifyNode('root');
   };
 
@@ -676,17 +761,17 @@ export function convertToGrid(markdownNodeId: string) {
 
 export function addColumn(gridLayoutId: string) {
   const ctx = getCtx();
-  const originalAllNodes = new Map(ctx.allNodes.get());
-  const originalParentNodes = new Map(ctx.parentNodes.get());
 
-  const gridLayoutNode = originalAllNodes.get(gridLayoutId);
+  const gridLayoutNode = ctx.allNodes.get().get(gridLayoutId);
   if (!gridLayoutNode) return;
 
+  const paneId = ctx.getClosestNodeTypeFromId(gridLayoutId, 'Pane');
+  const paneSnapshot = ctx.snapshotPane(paneId);
   const newMarkdownNodeId = ulid();
 
   const redoLogic = () => {
-    const newAllNodes = new Map(originalAllNodes);
-    const newParentNodes = new Map(originalParentNodes);
+    const newAllNodes = new Map(ctx.allNodes.get());
+    const newParentNodes = new Map(ctx.parentNodes.get());
 
     const newColumnNode: MarkdownPaneFragmentNode = {
       id: newMarkdownNodeId,
@@ -708,6 +793,7 @@ export function addColumn(gridLayoutId: string) {
 
     const updatedGridLayoutNode = cloneDeep(gridLayoutNode);
     newAllNodes.set(gridLayoutId, updatedGridLayoutNode);
+    markPaneChanged(newAllNodes, paneId);
 
     ctx.allNodes.set(newAllNodes);
     ctx.parentNodes.set(newParentNodes);
@@ -715,8 +801,7 @@ export function addColumn(gridLayoutId: string) {
   };
 
   const undoLogic = () => {
-    ctx.allNodes.set(originalAllNodes);
-    ctx.parentNodes.set(originalParentNodes);
+    ctx.restorePane(paneSnapshot);
     ctx.notifyNode('root');
   };
 

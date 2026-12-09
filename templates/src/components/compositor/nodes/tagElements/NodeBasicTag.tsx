@@ -4,6 +4,7 @@ import {
   type MouseEvent,
   type KeyboardEvent,
   type ClipboardEvent,
+  type FormEvent,
   useEffect,
   useRef,
   useState,
@@ -23,14 +24,20 @@ import TabIndicator from './TabIndicator';
 import { RenderChildren } from '../RenderChildren';
 import {
   processRichTextToNodes,
+  sanitizeEditableHtml,
+  editableTextRunsAtCaret,
   getTemplateNode,
   isAddressableNode,
   canEditText,
   getNodeDisplayMode,
 } from '@/utils/compositor/nodesHelper';
+import {
+  noTypedShortcuts,
+  recordTypedShortcut,
+  type TypedShortcuts,
+} from '@/utils/compositor/textShortcuts';
 import { cloneDeep, classNames } from '@/utils/helpers';
-import { PatchOp } from '@/stores/nodesHistory';
-import type { FlatNode, PaneNode } from '@/types/compositorTypes';
+import type { FlatNode } from '@/types/compositorTypes';
 import type { NodeProps } from '@/types/nodeProps';
 
 export type NodeTagProps = NodeProps & {
@@ -69,6 +76,12 @@ export const NodeBasicTag = (props: NodeTagProps) => {
   const [showTabIndicator, setShowTabIndicator] = useState(false);
   const elementRef = useRef<HTMLElement | null>(null);
   const originalContentRef = useRef<string>('');
+  // True from the start of an edit until it is committed or discarded.
+  const isEditingRef = useRef(false);
+  // The shortcuts the user closed while typing in this edit.
+  const typedShortcutsRef = useRef<TypedShortcuts>(noTypedShortcuts());
+  // Bumped to make React rebuild the editable element from the store.
+  const [editKey, setEditKey] = useState(0);
   const cursorPositionRef = useRef<{ node: Node; offset: number } | null>(null);
 
   const { value: toolModeVal } = useStore(ctx.toolModeValStore);
@@ -83,6 +96,17 @@ export const NodeBasicTag = (props: NodeTagProps) => {
   const isEmpty = elementRef.current?.textContent?.trim() === '';
   const isInline = getNodeDisplayMode(node, viewportKeyStore.get().value, ctx);
 
+  const beginEdit = () => {
+    // The same sanitised form the commit compares against, so leaving the
+    // block without a change commits nothing.
+    originalContentRef.current = elementRef.current
+      ? sanitizeEditableHtml(elementRef.current)
+      : '';
+    typedShortcutsRef.current = noTypedShortcuts();
+    isEditingRef.current = true;
+    setEditState('editing');
+  };
+
   // Auto-enter edit mode for new placeholder nodes
   useEffect(() => {
     if (
@@ -95,7 +119,7 @@ export const NodeBasicTag = (props: NodeTagProps) => {
         console.log(
           `[NodeBasicTag] Auto-entering edit mode for placeholder nodeId: ${nodeId}`
         );
-      setEditState('editing');
+      beginEdit();
       if (elementRef.current) {
         elementRef.current.focus();
         const selection = window.getSelection();
@@ -164,17 +188,8 @@ export const NodeBasicTag = (props: NodeTagProps) => {
             console.log(
               `[NodeBasicTag] Deleting empty placeholder nodeId: ${nodeId}`
             );
-          const nodeToDelete = ctx.allNodes.get().get(nodeId);
-          if (nodeToDelete) {
-            ctx.deleteNode(nodeId);
-
-            // Add history for auto-deletion
-            ctx.history.addPatch({
-              op: PatchOp.REMOVE,
-              undo: (ctx) => ctx.addNode(nodeToDelete),
-              redo: (ctx) => ctx.deleteNode(nodeId),
-            });
-          }
+          // deleteNode records the removal as its own undo step.
+          ctx.deleteNode(nodeId);
         }
       }, 100);
       return () => clearTimeout(timer);
@@ -290,6 +305,14 @@ export const NodeBasicTag = (props: NodeTagProps) => {
       });
     };
 
+    // A carousel replaces the span's text by its words, so a new one needs a
+    // span that holds only text.
+    const carouselBlocked =
+      !node.wordCarouselPayload &&
+      children.some(
+        (id) => (ctx.allNodes.get().get(id) as FlatNode)?.tagName !== 'text'
+      );
+
     let baseClasses = ctx.getNodeClasses(nodeId, viewportKeyStore.get().value);
     baseClasses += ' outline outline-1 outline-dotted outline-black';
 
@@ -338,14 +361,19 @@ export const NodeBasicTag = (props: NodeTagProps) => {
             <button
               type="button"
               onClick={handleWordCarouselClick}
+              disabled={carouselBlocked}
               className={classNames(
-                'flex h-4 w-4 items-center justify-center rounded-full bg-opacity-50 shadow-sm focus:outline-none',
+                'flex h-4 w-4 items-center justify-center rounded-full bg-opacity-50 shadow-sm focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
                 node.wordCarouselPayload
                   ? 'bg-green-100 text-green-700 hover:bg-green-300'
                   : 'bg-gray-100 bg-opacity-90 text-gray-700 hover:bg-gray-300'
               )}
               aria-label="Word Carousel"
-              title="Word Carousel"
+              title={
+                carouselBlocked
+                  ? 'A word carousel needs plain text'
+                  : 'Word Carousel'
+              }
               data-attr="exclude"
             >
               <ChatBubbleBottomCenterTextIcon
@@ -402,8 +430,7 @@ export const NodeBasicTag = (props: NodeTagProps) => {
     )
       return;
 
-    originalContentRef.current = elementRef.current?.innerHTML || '';
-    setEditState('editing');
+    beginEdit();
     if (VERBOSE)
       console.log(`[NodeBasicTag] Started editing nodeId: ${nodeId}`);
   };
@@ -414,184 +441,83 @@ export const NodeBasicTag = (props: NodeTagProps) => {
     }, 50);
   };
 
-  const saveAndExit = () => {
-    if (VERBOSE)
-      console.log(`[DEBUG] saveAndExit triggered for nodeId: ${nodeId}`, {
-        editState,
-        toolMode: toolModeVal,
-        hasSettingsPanel: !!settingsPanel,
-        activeSignal: settingsPanel?.action,
-      });
-    if (editState !== 'editing') return;
-    const tempDiv = document.createElement('div');
-    if (VERBOSE)
-      console.log(`[DEBUG] Raw HTML before sanitization:`, tempDiv.innerHTML);
-    tempDiv.innerHTML = elementRef.current?.innerHTML || '';
-    const chromeElements = tempDiv.querySelectorAll(
-      '.compositor-chrome, [data-attr="exclude"]'
-    );
-    chromeElements.forEach((el) => el.remove());
-    const wrappers = tempDiv.querySelectorAll(
-      '.compositor-wrapper, [data-node-overlay]'
-    );
-    wrappers.forEach((el) => {
-      while (el.firstChild) {
-        el.parentNode?.insertBefore(el.firstChild, el);
+  // Writes the block's text to the store when it changed. Enter, blur and Tab
+  // all commit through here: one sanitiser, one parser, one undo step.
+  const commitEdit = () => {
+    const element = elementRef.current;
+    if (!element) return;
+    const currentContent = sanitizeEditableHtml(element);
+    const typedShortcuts = typedShortcutsRef.current.typed;
+    const isSameText = currentContent === originalContentRef.current;
+    if (isSameText && typedShortcuts.length === 0) return;
+
+    try {
+      const originalNodes = ctx
+        .getNodesRecursively(node)
+        .filter(
+          (childNode): childNode is FlatNode =>
+            'tagName' in childNode &&
+            ['a', 'button', 'span'].includes(childNode.tagName as string)
+        ) as FlatNode[];
+
+      const parsedNodes = processRichTextToNodes(
+        // A new paragraph is drawn with one space to hold the cursor; it is
+        // not part of what was typed.
+        isPlaceholder
+          ? currentContent.replace(/(&nbsp;| )$/, '')
+          : currentContent,
+        nodeId,
+        originalNodes,
+        handleInsertSignal,
+        typedShortcuts
+      );
+
+      // The same text is a change only when retyping a closing delimiter
+      // turned a pattern that was already there into formatting.
+      if (
+        isSameText &&
+        !parsedNodes.some(
+          (parsed) =>
+            parsed.tagName !== 'text' && !ctx.allNodes.get().has(parsed.id)
+        )
+      )
+        return;
+
+      if (parsedNodes.length > 0) {
+        ctx.replaceBlockChildren(nodeId, parsedNodes);
+        originalContentRef.current = currentContent;
+        // Typing changed DOM that React owns: rebuild the block from the store.
+        setEditKey((key) => key + 1);
       }
-      el.remove();
-    });
-
-    const currentContent = tempDiv.innerHTML;
-    if (VERBOSE)
-      console.log(`[DEBUG] Sanitized HTML sent to Parser:`, currentContent);
-
-    if (currentContent !== originalContentRef.current) {
-      try {
-        const originalNodes = ctx
-          .getNodesRecursively(node)
-          .filter(
-            (childNode): childNode is FlatNode =>
-              'tagName' in childNode &&
-              ['a', 'button', 'span'].includes(childNode.tagName as string)
-          ) as FlatNode[];
-        if (VERBOSE) console.log('originalNodes to save:', originalNodes);
-
-        const parsedNodes = processRichTextToNodes(
-          currentContent,
-          nodeId,
-          originalNodes,
-          handleInsertSignal
-        );
-
-        if (parsedNodes.length > 0) {
-          const originalChildren = ctx.deleteChildren(nodeId);
-          ctx.addNodes(parsedNodes);
-
-          // Add history for this operation
-          ctx.history.addPatch({
-            op: PatchOp.REPLACE,
-            undo: (ctx) => {
-              ctx.deleteChildren(nodeId);
-              ctx.addNodes(originalChildren);
-            },
-            redo: (ctx) => {
-              ctx.deleteChildren(nodeId);
-              ctx.addNodes(parsedNodes);
-            },
-          });
-
-          // Add history for this operation
-          ctx.history.addPatch({
-            op: PatchOp.REPLACE,
-            undo: (ctx) => {
-              ctx.deleteChildren(nodeId);
-              ctx.addNodes(originalChildren);
-            },
-            redo: (ctx) => {
-              ctx.deleteChildren(nodeId);
-              ctx.addNodes(parsedNodes);
-            },
-          });
-
-          if (isPlaceholder) {
-            const updatedNode = {
-              ...cloneDeep(node),
-              isPlaceholder: false,
-            };
-            ctx.modifyNodes([updatedNode]);
-          }
-
-          const paneNodeId = ctx.getClosestNodeTypeFromId(nodeId, 'Pane');
-          if (paneNodeId) {
-            const paneNode = cloneDeep(
-              ctx.allNodes.get().get(paneNodeId)
-            ) as PaneNode;
-            ctx.modifyNodes([paneNode]);
-          }
-        }
-      } catch (error) {
-        console.error(
-          `[NodeBasicTag] Error saving content for nodeId: ${nodeId}:`,
-          error
-        );
-      }
+    } catch (error) {
+      console.error(
+        `[NodeBasicTag] Error saving content for nodeId: ${nodeId}:`,
+        error
+      );
     }
+  };
 
+  const saveAndExit = () => {
+    if (!isEditingRef.current) return;
+    isEditingRef.current = false;
+    const emptied = elementRef.current?.textContent?.trim() === '';
+
+    commitEdit();
     setEditState('viewing');
     if (VERBOSE)
       console.log(`[NodeBasicTag] Exited editing for nodeId: ${nodeId}`);
 
-    // Check if content is empty and delete the node if it is
-    if (elementRef.current?.textContent?.trim() === '') {
-      if (VERBOSE)
-        console.log(`[NodeBasicTag] Deleting empty nodeId: ${nodeId}`);
-      const nodeToDelete = ctx.allNodes.get().get(nodeId);
-      if (nodeToDelete) {
-        ctx.deleteNode(nodeId);
-
-        // Add history for deletion
-        ctx.history.addPatch({
-          op: PatchOp.REMOVE,
-          undo: (ctx) => ctx.addNode(nodeToDelete),
-          redo: (ctx) => ctx.deleteNode(nodeId),
-        });
-      }
-    }
+    // A block left empty is deleted. deleteNode records the removal; it joins
+    // this commit's undo step.
+    if (emptied) ctx.deleteNode(nodeId);
   };
 
   const createNextParagraph = () => {
-    if (VERBOSE)
-      console.log(
-        `[NodeBasicTag] Creating next paragraph after nodeId: ${nodeId}`
-      );
+    if (!isEditingRef.current) return;
+    isEditingRef.current = false;
+    const emptied = elementRef.current?.textContent?.trim() === '';
 
-    const currentContent = elementRef.current?.innerHTML || '';
-
-    if (currentContent !== originalContentRef.current) {
-      try {
-        const originalNodes = ctx
-          .getNodesRecursively(node)
-          .filter(
-            (childNode): childNode is FlatNode =>
-              'tagName' in childNode &&
-              ['a', 'button'].includes(childNode.tagName as string)
-          ) as FlatNode[];
-
-        const parsedNodes = processRichTextToNodes(
-          currentContent,
-          nodeId,
-          originalNodes,
-          handleInsertSignal
-        );
-
-        if (parsedNodes.length > 0) {
-          ctx.deleteChildren(nodeId);
-          ctx.addNodes(parsedNodes);
-
-          if (isPlaceholder) {
-            const updatedNode = {
-              ...cloneDeep(node),
-              isPlaceholder: false,
-            };
-            ctx.modifyNodes([updatedNode]);
-          }
-        }
-      } catch (error) {
-        console.error(
-          `[NodeBasicTag] Error saving content for nodeId: ${nodeId}:`,
-          error
-        );
-      }
-    }
-
-    const paneNodeId = ctx.getClosestNodeTypeFromId(nodeId, 'Pane');
-    if (paneNodeId) {
-      const paneNode = cloneDeep(
-        ctx.allNodes.get().get(paneNodeId)
-      ) as PaneNode;
-      ctx.modifyNodes([paneNode]);
-    }
-
+    commitEdit();
     ctx.clearEditLock();
     setEditState('viewing');
 
@@ -608,8 +534,9 @@ export const NodeBasicTag = (props: NodeTagProps) => {
     }
 
     const newNodeId = ctx.addTemplateNode(nodeId, newNode, nodeId, 'after');
-    if (VERBOSE)
-      console.log(`[NodeBasicTag] New paragraph created with id: ${newNodeId}`);
+    // As on Enter, a block left empty is deleted, once the new paragraph has
+    // taken its place.
+    if (emptied) ctx.deleteNode(nodeId);
 
     if (newNodeId) {
       ctx.setEditLock(newNodeId);
@@ -702,11 +629,34 @@ export const NodeBasicTag = (props: NodeTagProps) => {
       createNextParagraph();
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      if (elementRef.current && originalContentRef.current) {
-        elementRef.current.innerHTML = originalContentRef.current;
-      }
+      // Nothing was committed: React rebuilds the block from the store.
+      isEditingRef.current = false;
+      setEditKey((key) => key + 1);
       setEditState('viewing');
     }
+  };
+
+  // A shortcut converts only when its closing delimiter is typed in this
+  // edit: notice it here, convert it at the commit.
+  const handleInput = (e: FormEvent<HTMLElement>) => {
+    const { inputType, data } = e.nativeEvent as InputEvent;
+    if (inputType !== 'insertText' && inputType !== 'insertCompositionText')
+      return;
+    if (!data || !/[*)\]]$/.test(data)) return;
+    const selection = window.getSelection();
+    const element = elementRef.current;
+    if (!element || !selection?.isCollapsed || !selection.focusNode) return;
+    const caret = editableTextRunsAtCaret(element, {
+      node: selection.focusNode,
+      offset: selection.focusOffset,
+    });
+    if (!caret) return;
+    typedShortcutsRef.current = recordTypedShortcut(
+      typedShortcutsRef.current,
+      caret.runs,
+      caret.caretRun,
+      caret.caretOffset
+    );
   };
 
   const handlePaste = (e: ClipboardEvent<HTMLElement>) => {
@@ -845,6 +795,7 @@ export const NodeBasicTag = (props: NodeTagProps) => {
       {createElement(
         Tag,
         {
+          key: editKey,
           ref: elementRef,
           className,
           contentEditable: editState === 'editing',
@@ -852,6 +803,7 @@ export const NodeBasicTag = (props: NodeTagProps) => {
           onFocus: handleFocus,
           onBlur: handleBlur,
           onKeyDown: handleKeyDown,
+          onInput: handleInput,
           onPaste: handlePaste,
           onClick: handleClick,
           onDoubleClick: handleDoubleClick,

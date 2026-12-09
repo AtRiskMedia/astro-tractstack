@@ -1,18 +1,18 @@
 import type { APIRoute } from '@/types/astro';
 import { getAdminToken } from '@/utils/auth';
+import { isTraceId } from '@/utils/traceId';
 
 export const POST: APIRoute = async (context) => {
   const { request, locals } = context;
-  const GO_BACKEND =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const GO_BACKEND = import.meta.env.PUBLIC_GO_BACKEND;
 
   try {
     const body = await request.json();
     const { traceId } = body;
 
-    if (!traceId) {
+    if (!isTraceId(traceId)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'traceId is required' }),
+        JSON.stringify({ success: false, error: 'invalid traceId' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
@@ -25,7 +25,7 @@ export const POST: APIRoute = async (context) => {
 
     try {
       const response = await fetch(
-        `${GO_BACKEND}/api/v1/bookings/${traceId}/cancel`,
+        `${GO_BACKEND}/api/v1/bookings/${encodeURIComponent(traceId)}/cancel`,
         {
           method: 'POST',
           headers: {

@@ -1,8 +1,11 @@
 import type { TractStackConfig, AstroIntegration } from '@/types/astro';
 import { createResolver } from './utils/create-resolver.js';
-import { validateConfig } from './utils/validate-config.js';
+import { goBackendCheck, validateConfig } from './utils/validate-config.js';
 import { injectTemplateFiles } from './utils/inject-files.js';
 import { resolve } from 'path';
+
+// For bin/create-tractstack.js, which asks for the address.
+export { checkGoBackend } from './utils/validate-config.js';
 
 export default function tractstack(
   userConfig: TractStackConfig = {}
@@ -12,14 +15,15 @@ export default function tractstack(
   return {
     name: 'astro-tractstack',
     hooks: {
-      'astro:config:setup': async ({ config, updateConfig, logger }) => {
+      'astro:config:setup': async ({
+        command,
+        config,
+        updateConfig,
+        logger,
+      }) => {
         validateConfig(userConfig, logger);
 
-        // Check for multi-tenant environment variable
         const enableMultiTenant = userConfig.enableMultiTenant || false;
-        logger.info(
-          `DEBUG: enableMultiTenant = ${enableMultiTenant}, process.env.PUBLIC_ENABLE_MULTI_TENANT = ${process.env.PUBLIC_ENABLE_MULTI_TENANT}`
-        );
 
         logger.info('TractStack: Starting file injection...');
         await injectTemplateFiles(resolveTemplate, logger, {
@@ -48,8 +52,15 @@ export default function tractstack(
 
         updateConfig({
           vite: {
+            plugins:
+              command === 'dev' || command === 'build'
+                ? [goBackendCheck()]
+                : [],
             define: {
-              __TRACTSTACK_VERSION__: JSON.stringify('2.0.0-alpha.1'),
+              // Where this site's server listens, for the blade fetch
+              // (lib/codeHookHelper.ts resolveInternalSiteOrigin).
+              __TRACTSTACK_SERVER_PORT__: JSON.stringify(config.server.port),
+              __TRACTSTACK_SERVER_HOST__: JSON.stringify(config.server.host),
               'import.meta.env.PUBLIC_ENABLE_MULTI_TENANT': JSON.stringify(
                 enableMultiTenant.toString()
               ),

@@ -1,15 +1,14 @@
 import type { APIRoute } from '@/types/astro';
-import { resolveTenantId } from '@/utils/tenantResolver';
+import { getTenantId } from '@/utils/tenantResolver';
 
 export const prerender = false;
 
 const getBackendUrl = () => {
-  return import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  return import.meta.env.PUBLIC_GO_BACKEND;
 };
 
-export const GET: APIRoute = async ({ request }) => {
-  const resolution = await resolveTenantId(request);
-  const tenantId = resolution.id;
+export const GET: APIRoute = async ({ request, locals }) => {
+  const tenantId = getTenantId({ locals });
 
   const url = new URL(request.url);
   const backendUrl = new URL(`${getBackendUrl()}/api/v1/youtube/videos`);

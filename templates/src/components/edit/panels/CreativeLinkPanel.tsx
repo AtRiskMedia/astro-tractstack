@@ -16,6 +16,7 @@ const CreativeLinkPanel = ({ node, childId }: BasePanelProps) => {
   const ctx = getCtx();
 
   const [actionLisp, setActionLisp] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   const isAnchor = assetMeta?.tagName === 'a';
   const restriction = isAnchor ? 'navigation' : 'action';
@@ -34,8 +35,9 @@ const CreativeLinkPanel = ({ node, childId }: BasePanelProps) => {
 
   if (!pane || !assetMeta) return null;
 
-  const handleUpdate = (newValue: string) => {
+  const handleUpdate = async (newValue: string) => {
     setActionLisp(newValue);
+    setError(null);
 
     const el = document.querySelector(
       `[data-ast-id="${childId}"]`
@@ -62,13 +64,31 @@ const CreativeLinkPanel = ({ node, childId }: BasePanelProps) => {
       }
     }
 
-    (ctx as any).updateCreativeAsset(node.id, childId, {
-      tagName: assetMeta.tagName,
-      buttonPayload: {
-        ...assetMeta.buttonPayload,
-        callbackPayload: newValue,
-      },
-    });
+    try {
+      await ctx.updateCreativeAsset(node.id, childId || '', {
+        tagName: assetMeta.tagName,
+        buttonPayload: {
+          ...assetMeta.buttonPayload,
+          callbackPayload: newValue,
+        },
+      });
+    } catch (e) {
+      // Not stored (the CSS compile failed): the element on the page goes back
+      // to what the pane holds.
+      const stored = (ctx.allNodes.get().get(node.id) as PaneNode)?.htmlAst
+        ?.editableElements?.[childId || ''];
+      if (el && stored) {
+        if (isAnchor) {
+          (el as HTMLAnchorElement).href = stored.href || '';
+        } else {
+          el.setAttribute(
+            'data-callback',
+            stored.buttonPayload?.callbackPayload || ''
+          );
+        }
+      }
+      setError(e instanceof Error ? e.message : String(e));
+    }
   };
 
   return (
@@ -92,6 +112,12 @@ const CreativeLinkPanel = ({ node, childId }: BasePanelProps) => {
           label={isAnchor ? 'Destination' : 'Interaction'}
           restriction={restriction}
         />
+
+        {error && (
+          <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
         <div className="flex items-start gap-2 rounded-md bg-blue-50 p-3 text-xs text-blue-800">
           <InformationCircleIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-blue-600" />

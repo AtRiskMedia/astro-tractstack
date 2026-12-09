@@ -1,4 +1,4 @@
-import { TractStackAPI } from '../api';
+import { TractStackAPI, apiErrorMessage } from '../api';
 import { convertToBackendFormat } from './menuHelpers';
 import type { MenuNode, MenuNodeState } from '@/types/tractstack';
 
@@ -41,7 +41,12 @@ export async function deleteMenu(
   menuId: string
 ): Promise<void> {
   const api = new TractStackAPI(tenantId);
-  await api.request(`/api/v1/nodes/menus/${menuId}`, { method: 'DELETE' });
+  const response = await api.request(`/api/v1/nodes/menus/${menuId}`, {
+    method: 'DELETE',
+  });
+  if (!response.success) {
+    throw new Error(apiErrorMessage(response, 'Failed to delete menu'));
+  }
 }
 
 /**

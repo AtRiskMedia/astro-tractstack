@@ -16,28 +16,29 @@ export function validateConfig(
     logger.info('Example components will be included');
   }
 
-  // Validate environment at build time (non-blocking warnings)
-  const goBackend = process.env.PUBLIC_GO_BACKEND;
-  const tenantId = process.env.PUBLIC_TENANTID;
-
-  if (!goBackend) {
-    logger.warn('PUBLIC_GO_BACKEND not set - this will be required at runtime');
-  } else {
-    try {
-      new URL(goBackend);
-      logger.info(`Backend URL validated: ${goBackend}`);
-    } catch {
-      logger.error(`PUBLIC_GO_BACKEND is not a valid URL: ${goBackend}`);
-    }
-  }
-
-  if (!tenantId) {
-    logger.warn('PUBLIC_TENANTID not set - this will be required at runtime');
-  } else if (!/^[a-zA-Z0-9_-]+$/.test(tenantId)) {
-    logger.error(`PUBLIC_TENANTID contains invalid characters: ${tenantId}`);
-  } else {
-    logger.info(`Tenant ID validated: ${tenantId}`);
-  }
-
   return userConfig;
+}
+
+/** Why a PUBLIC_GO_BACKEND value cannot be used, or null when it can. */
+export function checkGoBackend(value: string | undefined): string | null {
+  if (!value) return 'is not set';
+  if (!/^https?:\/\//i.test(value) || !URL.canParse(value)) {
+    return `must be an http:// or https:// address, not "${value}"`;
+  }
+  if (value.endsWith('/')) return `must not end with a slash: "${value}"`;
+  return null;
+}
+
+/**
+ * Vite plugin: stops when PUBLIC_GO_BACKEND cannot be used. It checks the value Vite
+ * resolved (.env files, mode and shell), the one that goes into the site's code.
+ */
+export function goBackendCheck() {
+  return {
+    name: 'tractstack-go-backend',
+    configResolved(config: { env: Record<string, any> }) {
+      const problem = checkGoBackend(config.env.PUBLIC_GO_BACKEND);
+      if (problem) throw new Error(`TractStack: PUBLIC_GO_BACKEND ${problem}`);
+    },
+  };
 }

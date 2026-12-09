@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { transformLivePaneForPreview } from '@/utils/etl';
 import type { NodesContext } from '@/stores/nodes';
 import { TractStackAPI } from '@/utils/api';
+import { sandboxTokenStore } from '@/stores/storykeep';
+
+const PREVIEW_CHUNK_SIZE = 50;
 
 export interface PanePreviewRequest {
   id: string;
@@ -73,16 +76,49 @@ export const PanesPreviewGenerator = ({
         }
 
         const api = new TractStackAPI(tenantId);
-        const response = await api.post('/api/v1/fragments/preview', {
-          panes: previewPayloads,
-        });
+        // Only the /sandbox editor sets a sandbox token; it has no session, so its
+        // previews go through the sandbox proxy, as callAaiAPI does.
+        const sandboxToken = sandboxTokenStore.get();
+        const fragments: Record<string, string> = {};
+        const errors: Record<string, string> = {};
 
-        if (!response.success) {
-          throw new Error(response.error || `Preview API failed`);
+        // Go accepts at most 200 panes per request; a long video page has more.
+        for (let i = 0; i < previewPayloads.length; i += PREVIEW_CHUNK_SIZE) {
+          const panes = previewPayloads.slice(i, i + PREVIEW_CHUNK_SIZE);
+          let data: any;
+
+          if (sandboxToken) {
+            const response = await fetch(`/api/sandbox`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Tenant-ID': tenantId,
+                'X-Sandbox-Token': sandboxToken,
+              },
+              credentials: 'include',
+              body: JSON.stringify({ action: 'preview', payload: { panes } }),
+            });
+            if (!response.ok) {
+              const errorText = await response.text();
+              throw new Error(
+                `Sandbox preview failed: ${response.status} ${errorText}`
+              );
+            }
+            data = await response.json();
+          } else {
+            const response = await api.post('/api/v1/fragments/preview', {
+              panes,
+            });
+            if (!response.success) {
+              throw new Error(response.error || `Preview API failed`);
+            }
+            // TractStackAPI unwraps the response.data for us
+            data = response.data;
+          }
+
+          Object.assign(fragments, data?.fragments || {});
+          Object.assign(errors, data?.errors || {});
         }
-
-        // TractStackAPI unwraps the response.data for us
-        const { fragments, errors } = response.data;
 
         const results: PaneFragmentResult[] = [];
 

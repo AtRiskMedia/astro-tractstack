@@ -30,6 +30,8 @@ interface APIConfigSectionProps {
   status: AdvancedConfigStatus | null;
   // The Schedule settings, shown read-only in the Capabilities panel.
   scheduling: SchedulingConfig | undefined;
+  // From Email and From Name are the main admin's to change.
+  isMain: boolean;
 }
 
 const API_INTEGRATIONS_ID = 'api-integrations';
@@ -51,6 +53,8 @@ const YOUTUBE_CONNECT_ERRORS: Record<string, string> = {
     'The Google account you signed in with has no YouTube channel. Sign in with the account that owns the channel.',
   channel_lookup_failed:
     'YouTube did not return your channel. Check that YouTube Data API v3 is enabled in the Google Cloud project, then try again.',
+  other_channel:
+    'This site is connected to another YouTube channel. Sign in with the account that owns it, or click Disconnect YouTube first to switch channels.',
   persist_failed: 'The connection could not be saved. Try again.',
 };
 // The `?google=` status the OAuth callback redirects back with, when Google Calendar
@@ -70,10 +74,20 @@ const GOOGLE_RETURN_ERRORS: Record<string, string> = {
   invalid_callback:
     'Google returned without a sign-in, so nothing was connected. Click Connect again.',
 };
+// The sections whose setup needs keys only the main admin may change.
+const MAIN_ONLY_SETUP = new Set([
+  'aai',
+  'bunny',
+  'shopify',
+  'resend',
+  'google',
+]);
+
 export default function APIConfigSection({
   formState,
   status,
   scheduling,
+  isMain,
 }: APIConfigSectionProps) {
   const { state, updateField, errors, isDirty, saveState } = formState;
 
@@ -105,8 +119,7 @@ export default function APIConfigSection({
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const setSectionOpen = (key: string, open: boolean) =>
     setOpenSections((current) => ({ ...current, [key]: open }));
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   // Bunny Stream
   const isDevMode = import.meta.env.DEV;
@@ -486,12 +499,16 @@ export default function APIConfigSection({
   // Opens the section where a module is connected and scrolls to it. Calendar and
   // YouTube have no section until the Google OAuth client is saved, so before that
   // they lead to the client's section.
+  // A non-main admin is only taken to a section the main admin must set up: its
+  // inputs are the main admin's, so it is not opened for them.
   const openModuleSection = (module: ModuleId) => {
     const key =
       (module === 'calendar' || module === 'youtube') && !googleClientSaved
         ? 'google'
         : module;
-    setSectionOpen(key, true);
+    if (isMain || !MAIN_ONLY_SETUP.has(key)) {
+      setSectionOpen(key, true);
+    }
     setScrollTargetId(sectionElementId(key));
   };
 
@@ -551,7 +568,9 @@ export default function APIConfigSection({
     setIsGoogleConnecting(true);
     setCalendarError('');
     try {
-      const response = await fetch('/api/google/oauth/start');
+      const response = await fetch('/api/google/oauth/start', {
+        method: 'POST',
+      });
       const payload = await response.json();
       if (!response.ok || !payload.authorization) {
         throw new Error(payload?.error || 'Failed to start Google OAuth');
@@ -571,7 +590,10 @@ export default function APIConfigSection({
     setIsYouTubeConnecting(true);
     try {
       const response = await fetch(
-        '/api/google/oauth/start?purpose=youtube&privacyAccepted=true'
+        '/api/google/oauth/start?purpose=youtube&privacyAccepted=true',
+        {
+          method: 'POST',
+        }
       );
       const payload = await response.json();
       if (!response.ok || !payload?.authorization) {
@@ -708,12 +730,20 @@ export default function APIConfigSection({
               {renderStatusBadge(aaiConfigured)}
             </div>
             {!sectionSet.aai && (
-              <BooleanToggle
-                label="Set up AssemblyAI"
-                size="sm"
-                value={isSectionOpen('aai')}
-                onChange={(value) => setSectionOpen('aai', value)}
-              />
+              <>
+                <BooleanToggle
+                  label="Set up AssemblyAI"
+                  size="sm"
+                  value={isSectionOpen('aai')}
+                  onChange={(value) => setSectionOpen('aai', value)}
+                  disabled={!isMain}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+              </>
             )}
             {isSectionOpen('aai') && (
               <>
@@ -727,8 +757,14 @@ export default function APIConfigSection({
                       ? '••••••••••••••••'
                       : 'Enter AssemblyAI API key'
                   }
+                  disabled={!isMain}
                   error={errors.aaiApiKey}
                 />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
                 <p className="mt-2 text-xs text-gray-500">
                   {aaiConfigured
                     ? 'Leave blank to keep existing key.'
@@ -750,12 +786,20 @@ export default function APIConfigSection({
               {renderStatusBadge(bunnyKeyConfigured && bunnyLibraryConfigured)}
             </div>
             {!sectionSet.bunny && (
-              <BooleanToggle
-                label="Set up Bunny Stream"
-                size="sm"
-                value={isSectionOpen('bunny')}
-                onChange={(value) => setSectionOpen('bunny', value)}
-              />
+              <>
+                <BooleanToggle
+                  label="Set up Bunny Stream"
+                  size="sm"
+                  value={isSectionOpen('bunny')}
+                  onChange={(value) => setSectionOpen('bunny', value)}
+                  disabled={!isMain}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+              </>
             )}
             {isSectionOpen('bunny') && (
               <>
@@ -771,8 +815,14 @@ export default function APIConfigSection({
                           ? '••••••••••••••••'
                           : 'Enter Bunny account API key'
                       }
+                      disabled={!isMain}
                       error={errors.bunnyApiKey}
                     />
+                    {!isMain && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        Only the main admin can change this.
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-gray-500">
                       {bunnyKeyConfigured ? (
                         'Leave blank to keep existing key.'
@@ -815,8 +865,14 @@ export default function APIConfigSection({
                           onChange={handleBunnyLibraryChange}
                           options={bunnyLibraryOptions}
                           placeholder="Select a video library"
+                          disabled={!isMain}
                           error={errors.bunnyLibraryId}
                         />
+                      )}
+                      {!isMain && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          Only the main admin can change this.
+                        </p>
                       )}
                       {bunnyLibrariesError && (
                         <p className="mt-1 text-xs text-red-600">
@@ -1064,12 +1120,20 @@ export default function APIConfigSection({
               )}
             </div>
             {!sectionSet.shopify && (
-              <BooleanToggle
-                label="Set up Shopify"
-                size="sm"
-                value={isSectionOpen('shopify')}
-                onChange={(value) => setSectionOpen('shopify', value)}
-              />
+              <>
+                <BooleanToggle
+                  label="Set up Shopify"
+                  size="sm"
+                  value={isSectionOpen('shopify')}
+                  onChange={(value) => setSectionOpen('shopify', value)}
+                  disabled={!isMain}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+              </>
             )}
             {isSectionOpen('shopify') && (
               <>
@@ -1086,8 +1150,14 @@ export default function APIConfigSection({
                           ? 'your-shop.myshopify.com'
                           : 'your-shop.myshopify.com'
                       }
+                      disabled={!isMain}
                       error={errors.shopifyStoreDomain}
                     />
+                    {!isMain && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        Only the main admin can change this.
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-gray-500">
                       {shopifyDomainConfigured
                         ? 'Leave blank to keep existing.'
@@ -1141,8 +1211,14 @@ export default function APIConfigSection({
                           ? '••••••••••••••••'
                           : 'shpat_...'
                       }
+                      disabled={!isMain}
                       error={errors.shopifyStorefrontToken}
                     />
+                    {!isMain && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        Only the main admin can change this.
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-gray-500">
                       {shopifyStorefrontConfigured
                         ? 'Leave blank to keep existing.'
@@ -1163,8 +1239,14 @@ export default function APIConfigSection({
                           ? '••••••••••••••••'
                           : 'shpss_...'
                       }
+                      disabled={!isMain}
                       error={errors.shopifyApiSecret}
                     />
+                    {!isMain && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        Only the main admin can change this.
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-gray-500">
                       {shopifySecretConfigured
                         ? 'Leave blank to keep existing.'
@@ -1219,12 +1301,20 @@ export default function APIConfigSection({
               {renderStatusBadge(resendConfigured)}
             </div>
             {!sectionSet.resend && (
-              <BooleanToggle
-                label="Set up Resend"
-                size="sm"
-                value={isSectionOpen('resend')}
-                onChange={(value) => setSectionOpen('resend', value)}
-              />
+              <>
+                <BooleanToggle
+                  label="Set up Resend"
+                  size="sm"
+                  value={isSectionOpen('resend')}
+                  onChange={(value) => setSectionOpen('resend', value)}
+                  disabled={!isMain}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+              </>
             )}
             {isSectionOpen('resend') && (
               <>
@@ -1242,8 +1332,14 @@ export default function APIConfigSection({
                   placeholder={
                     resendKeyConfigured ? '••••••••••••••••' : 're_...'
                   }
+                  disabled={!isMain}
                   error={errors.resendApiKey}
                 />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
                 <p className="mt-2 text-xs text-gray-500">
                   {resendKeyConfigured
                     ? 'Leave blank to keep existing key.'
@@ -1255,17 +1351,29 @@ export default function APIConfigSection({
                   onChange={(value) => updateField('adminEmail', value)}
                   type="email"
                   placeholder="admin@example.com"
-                  required={true}
+                  required={isMain}
+                  disabled={!isMain}
                   error={errors.adminEmail}
                 />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
                 <StringInput
                   label="From Name"
                   value={state.adminEmailName}
                   onChange={(value) => updateField('adminEmailName', value)}
                   placeholder="Your Site Name"
-                  required={true}
+                  required={isMain}
+                  disabled={!isMain}
                   error={errors.adminEmailName}
                 />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -1284,12 +1392,20 @@ export default function APIConfigSection({
               )}
             </div>
             {!sectionSet.google && (
-              <BooleanToggle
-                label="Set up a Google OAuth client"
-                size="sm"
-                value={isSectionOpen('google')}
-                onChange={(value) => setSectionOpen('google', value)}
-              />
+              <>
+                <BooleanToggle
+                  label="Set up a Google OAuth client"
+                  size="sm"
+                  value={isSectionOpen('google')}
+                  onChange={(value) => setSectionOpen('google', value)}
+                  disabled={!isMain}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+              </>
             )}
             {isSectionOpen('google') && (
               <>
@@ -1311,7 +1427,13 @@ export default function APIConfigSection({
                         ? '••••••••••••••••'
                         : 'Enter Google OAuth client ID'
                     }
+                    disabled={!isMain}
                   />
+                  {!isMain && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Only the main admin can change this.
+                    </p>
+                  )}
                   <StringInput
                     label="Google OAuth Client Secret"
                     value={state.googleOauthClientSecret}
@@ -1324,7 +1446,13 @@ export default function APIConfigSection({
                         ? '••••••••••••••••'
                         : 'Enter Google OAuth client secret'
                     }
+                    disabled={!isMain}
                   />
+                  {!isMain && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Only the main admin can change this.
+                    </p>
+                  )}
                   {!googleClientSaved && (
                     <div className="rounded-md border border-gray-200 bg-gray-50 p-4 text-xs text-gray-700">
                       <p className="font-bold text-gray-900">
@@ -1907,7 +2035,7 @@ export default function APIConfigSection({
                       <li>
                         <strong>URL:</strong> Enter your backend webhook URL:{' '}
                         <code className="rounded bg-gray-100 px-1 py-0.5 text-xs">
-                          {goBackend}/api/v1/hooks/shopify
+                          {goBackend}/api/v1/hooks/shopify?tenantId={tenantId}
                         </code>
                       </li>
                       <li>
@@ -1939,16 +2067,16 @@ export default function APIConfigSection({
                 </h4>
                 <p className="mb-4">
                   You must create a separate webhook subscription for each of
-                  the following four topics. All of them should point to the
+                  the following five topics. All of them should point to the
                   exact same URL:{' '}
                   <code className="rounded bg-gray-100 px-1 py-0.5 text-xs">
-                    {goBackend}/api/v1/hooks/shopify
+                    {goBackend}/api/v1/hooks/shopify?tenantId={tenantId}
                   </code>
                 </p>
 
                 <div className="space-y-4">
                   <div className="rounded border border-gray-200 bg-gray-50 p-4">
-                    <h5 className="font-bold">1. Order Paid</h5>
+                    <h5 className="font-bold">1. Order Payment</h5>
                     <ul className="mt-2 space-y-1 text-xs">
                       <li>
                         <span className="font-bold text-gray-900">
@@ -1960,14 +2088,14 @@ export default function APIConfigSection({
                         <span className="font-bold text-gray-900">
                           Purpose:
                         </span>{' '}
-                        Transitions the corresponding hold in the bookings
-                        database table from PENDING to CONFIRMED.
+                        Records the sale and confirms the booking the order paid
+                        for.
                       </li>
                     </ul>
                   </div>
 
                   <div className="rounded border border-gray-200 bg-gray-50 p-4">
-                    <h5 className="font-bold">3. Product Update</h5>
+                    <h5 className="font-bold">2. Product Update</h5>
                     <ul className="mt-2 space-y-1 text-xs">
                       <li>
                         <span className="font-bold text-gray-900">
@@ -1979,13 +2107,50 @@ export default function APIConfigSection({
                   </div>
 
                   <div className="rounded border border-gray-200 bg-gray-50 p-4">
-                    <h5 className="font-bold">4. Product Deletion</h5>
+                    <h5 className="font-bold">3. Product Deletion</h5>
                     <ul className="mt-2 space-y-1 text-xs">
                       <li>
                         <span className="font-bold text-gray-900">
                           Shopify Event Name:
                         </span>{' '}
                         Product deletion
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="rounded border border-gray-200 bg-gray-50 p-4">
+                    <h5 className="font-bold">4. Refund Create</h5>
+                    <ul className="mt-2 space-y-1 text-xs">
+                      <li>
+                        <span className="font-bold text-gray-900">
+                          Shopify Event Name:
+                        </span>{' '}
+                        Refund create
+                      </li>
+                      <li>
+                        <span className="font-bold text-gray-900">
+                          Purpose:
+                        </span>{' '}
+                        Records refunds on the sale; a full refund cancels its
+                        booking.
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="rounded border border-gray-200 bg-gray-50 p-4">
+                    <h5 className="font-bold">5. Order Cancellation</h5>
+                    <ul className="mt-2 space-y-1 text-xs">
+                      <li>
+                        <span className="font-bold text-gray-900">
+                          Shopify Event Name:
+                        </span>{' '}
+                        Order cancellation
+                      </li>
+                      <li>
+                        <span className="font-bold text-gray-900">
+                          Purpose:
+                        </span>{' '}
+                        Marks the sale cancelled and cancels its booking.
                       </li>
                     </ul>
                   </div>

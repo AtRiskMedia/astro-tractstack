@@ -5,7 +5,6 @@ export default defineConfig({
     lib: {
       entry: {
         index: 'index.ts',
-        config: 'config.ts',
       },
       name: 'astro-tractstack',
       formats: ['es'],

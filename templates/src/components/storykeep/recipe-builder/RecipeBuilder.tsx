@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import {
   recipeHelpers,
   RecipeValidationError,
@@ -56,6 +57,13 @@ export default function RecipeBuilder({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [isDirty, setIsDirty] = useState(Boolean(initialRecipe));
+  // Reload, tab close, Back and links ask while the recipe is unsaved. The
+  // refs are read when the user leaves.
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+  const isSavingRef = useRef(isSaving);
+  isSavingRef.current = isSaving;
+  useUnsavedGuard(() => isDirtyRef.current && !isSavingRef.current);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [testRunIdx, setTestRunIdx] = useState<number | null>(null);
 

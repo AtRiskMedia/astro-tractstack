@@ -5,7 +5,7 @@ import StoryKeepDashboard from '@/components/storykeep/Dashboard';
 import Extend from '@/components/storykeep/extend/Extend';
 import { requireAdminOrEditor, isAuthenticated, isAdmin } from '@/utils/auth';
 import { getFullContentMap } from '@/stores/analytics';
-import { getBrandConfig } from '@/utils/api/brandConfig';
+import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { preHealthCheck } from '@/utils/backend';
 
 const tenantId =
@@ -21,12 +21,20 @@ if (authCheck) {
   return authCheck;
 }
 
+// A multi-tenant install has nothing to extend: no Extend tab, no Extend page.
+if (import.meta.env.PUBLIC_ENABLE_MULTI_TENANT === 'true') {
+  return Astro.redirect('/storykeep');
+}
+
 const userIsAdmin = isAdmin(Astro);
 
 const userIsAuthenticated = isAuthenticated(Astro);
 const role = userIsAdmin ? `admin` : userIsAuthenticated ? `editor` : null;
 
-const brandConfig = await getBrandConfig(tenantId);
+const brandConfig = await loadStoryKeepBrandConfig(Astro, tenantId);
+if (brandConfig instanceof Response) {
+  return brandConfig;
+}
 const initializing = !brandConfig.SITE_INIT;
 
 if (initializing) {
@@ -46,7 +54,6 @@ try {
   );
 }
 
-const isMultiTenant = import.meta.env.PUBLIC_ENABLE_MULTI_TENANT === 'true';
 const isDev = import.meta.env.DEV;
 ---
 
@@ -62,7 +69,7 @@ const isDev = import.meta.env.DEV;
         role={role}
         initializing={initializing}
       />
-      <Extend client:only="react" isMultiTenant={isMultiTenant} isDev={isDev} />
+      <Extend client:only="react" isDev={isDev} />
     </div>
   </main>
 </Layout>

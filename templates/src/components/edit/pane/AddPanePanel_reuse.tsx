@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Combobox } from '@ark-ui/react';
+import { useRevealOnChange } from '@/hooks/useRevealOnChange';
 import { createListCollection } from '@ark-ui/react/collection';
 import ChevronUpDownIcon from '@heroicons/react/20/solid/ChevronUpDownIcon';
 import { fullContentMapStore } from '@/stores/storykeep';
@@ -43,6 +44,7 @@ const AddPaneReUsePanel = ({
     []
   );
   const [currentPage, setCurrentPage] = useState(0);
+  const rootRef = useRevealOnChange<HTMLDivElement>(currentPage);
 
   useEffect(() => {
     const ctx = getCtx();
@@ -172,34 +174,12 @@ const AddPaneReUsePanel = ({
         throw new Error('No storyfragment found');
       }
 
-      templateData.paneNode.parentId = storyfragmentId;
-
-      const location = first ? 'before' : 'after';
-      const elIdx = storyFragmentNode.paneIds.indexOf(nodeId);
-      let specificIdx = elIdx;
-      if (elIdx !== -1) {
-        if (location === 'before') {
-          specificIdx = Math.max(0, specificIdx - 1);
-        } else {
-          specificIdx = Math.min(
-            specificIdx + 1,
-            storyFragmentNode.paneIds.length
-          );
-        }
-      }
-
-      ctx.addNode(templateData.paneNode);
-      ctx.linkChildToParent(
-        templateData.paneNode.id,
-        templateData.paneNode.parentId,
-        specificIdx
-      );
-      ctx.addNodes(templateData.childNodes);
-      ctx.insertPaneId(
+      ctx.insertStoredPane(
         storyfragmentId,
-        templateData.paneNode.id,
+        templateData.paneNode,
+        templateData.childNodes,
         nodeId,
-        location
+        first ? 'before' : 'after'
       );
 
       setMode(PaneAddMode.DEFAULT);
@@ -228,7 +208,7 @@ const AddPaneReUsePanel = ({
   `;
 
   return (
-    <div className="p-0.5 shadow-inner">
+    <div ref={rootRef} className="p-0.5 shadow-inner">
       <style>{comboboxItemStyles}</style>
       <div className="w-full rounded-md bg-white p-1.5">
         <div className="flex flex-wrap items-center gap-2">

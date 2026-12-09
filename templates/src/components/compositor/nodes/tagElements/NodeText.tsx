@@ -38,7 +38,9 @@ export const NodeText = (props: NodeProps) => {
               startNodeId: props.nodeId,
               startCharOffset: startOffset,
               endNodeId: props.nodeId,
-              endCharOffset: startOffset,
+              // A pressed word is selected whole; a pressed gap only starts
+              // the range.
+              endCharOffset: segment.trim() === '' ? startOffset : endOffset,
             },
             e
           );
@@ -71,19 +73,11 @@ export const NodeText = (props: NodeProps) => {
         selection.startNodeId === currentNodeId && // Selection must start in this node
         selection.endNodeId === currentNodeId // Selection must end in this node
       ) {
-        const { startCharOffset, endCharOffset } = selection;
-
-        let selStartChar = startCharOffset;
-        let selEndChar = endCharOffset;
-
-        // Handle backward selection within this single node
-        if (startCharOffset > endCharOffset) {
-          selStartChar = endCharOffset;
-          selEndChar = startCharOffset;
-        }
-
-        // Check if current span falls within the character range
-        if (endOffset > selStartChar && startOffset < selEndChar) {
+        // The range is ordered while it is dragged (orderSelection).
+        if (
+          endOffset > selection.startCharOffset &&
+          startOffset < selection.endCharOffset
+        ) {
           isInSelection = true;
         }
       }
@@ -94,7 +88,7 @@ export const NodeText = (props: NodeProps) => {
           className={
             isInSelection ? 'outline-dotted outline-2 outline-blue-600' : ''
           }
-          onMouseDown={handleMouseDown} // <--- ADDED THIS
+          onMouseDown={handleMouseDown}
           data-parent-text-node-id={props.nodeId}
           data-start-char-offset={startOffset}
           data-end-char-offset={endOffset}

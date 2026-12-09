@@ -12,6 +12,10 @@ interface Props {
   // The channel's current broadcast when the page was rendered.
   broadcast: YouTubeCurrentBroadcast | null;
   paneId?: string;
+  // The server's clock when the page was rendered, in milliseconds. The
+  // countdown starts from it, so the server's HTML and the browser's first
+  // render are the same text.
+  renderedAt: number;
 }
 
 const labelStyle: CSSProperties = {
@@ -39,8 +43,10 @@ function formatCountdown(scheduledStart: number, now: number): string {
   return `Starts in ${minutes} min`;
 }
 
+// The start time in the visitor's own time zone. Only the browser knows the
+// zone, so this is drawn after the view has mounted.
 function formatStartTime(scheduledStart: number): string {
-  return new Date(scheduledStart * 1000).toLocaleString(undefined, {
+  return new Date(scheduledStart * 1000).toLocaleString('en-US', {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -56,12 +62,15 @@ function formatStartTime(scheduledStart: number): string {
 export default function YouTubeLive({
   broadcast: initialBroadcast = null,
   paneId = '',
+  renderedAt,
 }: Props) {
   const [broadcast, setBroadcast] = useState<YouTubeCurrentBroadcast | null>(
     initialBroadcast
   );
   const [playing, setPlaying] = useState<YouTubeViewVideo | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(renderedAt);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -151,8 +160,11 @@ export default function YouTubeLive({
         {video.title}
       </h2>
       {state === 'upcoming' && scheduledStart !== null && (
+        // The line is there from the start, so the time takes no new space.
         <p style={{ margin: 0, fontSize: '0.875rem', opacity: 0.7 }}>
-          {formatStartTime(scheduledStart)}
+          <time dateTime={new Date(scheduledStart * 1000).toISOString()}>
+            {mounted ? formatStartTime(scheduledStart) : '\u00a0'}
+          </time>
         </p>
       )}
     </section>

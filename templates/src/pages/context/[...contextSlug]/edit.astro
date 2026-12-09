@@ -3,17 +3,17 @@ import { ulid } from 'ulid';
 import Layout from '@/layouts/Layout.astro';
 import Header from '@/components/Header.astro';
 import { getFullContentMap } from '@/stores/analytics';
-import { getBrandConfig } from '@/utils/api/brandConfig';
+import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { joinUrlPaths } from '@/utils/helpers';
 import { handleFailedResponse } from '@/utils/backend';
-import { availableCodeHookIds } from '@/custom/codehooks';
+import { codeHookBladeIds } from '@/lib/codeHookBlades';
 import { offeredCodeHooks } from '@/constants/codehooks';
 import StoryKeepHeader from '@/components/edit/Header';
 import StoryKeepToolBar from '@/components/edit/ToolBar';
 import StoryKeepToolMode from '@/components/edit/ToolMode';
 import SettingsPanel from '@/components/edit/SettingsPanel';
 import { Compositor } from '@/components/compositor/Compositor';
-import { requireAdminOrEditor } from '@/utils/auth';
+import { requireAdminOrEditor, getCurrentUser } from '@/utils/auth';
 import { preHealthCheck } from '@/utils/backend';
 
 const tenantId =
@@ -32,11 +32,17 @@ const authCheck = requireAdminOrEditor(Astro);
 if (authCheck) {
   return authCheck;
 }
+// Signed in (checked above): a save that finds the session expired asks this
+// account, and only this one, to sign in again.
+const username = getCurrentUser(Astro)!.username;
 
-const goBackend = import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
-const brandConfig = await getBrandConfig(tenantId);
-const availableCodeHooks = offeredCodeHooks(availableCodeHookIds, brandConfig);
+const brandConfig = await loadStoryKeepBrandConfig(Astro, tenantId);
+if (brandConfig instanceof Response) {
+  return brandConfig;
+}
+const availableCodeHooks = offeredCodeHooks(codeHookBladeIds, brandConfig);
 if (!brandConfig.SITE_INIT) {
   return Astro.redirect('/storykeep');
 }
@@ -70,7 +76,7 @@ if (contextSlug === 'create') {
   contextPaneID = emptyContextPane.id;
 } else {
   // Existing backend fetch logic - use full-payload endpoint
-  const endpoint = `${goBackend}/api/v1/nodes/panes/slug/${contextSlug}/full-payload`;
+  const endpoint = `${goBackend}/api/v1/nodes/panes/slug/${encodeURIComponent(contextSlug)}/full-payload`;
 
   try {
     const response = await fetch(endpoint, {
@@ -153,7 +159,12 @@ for (const [key, value] of Astro.url.searchParams) {
     role="banner"
     class="left-0 right-0 z-101 bg-mywhite drop-shadow transition-all duration-200"
   >
-    <StoryKeepHeader slug={contextSlug} isContext={true} client:only="react" />
+    <StoryKeepHeader
+      slug={contextSlug}
+      isContext={true}
+      username={username}
+      client:only="react"
+    />
   </section>
 
   <div class="flex min-h-screen">

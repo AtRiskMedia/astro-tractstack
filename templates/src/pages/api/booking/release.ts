@@ -1,14 +1,14 @@
 import type { APIRoute } from '@/types/astro';
+import { isTraceId } from '@/utils/traceId';
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  const GO_BACKEND =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const GO_BACKEND = import.meta.env.PUBLIC_GO_BACKEND;
 
   try {
-    const { traceId } = await request.json();
+    const { traceId, holdSecret } = await request.json();
 
-    if (!traceId) {
-      return new Response(JSON.stringify({ error: 'traceId is required' }), {
+    if (!isTraceId(traceId)) {
+      return new Response(JSON.stringify({ error: 'invalid traceId' }), {
         status: 400,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -21,15 +21,19 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     try {
       const response = await fetch(
-        `${GO_BACKEND}/api/v1/bookings/hold/${traceId}`,
+        `${GO_BACKEND}/api/v1/bookings/hold/${encodeURIComponent(traceId)}`,
         {
           method: 'DELETE',
           headers: {
+            'Content-Type': 'application/json',
             'X-Tenant-ID': tenantId,
             ...(request.headers.get('Authorization') && {
               Authorization: request.headers.get('Authorization')!,
             }),
           },
+          body: JSON.stringify({
+            holdSecret: typeof holdSecret === 'string' ? holdSecret : '',
+          }),
           signal: controller.signal,
         }
       );

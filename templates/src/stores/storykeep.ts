@@ -19,6 +19,8 @@ import type {
 } from '@/types/nodeProps';
 
 export const fullContentMapStore = atom<FullContentMapItem[]>([]);
+// The Bookings dashboard's open tab.
+export const bookingsActiveTabStore = atom<string>('dashboards');
 export const hasArtpacksStore = map<ArtpacksStore>({});
 export const urlParamsStore = atom<Record<string, string | boolean>>({});
 export const canonicalURLStore = atom<string>('');
@@ -27,7 +29,9 @@ export const preferredThemeStore = atom<Theme>('light');
 export const hasAssemblyAIStore = atom<boolean>(false);
 export const codehookMapStore = atom<string[]>([]);
 
-export const pendingHomePageSlugStore = atom<string | null>(null);
+// The id of the page to make the home page at the next save (it follows a rename).
+// Reset whenever the editor builds its tree.
+export const pendingHomePageIdStore = atom<string | null>(null);
 
 export const saasModalOpenStore = atom<boolean>(false);
 export const sandboxTokenStore = atom<string | null>(null);

@@ -7,11 +7,13 @@ import type { LoadData } from '@/types/compositorTypes';
 interface Props {
   initialSuitcase: LoadData;
   fullContentMap: FullContentMapItem[];
+  username: string;
 }
 
 export default function HydrateWizard({
   initialSuitcase,
   fullContentMap,
+  username,
 }: Props) {
   const [status, setStatus] = useState<'preparing' | 'ready' | 'error'>(
     'preparing'
@@ -62,6 +64,7 @@ export default function HydrateWizard({
         show={true}
         slug="hello"
         isContext={false}
+        username={username}
         onClose={() => {}}
         hydrate={true}
       />

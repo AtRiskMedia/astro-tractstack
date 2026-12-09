@@ -4,7 +4,6 @@ import {
   convertToLocalState as convertAdvancedToLocalState,
   convertToBackendFormat,
   validateAdvancedConfig,
-  advancedStateIntercept,
 } from '@/utils/api/advancedHelpers';
 import {
   convertToLocalState as convertBrandToLocalState,
@@ -15,7 +14,7 @@ import {
   getAdvancedConfigStatus,
   saveAdvancedConfig,
 } from '@/utils/api/advancedConfig';
-import { getBrandConfig, saveBrandConfig } from '@/utils/api/brandConfig';
+import { getFullBrandConfig, saveBrandConfig } from '@/utils/api/brandConfig';
 import UnsavedChangesBar from '@/components/form/UnsavedChangesBar';
 import AuthConfigSection from '@/components/form/advanced/AuthConfigSection';
 import SiteUserManagementSection from '@/components/form/advanced/SiteUserManagementSection';
@@ -54,7 +53,11 @@ export default function StoryKeepDashboard_Advanced({
         adminEmail: state.adminEmail,
         adminEmailName: state.adminEmailName,
       };
-      const brandErrors = validateBrandConfig(brandLocal);
+      // From Email and From Name are the main admin's; for anyone else they are
+      // shown read-only and not checked.
+      const brandErrors = validateBrandConfig(brandLocal, {
+        mainAdminFields: isMain,
+      });
       return {
         ...advancedErrors,
         ...(brandErrors.adminEmail && { adminEmail: brandErrors.adminEmail }),
@@ -63,7 +66,7 @@ export default function StoryKeepDashboard_Advanced({
         }),
       };
     },
-    [brandConfig]
+    [brandConfig, isMain]
   );
 
   useEffect(() => {
@@ -88,16 +91,26 @@ export default function StoryKeepDashboard_Advanced({
   const formState = useFormState<AdvancedConfigState>({
     initialData: convertAdvancedToLocalState(status),
     validator: validateAdvancedForm,
-    interceptor: advancedStateIntercept,
     onSave: async (state: AdvancedConfigState) => {
       const backendPayload = convertToBackendFormat(state);
       await saveAdvancedConfig(tenantId, backendPayload);
 
-      const brandConfigFresh = await getBrandConfig(tenantId);
+      const brandConfigFresh = await getFullBrandConfig(tenantId);
       const brandLocal = convertBrandToLocalState(brandConfigFresh);
-      brandLocal.adminEmail = state.adminEmail.trim();
-      brandLocal.adminEmailName = state.adminEmailName.trim();
-      await saveBrandConfig(tenantId, convertBrandToBackendFormat(brandLocal));
+      const adminEmail = state.adminEmail.trim();
+      const adminEmailName = state.adminEmailName.trim();
+      // The brand config is saved only when the sender changed.
+      if (
+        adminEmail !== brandLocal.adminEmail.trim() ||
+        adminEmailName !== brandLocal.adminEmailName.trim()
+      ) {
+        brandLocal.adminEmail = adminEmail;
+        brandLocal.adminEmailName = adminEmailName;
+        await saveBrandConfig(
+          tenantId,
+          convertBrandToBackendFormat(brandLocal)
+        );
+      }
 
       const newStatus = await getAdvancedConfigStatus(tenantId);
       setStatus(newStatus);
@@ -208,11 +221,7 @@ export default function StoryKeepDashboard_Advanced({
 
       <div className="space-y-8">
         <DatabaseStatusSection />
-        <AuthConfigSection
-          formState={formState}
-          status={status}
-          isMain={isMain}
-        />
+        <AuthConfigSection />
         <SiteUserManagementSection
           isMain={isMain}
           currentSub={currentSub}
@@ -222,6 +231,7 @@ export default function StoryKeepDashboard_Advanced({
           formState={formState}
           status={status}
           scheduling={brandConfig.SCHEDULING}
+          isMain={isMain}
         />
       </div>
     </div>

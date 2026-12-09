@@ -1,14 +1,13 @@
 import type { APIRoute } from '@/types/astro';
 
 export const GET: APIRoute = async ({ request, locals, url }) => {
-  const GO_BACKEND =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const GO_BACKEND = import.meta.env.PUBLIC_GO_BACKEND;
   const tenantId =
     locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
 
   const forwardedProto =
     request.headers.get('x-forwarded-proto') || url.protocol.replace(':', '');
-  const forwardedHost = request.headers.get('x-forwarded-host') || url.host;
+  const forwardedHost = request.headers.get('host') || url.host;
 
   const response = await fetch(
     `${GO_BACKEND}/api/v1/google/oauth/callback${url.search}`,

@@ -6,7 +6,10 @@ import {
   resolveCodeHookFullContentMap,
 } from '@/lib/codeHookHelper';
 
-const { tenantId, options } = parseCodeHookBladeContext(Astro.url.searchParams);
+const { tenantId, options } = parseCodeHookBladeContext(
+  Astro.url.searchParams,
+  Astro.locals
+);
 const fullContentMap = await resolveCodeHookFullContentMap(tenantId);
 ---
 

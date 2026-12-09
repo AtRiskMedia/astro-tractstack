@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { useStore } from '@nanostores/react';
-import { cartStore, addQueue, type CartAction } from '@/stores/shopify';
+import { addQueue, type CartAction } from '@/stores/commerce';
+import { collectServiceGids } from '@/components/shopify/shopifyHelpers';
 import {
-  collectServiceGids,
   isResourceOffered,
   type CommerceFeatures,
-} from '@/components/shopify/shopifyHelpers';
+} from '@/components/commerce/commerceHelpers';
 import { getShopifyImage } from '@/utils/helpers';
 import type { ResourceNode } from '@/types/compositorTypes';
 
@@ -38,8 +37,6 @@ interface ProductCardProps {
 }
 
 function ProductCard({ resource, allServices }: ProductCardProps) {
-  const cart = useStore(cartStore);
-
   const serviceBoundSlug = resource.optionsPayload?.serviceBound as
     | string
     | undefined;

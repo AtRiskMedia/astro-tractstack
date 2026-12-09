@@ -1,6 +1,4 @@
 import {
-  HEADER_RESOURCES_TTL,
-  RESOURCES_TTL,
   buildResourceCacheKey,
   getResourceCacheEntry,
   resourceInflight,
@@ -15,9 +13,11 @@ export interface GetResourcesOptions {
 }
 
 /**
- * Tenant+query keyed resource fetch with TTL, in-flight dedup, and
- * If-None-Match revalidation against the Go resources version ETag.
- * Empty results are cached. Freshness is judged against the caller's ttlMs.
+ * Tenant+query keyed resource fetch with in-flight dedup. Every call asks the
+ * backend whether the resources changed (If-None-Match against the Go
+ * resources version ETag; 304 reuses the cached answer), so a change shows on
+ * the next render. A caller that passes ttlMs reuses the cached answer for
+ * that long without asking. Empty results are cached.
  */
 export async function getResources(
   tenantId: string,
@@ -25,7 +25,7 @@ export async function getResources(
 ): Promise<ResourceNode[]> {
   const categories = options.categories ?? [];
   const slugs = options.slugs ?? [];
-  const ttlMs = options.ttlMs ?? RESOURCES_TTL;
+  const ttlMs = options.ttlMs ?? 0;
 
   if (categories.length === 0 && slugs.length === 0) {
     return [];
@@ -45,8 +45,7 @@ export async function getResources(
   }
 
   const promise = (async (): Promise<ResourceNode[]> => {
-    const goBackend =
-      import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+    const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
     try {
       const headers: Record<string, string> = {
@@ -105,7 +104,7 @@ export async function getResources(
 export async function getHeaderResources(
   tenantId: string,
   categories: string[],
-  ttl: number = HEADER_RESOURCES_TTL
+  ttl?: number
 ): Promise<ResourceNode[]> {
   return getResources(tenantId, { categories, ttlMs: ttl });
 }
@@ -125,6 +124,6 @@ export async function getCodeHookResources(
   return getResources(tenantId, {
     categories,
     slugs,
-    ttlMs: opts?.ttlMs ?? RESOURCES_TTL,
+    ttlMs: opts?.ttlMs,
   });
 }

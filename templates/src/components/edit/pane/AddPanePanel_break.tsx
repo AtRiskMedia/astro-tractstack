@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState, useMemo } from 'react';
 import { Combobox } from '@ark-ui/react';
+import { useRevealOnChange } from '@/hooks/useRevealOnChange';
 import { createListCollection } from '@ark-ui/react/collection';
 import ChevronUpDownIcon from '@heroicons/react/20/solid/ChevronUpDownIcon';
 import CheckIcon from '@heroicons/react/20/solid/CheckIcon';
@@ -81,6 +82,7 @@ const AddPaneBreakPanel = ({
 }: AddPaneBreakPanelProps) => {
   const [previews, setPreviews] = useState<PreviewPane[]>([]);
   const [currentPage, setCurrentPage] = useState(0);
+  const rootRef = useRevealOnChange<HTMLDivElement>(currentPage);
   const [renderedPages, setRenderedPages] = useState<Set<number>>(new Set());
   const [variantQuery, setVariantQuery] = useState('');
   const [selectedVariant, setSelectedVariant] = useState<string>('all');
@@ -292,7 +294,7 @@ const AddPaneBreakPanel = ({
   `;
 
   return (
-    <div className="p-0.5 shadow-inner">
+    <div ref={rootRef} className="p-0.5 shadow-inner">
       <style>{comboboxItemStyles}</style>
       <div className="group flex w-full gap-1 rounded-md bg-white p-1.5">
         <button

@@ -1,8 +1,7 @@
 import type { APIRoute } from '@/types/astro';
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  const GO_BACKEND =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const GO_BACKEND = import.meta.env.PUBLIC_GO_BACKEND;
 
   try {
     // Forward the request to the Go backend
@@ -32,11 +31,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
       const data = await response.json();
 
-      // Return the response with the same status code
+      // Return the response with the same status code; a refused sign-in (429)
+      // carries Retry-After, which the forms show as minutes.
+      const retryAfter = response.headers.get('Retry-After');
       return new Response(JSON.stringify(data), {
         status: response.status,
         headers: {
           'Content-Type': 'application/json',
+          ...(retryAfter && { 'Retry-After': retryAfter }),
         },
       });
     } catch (fetchError) {

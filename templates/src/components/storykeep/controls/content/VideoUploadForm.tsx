@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import * as tus from 'tus-js-client';
 import { cancelBunnyUpload, createBunnyUpload } from '@/utils/api/bunnyConfig';
 import { ASSEMBLYAI_REQUIRED_TITLE } from '@/constants/bunnyVideo';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import type { ChangeEvent } from 'react';
 
 interface VideoUploadFormProps {
@@ -29,8 +30,7 @@ export default function VideoUploadForm({
   hasAAI,
   onChanged,
 }: VideoUploadFormProps) {
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
@@ -46,20 +46,14 @@ export default function VideoUploadForm({
 
   const isBusy = phase === 'starting' || phase === 'uploading';
 
-  // The upload lives only in this page: leaving it loses the upload.
-  useEffect(() => {
-    if (!isBusy) return;
-
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
-  }, [isBusy]);
+  // The upload lives only in this page: leaving it loses the upload, so
+  // reload, tab close, Back and links ask first.
+  const isBusyRef = useRef(isBusy);
+  isBusyRef.current = isBusy;
+  useUnsavedGuard(
+    () => isBusyRef.current,
+    'A video is still uploading. If you leave, the upload is lost.'
+  );
 
   const resetForm = () => {
     setFile(null);

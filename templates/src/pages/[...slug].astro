@@ -4,10 +4,7 @@ import { getBrandConfig } from '@/utils/api/brandConfig';
 import { getFullContentMap } from '@/stores/analytics';
 import { getOrSetSessionId } from '@/lib/session';
 import { getStoryData } from '@/lib/storyData';
-import {
-  fetchCodeHookBladesForPanes,
-  resolveSSRFetchOrigin,
-} from '@/lib/codeHookHelper';
+import { fetchCodeHookBladesForPanes } from '@/lib/codeHookHelper';
 import { preHealthCheck } from '@/utils/backend';
 
 const tenantId =
@@ -77,8 +74,6 @@ const codeHookHtml = await fetchCodeHookBladesForPanes({
   paneIds,
   codeHookTargets,
   tenantId,
-  request: Astro.request,
-  origin: resolveSSRFetchOrigin(Astro.url, brandConfig.SITE_URL),
 });
 
 const ogImage =
@@ -150,6 +145,7 @@ paneIds.forEach((paneId: string) => {
                             unsetBeliefIds:
                               storyData.codeHookVisibility[paneId].join(','),
                             paneId: paneId,
+                            goBack: '1',
                           })}
                           hx-preserve="true"
                         >

@@ -70,6 +70,8 @@ export interface ResolvedMoment {
   endWord: number;
   position: number;
   // The required span types the moment lacks.
+  // Raised by every update. An update sends the version it was built from.
+  version: number;
   missingSpanTypes: string[];
   spans: ResolvedMomentSpan[];
   // Corrected text from the moment's start to its stop, paragraphs separated
@@ -88,6 +90,23 @@ export type SaveEditsResult =
   | { conflict: false; version: number }
   // The save was refused as stale; `edits` is what the server holds now.
   | { conflict: true; edits: TranscriptEdits };
+
+export type UpdateMomentResult =
+  | { conflict: false; moment: ResolvedMoment }
+  // The update was refused as stale; `moment` is what the server holds now.
+  | { conflict: true; moment: ResolvedMoment };
+
+// A moment request the server refused or that failed. `status` is the HTTP
+// status when the server answered: 404 for a moment deleted elsewhere.
+export class MomentRequestError extends Error {
+  status?: number;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = 'MomentRequestError';
+    this.status = status;
+  }
+}
 
 // The backend reads at most this many word chunks per call.
 export const TRANSCRIPT_MAX_CHUNKS_PER_READ = 10;
@@ -234,7 +253,10 @@ export const transcriptHelpers = {
       moment
     );
     if (!response.success || !response.data) {
-      throw new Error(response.error || 'Failed to create the moment');
+      throw new MomentRequestError(
+        response.error || 'Failed to create the moment',
+        response.status
+      );
     }
     return response.data;
   },
@@ -250,23 +272,36 @@ export const transcriptHelpers = {
       { ids }
     );
     if (!response.success) {
-      throw new Error(response.error || 'Failed to reorder the moments');
+      throw new MomentRequestError(
+        response.error || 'Failed to reorder the moments',
+        response.status
+      );
     }
   },
 
+  // Updates a moment built from `version`. A stale version is not an error:
+  // it comes back as a conflict carrying the server's moment (recognised by
+  // the body's `error`, as saveEdits does).
   updateMoment: async (
     momentId: string,
-    moment: MomentInput
-  ): Promise<ResolvedMoment> => {
+    moment: MomentInput,
+    version: number
+  ): Promise<UpdateMomentResult> => {
     const api = getApi();
     const response = await api.put<ResolvedMoment>(
       `/api/v1/transcript-moments/${momentId}`,
-      moment
+      { ...moment, version }
     );
     if (!response.success || !response.data) {
-      throw new Error(response.error || 'Failed to save the moment');
+      if (response.error === VERSION_CONFLICT && response.data) {
+        return { conflict: true, moment: response.data };
+      }
+      throw new MomentRequestError(
+        response.error || 'Failed to save the moment',
+        response.status
+      );
     }
-    return response.data;
+    return { conflict: false, moment: response.data };
   },
 
   deleteMoment: async (momentId: string): Promise<void> => {
@@ -276,7 +311,10 @@ export const transcriptHelpers = {
       { method: 'DELETE' }
     );
     if (!response.success) {
-      throw new Error(response.error || 'Failed to delete the moment');
+      throw new MomentRequestError(
+        response.error || 'Failed to delete the moment',
+        response.status
+      );
     }
   },
 };

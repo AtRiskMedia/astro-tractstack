@@ -43,7 +43,6 @@ export function convertToLocalState(
     hasShopify: brandConfig.HAS_SHOPIFY ?? false,
     showShopifyHelper: brandConfig.SHOW_SHOPIFY_HELPER ?? false,
     hasResend: brandConfig.HAS_RESEND ?? false,
-    hasHydrationToken: brandConfig.HAS_HYDRATION_TOKEN ?? false,
     adminEmail: brandConfig.ADMIN_EMAIL ?? '',
     adminEmailName: brandConfig.ADMIN_EMAIL_NAME ?? '',
     // A schedule that has never been saved arrives from the backend with an
@@ -59,7 +58,7 @@ export function convertToLocalState(
       : {
           timezone: 'UTC',
           bufferGapsMinutes: 15,
-          maxLengthMinutes: 0,
+          maxLengthMinutes: 180,
           allowRemote: false,
           remoteOnly: false,
           businessHours: {},
@@ -125,14 +124,28 @@ export function convertToBackendFormat(
 }
 
 /**
+ * Which brand fields the signed-in user may change. Site URL, Admin Email and
+ * Admin Email Name are the main admin's; a field the user cannot change is not
+ * validated, so a stored value never blocks their save.
+ */
+export interface BrandEditableFields {
+  mainAdminFields: boolean;
+}
+
+/**
  * Validation function for brand configuration
  * Returns field-level error messages
  */
-export function validateBrandConfig(state: BrandConfigState): FieldErrors {
+export function validateBrandConfig(
+  state: BrandConfigState,
+  editable: BrandEditableFields = { mainAdminFields: true }
+): FieldErrors {
   const errors: FieldErrors = {};
 
   // Validate required fields
-  if (!state.siteUrl?.trim()) {
+  if (!editable.mainAdminFields) {
+    // Site URL is not the user's to change.
+  } else if (!state.siteUrl?.trim()) {
     errors.siteUrl = 'Site URL is required';
   } else if (!isValidUrl(state.siteUrl)) {
     errors.siteUrl = 'Please enter a valid URL';
@@ -145,14 +158,16 @@ export function validateBrandConfig(state: BrandConfigState): FieldErrors {
     errors.footer = 'Site footer is required';
   }
 
-  if (!state.adminEmail?.trim()) {
-    errors.adminEmail = 'Admin Email is required';
-  } else if (!isValidEmail(state.adminEmail)) {
-    errors.adminEmail = 'Please enter a valid email address';
-  }
+  if (editable.mainAdminFields) {
+    if (!state.adminEmail?.trim()) {
+      errors.adminEmail = 'Admin Email is required';
+    } else if (!isValidEmail(state.adminEmail)) {
+      errors.adminEmail = 'Please enter a valid email address';
+    }
 
-  if (!state.adminEmailName?.trim()) {
-    errors.adminEmailName = 'Admin Email Name is required';
+    if (!state.adminEmailName?.trim()) {
+      errors.adminEmailName = 'Admin Email Name is required';
+    }
   }
 
   // Validate brand colors (must have exactly 8)

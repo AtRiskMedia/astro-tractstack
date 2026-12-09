@@ -8,6 +8,9 @@ import {
 } from '@/stores/analytics';
 import { classNames } from '@/utils/helpers';
 import ArrowDownTrayIcon from '@heroicons/react/24/outline/ArrowDownTrayIcon';
+import ListBulletIcon from '@heroicons/react/24/outline/ListBulletIcon';
+import LeadsListModal from './LeadsListModal';
+import BuildInfoCard from './BuildInfoCard';
 import DashboardActivity from './Dashboard_Activity';
 import SankeyDiagram from '../codehooks/SankeyDiagram';
 import EpinetDurationSelector from '../codehooks/EpinetDurationSelector';
@@ -18,6 +21,8 @@ import type { FullContentMapItem } from '@/types/tractstack';
 interface StoryKeepDashboardAnalyticsProps {
   fullContentMap: FullContentMapItem[];
   initializing?: boolean;
+  // The leads list and its download are for admins.
+  role?: string | null;
 }
 
 interface ErrorBoundaryProps {
@@ -77,6 +82,7 @@ interface LeadsData {
 interface SankeyNode {
   name: string;
   id: string;
+  visitors: number;
 }
 
 interface SankeyLink {
@@ -108,6 +114,7 @@ interface AnalyticsState {
   isLoading: boolean;
   status: string;
   error: string | null;
+  refreshing?: boolean;
 }
 
 const DurationSelector = ({
@@ -152,9 +159,12 @@ const DurationSelector = ({
 export default function StoryKeepDashboard_Analytics({
   fullContentMap,
   initializing = false,
+  role,
 }: StoryKeepDashboardAnalyticsProps) {
   const $epinetCustomFilters = useStore(epinetCustomFilters);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [leadsOpen, setLeadsOpen] = useState(false);
+  const canExportLeads = role === 'admin';
 
   const [analytics, setAnalytics] = useState<AnalyticsState>({
     dashboard: null,
@@ -240,8 +250,7 @@ export default function StoryKeepDashboard_Analytics({
       setIsDownloading(true);
 
       const config = window.TRACTSTACK_CONFIG;
-      const backendUrl =
-        import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+      const backendUrl = import.meta.env.PUBLIC_GO_BACKEND;
       const response = await fetch(
         `${backendUrl}/api/v1/admin/leads/download`,
         {
@@ -281,17 +290,17 @@ export default function StoryKeepDashboard_Analytics({
   const stats = [
     {
       name: 'Past 24 Hours',
-      events: analytics.dashboard?.stats?.daily ?? 0,
+      visitors: analytics.dashboard?.stats?.daily ?? 0,
       period: '24h',
     },
     {
       name: 'Past 7 Days',
-      events: analytics.dashboard?.stats?.weekly ?? 0,
+      visitors: analytics.dashboard?.stats?.weekly ?? 0,
       period: '7d',
     },
     {
       name: 'Past 28 Days',
-      events: analytics.dashboard?.stats?.monthly ?? 0,
+      visitors: analytics.dashboard?.stats?.monthly ?? 0,
       period: '28d',
     },
   ];
@@ -310,6 +319,11 @@ export default function StoryKeepDashboard_Analytics({
               (Loading data...)
             </span>
           )}
+          {analytics.refreshing && (
+            <span className="ml-2 text-sm font-normal text-gray-500">
+              (Updating data...)
+            </span>
+          )}
         </h2>
         <p className="mt-1 text-sm text-gray-600">
           Comprehensive analytics for your StoryKeep content and user engagement
@@ -324,7 +338,7 @@ export default function StoryKeepDashboard_Analytics({
       )}
 
       {/* Live Operations Row */}
-      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {/* Card 1: Active Visitors */}
         <div className="rounded-lg border border-gray-100 bg-white px-4 py-3 shadow-sm transition-colors hover:border-cyan-100">
           <div className="flex items-center gap-2">
@@ -348,11 +362,13 @@ export default function StoryKeepDashboard_Analytics({
           <dt className="text-sm font-bold text-gray-800">Traffic Velocity</dt>
           <dd className="mt-2">
             <div className="text-2xl font-bold tracking-tight text-cyan-700">
-              {analytics.pulse ? formatNumber(analytics.pulse.velocity) : '-'}{' '}
+              {analytics.pulse && analytics.pulse.velocity !== null
+                ? formatNumber(analytics.pulse.velocity)
+                : '-'}{' '}
               <span className="text-sm font-normal text-gray-500">/ Hr</span>
             </div>
             <div className="mt-1 text-xs text-gray-600">
-              Events (Last Full Hour)
+              Visitors (Last Full Hour)
             </div>
           </dd>
         </div>
@@ -387,6 +403,9 @@ export default function StoryKeepDashboard_Analytics({
             )}
           </dd>
         </div>
+
+        {/* Card 4: Site Build */}
+        <BuildInfoCard />
       </div>
 
       {/* Stats Cards Grid */}
@@ -420,9 +439,9 @@ export default function StoryKeepDashboard_Analytics({
               <dd className="mt-1 md:mt-2">
                 <div className="flex items-end justify-between">
                   <div className="flex-1">
-                    <div className="text-sm text-gray-600">Events</div>
+                    <div className="text-sm text-gray-600">Visitors</div>
                     <div className="text-2xl font-bold tracking-tight text-cyan-700">
-                      {item.events === 0 ? '-' : formatNumber(item.events)}
+                      {item.visitors === 0 ? '-' : formatNumber(item.visitors)}
                     </div>
                   </div>
                 </div>
@@ -480,16 +499,26 @@ export default function StoryKeepDashboard_Analytics({
         <div className="col-span-3 rounded-lg border border-gray-100 bg-white px-4 py-3 shadow-sm transition-colors hover:border-cyan-100">
           <div className="flex items-center justify-between">
             <dt className="text-sm font-bold text-gray-800">Total Leads</dt>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={downloadLeadsCSV}
-                disabled={isDownloading}
-                className="inline-flex items-center gap-1 rounded bg-cyan-600 px-2 py-1 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-50"
-              >
-                <ArrowDownTrayIcon className="h-3 w-3" />
-                {isDownloading ? 'Downloading...' : 'Download'}
-              </button>
-            </div>
+            {canExportLeads && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLeadsOpen(true)}
+                  className="inline-flex items-center gap-1 rounded bg-cyan-600 px-2 py-1 text-xs font-bold text-white hover:bg-cyan-700"
+                >
+                  <ListBulletIcon className="h-3 w-3" />
+                  View
+                </button>
+                <button
+                  onClick={downloadLeadsCSV}
+                  disabled={isDownloading}
+                  className="inline-flex items-center gap-1 rounded bg-cyan-600 px-2 py-1 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-50"
+                >
+                  <ArrowDownTrayIcon className="h-3 w-3" />
+                  {isDownloading ? 'Downloading...' : 'Download'}
+                </button>
+              </div>
+            )}
           </div>
           <dd className="mt-2">
             <div className="text-2xl font-bold tracking-tight text-cyan-700">
@@ -503,6 +532,15 @@ export default function StoryKeepDashboard_Analytics({
           </dd>
         </div>
       </div>
+
+      {canExportLeads && (
+        <LeadsListModal
+          open={leadsOpen}
+          onClose={() => setLeadsOpen(false)}
+          onDownload={downloadLeadsCSV}
+          isDownloading={isDownloading}
+        />
+      )}
 
       <DurationSelector
         currentDurationHelper={currentDurationHelper}

@@ -2,6 +2,7 @@ export interface AstroIntegration {
   name: string;
   hooks: {
     'astro:config:setup'?: (params: {
+      command: string;
       config: any;
       updateConfig: (config: any) => void;
       logger: AstroIntegrationLogger;

@@ -1,4 +1,4 @@
-import { clearCommerceState } from '@/stores/shopify';
+import { clearCommerceState } from '@/stores/commerce';
 
 export interface ProfileData {
   firstname?: string;
@@ -136,6 +136,45 @@ export class ProfileStorage {
   }
 
   /**
+   * Store a codeword sign-in's answer (the unlock form, the checkout sign-in and the
+   * codeword reset all answer alike): the profile, the profile token, the fast-pass
+   * credentials and the consent.
+   */
+  static storeSignIn(result: {
+    profile?: {
+      Firstname?: string;
+      ContactPersona?: string;
+      Email?: string;
+      ShortBio?: string;
+    };
+    token?: string;
+    encryptedEmail?: string;
+    encryptedCode?: string;
+    consent?: string;
+  }): void {
+    if (result.profile) {
+      this.setProfileData({
+        firstname: result.profile.Firstname,
+        contactPersona: result.profile.ContactPersona,
+        email: result.profile.Email,
+        shortBio: result.profile.ShortBio,
+      });
+    }
+    if (result.token) {
+      this.storeProfileToken(result.token);
+    }
+    if (result.encryptedEmail && result.encryptedCode) {
+      this.storeEncryptedCredentials(
+        result.encryptedEmail,
+        result.encryptedCode
+      );
+    }
+    if (result.consent) {
+      this.storeConsent(result.consent);
+    }
+  }
+
+  /**
    * Clear encrypted credentials
    */
   static clearEncryptedCredentials(): void {
@@ -150,7 +189,7 @@ export class ProfileStorage {
     StorageManager.set(this.STORAGE_KEYS.profileToken, token);
     StorageManager.set(this.STORAGE_KEYS.hasProfile, '1');
     StorageManager.set(this.STORAGE_KEYS.unlockedProfile, '1');
-    StorageManager.remove('shopify_customer');
+    StorageManager.remove('commerce_customer');
 
     try {
       const maxAge = 60 * 60 * 24;
@@ -199,15 +238,16 @@ export class ProfileStorage {
       // Silently fail
     }
 
-    // Clear session cookie
+    // Clear the session cookie and the visitor id that would restore it
     try {
       document.cookie =
         'tractstack_session_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+      document.cookie =
+        'tractstack_fingerprint=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
     } catch {
       // Silently fail
     }
 
-    console.log('TractStack: Session cleared completely including session ID');
     clearCommerceState();
   }
 
@@ -223,29 +263,6 @@ export class ProfileStorage {
     StorageManager.remove(this.STORAGE_KEYS.email);
     StorageManager.remove(this.STORAGE_KEYS.shortBio);
     clearCommerceState();
-  }
-
-  /**
-   * Debug helper to log current state
-   */
-  static debugProfile(): void {
-    const session = this.getCurrentSession();
-    const profile = this.getProfileData();
-
-    console.group('TractStack Profile Debug');
-    console.log('Current Session:', session);
-    console.log('Profile Data:', profile);
-    console.log('Has Profile:', this.hasProfile());
-    console.log('Profile Unlocked:', this.isProfileUnlocked());
-    console.log('Should Show Unlock:', this.shouldShowUnlock());
-    console.log('TractStack LocalStorage:', {
-      profile_token: !!StorageManager.get('profile_token'),
-      encrypted_email: !!StorageManager.get('encrypted_email'),
-      encrypted_code: !!StorageManager.get('encrypted_code'),
-      consent: StorageManager.get('consent'),
-      session_id: localStorage.getItem('tractstack_session_id'),
-    });
-    console.groupEnd();
   }
 
   /**
@@ -312,13 +329,4 @@ export class ProfileStorage {
       StorageManager.remove(this.STORAGE_KEYS.showUnlock);
     }
   }
-}
-
-// Global debug helper
-if (typeof window !== 'undefined') {
-  (window as any).tractStackProfileDebug = {
-    profile: () => ProfileStorage.debugProfile(),
-    clear: () => ProfileStorage.clearSession(),
-    clearProfile: () => ProfileStorage.clearProfile(),
-  };
 }

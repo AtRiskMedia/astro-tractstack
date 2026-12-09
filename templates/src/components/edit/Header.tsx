@@ -14,39 +14,61 @@ import {
   setViewportMode,
   viewportKeyStore,
   settingsPanelStore,
-  pendingHomePageSlugStore,
+  pendingHomePageIdStore,
   saasModalOpenStore,
 } from '@/stores/storykeep';
-import { getCtx, ROOT_NODE_NAME } from '@/stores/nodes';
+import {
+  getCtx,
+  hasUnsavedEditorChanges,
+  ROOT_NODE_NAME,
+} from '@/stores/nodes';
+import { confirmLeave, useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import SaveModal from '@/components/edit/state/SaveModal';
 
 interface StoryKeepHeaderProps {
   slug: string;
   isContext: boolean;
+  /** The signed-in account (empty in /sandbox, which never saves). */
+  username: string;
   isSandboxMode?: boolean;
 }
 
 const StoryKeepHeader = ({
   slug,
   isContext = false,
+  username,
   isSandboxMode = false,
 }: StoryKeepHeaderProps) => {
   const viewport = useStore(viewportModeStore);
-  const pendingHomePageSlug = useStore(pendingHomePageSlugStore);
   const ctx = getCtx();
+  // Read on every change to the nodes or to the pending home page, which is
+  // what hasUnsavedEditorChanges() looks at.
+  useStore(ctx.allNodes);
+  useStore(pendingHomePageIdStore);
+  const hasUnsavedChanges = hasUnsavedEditorChanges();
+  // Reload, tab close, Back and links ask first. The sandbox editor never
+  // saves, so it never asks.
+  useUnsavedGuard(() => !isSandboxMode && hasUnsavedEditorChanges());
   const hasTitle = useStore(ctx.hasTitle);
   const hasPanes = useStore(ctx.hasPanes);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  const [replayFailed, setReplayFailed] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
 
   useEffect(() => {
     const updateUndoRedo = () => {
       setCanUndo(ctx.history.canUndo());
       setCanRedo(ctx.history.canRedo());
+      setReplayFailed(ctx.history.replayFailed.get());
     };
-    ctx.history.headIndex.listen(updateUndoRedo);
-    ctx.history.history.listen(updateUndoRedo);
+    updateUndoRedo();
+    const unsubscribes = [
+      ctx.history.headIndex.listen(updateUndoRedo),
+      ctx.history.history.listen(updateUndoRedo),
+      ctx.history.replayFailed.listen(updateUndoRedo),
+    ];
+    return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
   }, [ctx.history]);
 
   useEffect(() => {
@@ -93,20 +115,14 @@ const StoryKeepHeader = ({
   };
 
   const handleVisitPage = () => {
-    const hasChanges = canUndo || pendingHomePageSlug;
-    if (hasChanges) {
-      if (
-        confirm(
-          'You have unsaved changes. Do you want to visit the page anyway?'
-        )
-      ) {
-        const previewUrl = !isContext ? `/${slug}` : `/context/${slug}`;
-        navigate(previewUrl);
-      }
-    } else {
-      const previewUrl = !isContext ? `/${slug}` : `/context/${slug}`;
-      navigate(previewUrl);
+    if (
+      !confirmLeave(
+        'You have unsaved changes. Do you want to visit the page anyway?'
+      )
+    ) {
+      return;
     }
+    navigate(!isContext ? `/${slug}` : `/context/${slug}`);
   };
 
   const activeIconClassName =
@@ -122,8 +138,8 @@ const StoryKeepHeader = ({
     { value: 'desktop', Icon: ComputerDesktopIcon, title: 'Desktop Viewport' },
   ];
 
-  // Show save button if there are undo changes OR pending home page change
-  const shouldShowSave = canUndo || pendingHomePageSlug;
+  // Save shows exactly when there is something the save would write.
+  const shouldShowSave = hasUnsavedChanges;
 
   if (!hasTitle && !hasPanes) return null;
 
@@ -192,6 +208,12 @@ const StoryKeepHeader = ({
           </div>
         )}
 
+        {replayFailed && (
+          <p className="text-xs text-red-700">
+            Undo failed. Save your work and reload the editor.
+          </p>
+        )}
+
         {import.meta.env.DEV && (
           <button
             onClick={() => {
@@ -242,6 +264,7 @@ const StoryKeepHeader = ({
       <SaveModal
         slug={slug}
         isContext={isContext}
+        username={username}
         show={showSaveModal}
         onClose={handleCloseSaveModal}
         isSandboxMode={isSandboxMode}

@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ProfileStorage } from '@/utils/profileStorage';
+import { tooManyAttemptsMessage } from '@/utils/api/codewordReset';
 import type { FormEvent } from 'react';
 
 interface ProfileUnlockProps {
   initialEmail?: string;
   onSuccess?: () => void;
   onError?: (error: string) => void;
+  // Shows "Forgot your codeword?" (sites with Resend connected).
+  hasResend?: boolean;
+  onForgot?: () => void;
 }
 
 async function unlockProfile(payload: { email: string; codeword: string }) {
@@ -27,6 +31,14 @@ async function unlockProfile(payload: { email: string; codeword: string }) {
 
     const result = await response.json();
 
+    if (response.status === 429) {
+      return {
+        success: false,
+        error: tooManyAttemptsMessage(response.headers.get('Retry-After')),
+        limited: true,
+      };
+    }
+
     if (!result.success) {
       ProfileStorage.clearProfile();
       return {
@@ -35,30 +47,7 @@ async function unlockProfile(payload: { email: string; codeword: string }) {
       };
     }
 
-    // Store profile data and tokens
-    if (result.profile) {
-      ProfileStorage.setProfileData({
-        firstname: result.profile.Firstname,
-        contactPersona: result.profile.ContactPersona,
-        email: result.profile.Email,
-        shortBio: result.profile.ShortBio,
-      });
-    }
-
-    if (result.token) {
-      ProfileStorage.storeProfileToken(result.token);
-    }
-
-    if (result.encryptedEmail && result.encryptedCode) {
-      ProfileStorage.storeEncryptedCredentials(
-        result.encryptedEmail,
-        result.encryptedCode
-      );
-    }
-
-    if (result.consent) {
-      ProfileStorage.storeConsent(result.consent);
-    }
+    ProfileStorage.storeSignIn(result);
 
     return { success: true, data: result };
   } catch (e) {
@@ -76,16 +65,20 @@ export const ProfileUnlock = ({
   initialEmail,
   onSuccess,
   onError,
+  hasResend = false,
+  onForgot,
 }: ProfileUnlockProps) => {
   const [submitted, setSubmitted] = useState<boolean | undefined>(undefined);
   const [email, setEmail] = useState(initialEmail || '');
   const [badLogin, setBadLogin] = useState(false);
+  const [limitMessage, setLimitMessage] = useState<string | null>(null);
   const [codeword, setCodeword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setBadLogin(false);
+    setLimitMessage(null);
     setSubmitted(true);
     setIsLoading(true);
 
@@ -98,6 +91,9 @@ export const ProfileUnlock = ({
       if (result.success) {
         ProfileStorage.storeLastEmail(email);
         onSuccess?.();
+      } else if (result.limited) {
+        setLimitMessage(result.error || null);
+        onError?.(result.error || 'Too many attempts');
       } else {
         setBadLogin(true);
         onError?.(result.error || 'Invalid credentials');
@@ -186,6 +182,12 @@ export const ProfileUnlock = ({
             </div>
           ) : null}
 
+          {limitMessage ? (
+            <div className="col-span-1 flex items-center justify-center py-6 font-action text-red-500">
+              {limitMessage}
+            </div>
+          ) : null}
+
           <div className="col-span-1 flex items-center justify-center py-12">
             <button
               type="submit"
@@ -200,6 +202,18 @@ export const ProfileUnlock = ({
               {isLoading ? 'Unlocking...' : 'Unlock Profile'}
             </button>
           </div>
+
+          {hasResend && onForgot ? (
+            <div className="col-span-1 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={onForgot}
+                className="text-sm text-blue-600 underline hover:text-black"
+              >
+                Forgot your codeword?
+              </button>
+            </div>
+          ) : null}
 
           <div className="col-span-1 flex items-center justify-center">
             <button

@@ -645,7 +645,7 @@ export default function ResourceForm({
 
       <div className="space-y-6">
         {/* Core resource fields */}
-        {isYouTubeVideoCategory || isYouTubePlaylistCategory ? (
+        {isYouTubeVideoCategory || isYouTubePlaylistCategory || productGid ? (
           <div className="space-y-2">
             <label
               htmlFor="field-title-readonly"
@@ -661,8 +661,14 @@ export default function ResourceForm({
               className="block w-full cursor-default rounded-md border-0 bg-gray-50 px-3 py-1.5 text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 md:text-sm md:leading-6"
             />
             <p className="text-xs text-gray-500">
-              The title is the {youtubeResourceNoun}'s title on YouTube. Change
-              it in YouTube Studio.
+              {productGid ? (
+                "The title is the product's title in Shopify. Change it in Shopify."
+              ) : (
+                <>
+                  The title is the {youtubeResourceNoun}'s title on YouTube.
+                  Change it in YouTube Studio.
+                </>
+              )}
             </p>
           </div>
         ) : (

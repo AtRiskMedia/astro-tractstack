@@ -25,8 +25,6 @@ import type {
   PaneNode,
   StoragePane,
   TemplatePane,
-  TemplateMarkdown,
-  BaseNode,
 } from '@/types/compositorTypes';
 import type { DesignLibraryEntry } from '@/types/tractstack';
 import {
@@ -265,62 +263,7 @@ export const RestylePaneModal = () => {
       return;
     }
 
-    const originalPane = originalPaneData.paneNode;
-    const originalPaneId = originalPane.id;
-
-    ctx.deleteChildren(originalPaneId);
-
-    const newNodesToAdd: BaseNode[] = [];
-    const newMarkdown = template.markdown as TemplateMarkdown | undefined;
-    const newGridLayout = template.gridLayout;
-    const newBgPane = template.bgPane;
-
-    if (newMarkdown) {
-      newMarkdown.parentId = originalPaneId;
-      newNodesToAdd.push(newMarkdown);
-      if (newMarkdown.nodes) {
-        newNodesToAdd.push(...newMarkdown.nodes);
-      }
-    }
-
-    if (newGridLayout) {
-      newGridLayout.parentId = originalPaneId;
-      newNodesToAdd.push(newGridLayout);
-
-      if (newGridLayout.nodes) {
-        newGridLayout.nodes.forEach((column) => {
-          column.parentId = newGridLayout.id;
-          newNodesToAdd.push(column);
-
-          if (column.nodes) {
-            newNodesToAdd.push(...column.nodes);
-          }
-        });
-      }
-    }
-
-    if (newBgPane) {
-      newBgPane.parentId = originalPaneId;
-      newNodesToAdd.push(newBgPane);
-    }
-
-    ctx.addNodes(newNodesToAdd);
-
-    const paneToUpdate = ctx.allNodes.get().get(originalPaneId) as PaneNode;
-
-    if (!paneToUpdate) {
-      return;
-    }
-
-    paneToUpdate.bgColour = template.bgColour;
-    paneToUpdate.isDecorative = template.isDecorative;
-    paneToUpdate.heightOffsetDesktop = template.heightOffsetDesktop;
-    paneToUpdate.heightOffsetMobile = template.heightOffsetMobile;
-    paneToUpdate.heightOffsetTablet = template.heightOffsetTablet;
-    paneToUpdate.heightRatioDesktop = template.heightRatioDesktop;
-    paneToUpdate.heightRatioMobile = template.heightRatioMobile;
-    paneToUpdate.heightRatioTablet = template.heightRatioTablet;
-    ctx.modifyNodes([paneToUpdate]);
+    ctx.restylePane(originalPaneData.paneNode.id, template);
     handleClose();
   };
 

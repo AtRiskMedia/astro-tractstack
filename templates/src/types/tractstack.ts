@@ -220,7 +220,6 @@ export interface BrandConfig {
   // The site's pages show the imported YouTube videos: the YouTube switch is on
   // and a channel is stored, connected or waiting to be reconnected.
   FEATURE_YOUTUBE_VIEWS?: boolean;
-  HAS_HYDRATION_TOKEN?: boolean;
   SCHEDULING?: SchedulingConfig;
   ADMIN_EMAIL?: string;
   ADMIN_EMAIL_NAME?: string;
@@ -260,7 +259,6 @@ export interface BrandConfigState {
   hasShopify: boolean;
   showShopifyHelper: boolean;
   hasResend: boolean;
-  hasHydrationToken: boolean;
   scheduling: SchedulingConfig;
   adminEmail: string;
   adminEmailName: string;
@@ -307,7 +305,6 @@ export interface AdminAccount {
 export interface AdvancedConfigStatus {
   tursoConfigured: boolean;
   tursoTokenSet: boolean;
-  adminPasswordSet: boolean;
   aaiAPIKeySet: boolean;
   tursoEnabled: boolean;
   shopifyStorefrontTokenSet: boolean;
@@ -353,9 +350,6 @@ export interface YouTubeChannelStatus {
 }
 
 export interface AdvancedConfigState {
-  tursoUrl: string;
-  tursoToken: string;
-  adminPassword: string;
   aaiApiKey: string;
   shopifyStorefrontToken: string;
   shopifyAdminApiKey: string;
@@ -378,9 +372,6 @@ export interface AdvancedConfigState {
 }
 
 export interface AdvancedConfigUpdateRequest {
-  TURSO_DATABASE_URL?: string;
-  TURSO_AUTH_TOKEN?: string;
-  ADMIN_PASSWORD?: string;
   AAI_API_KEY?: string;
   HOME_SLUG?: string;
   TRACTSTACK_HOME_SLUG?: string;
@@ -600,7 +591,11 @@ export interface CategorizedResults {
   resourceResults: FTSResult[];
 }
 
-export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED';
+export type BookingStatus =
+  | 'PENDING'
+  | 'IN_CHECKOUT'
+  | 'CONFIRMED'
+  | 'CANCELLED';
 export type AppointmentMode = 'IN_PERSON' | 'REMOTE';
 export type GoogleSyncStatus =
   | 'NOT_SYNCED'
@@ -611,7 +606,7 @@ export type GoogleSyncStatus =
   | 'FAILED';
 
 export interface BookingEntity {
-  id: string; // traceId
+  id: string; // Shopify order id; the booking trace id on sales stored before plan 20
   resourceIds: string[];
   leadId: string;
   startTime: string; // ISO-8601 UTC string
@@ -635,7 +630,11 @@ export interface BookingListResponse {
   totalCount: number;
 }
 
-export type SaleStatus = 'PAID';
+export type SaleStatus =
+  | 'PAID'
+  | 'PARTIALLY_REFUNDED'
+  | 'REFUNDED'
+  | 'CANCELLED';
 export type SaleTag = 'local-pickup' | 'orphan' | 'in-person' | 'remote';
 
 export interface SaleProductLine {
@@ -650,7 +649,7 @@ export interface SaleProductLine {
 }
 
 export interface SaleEntity {
-  id: string; // traceId
+  id: string; // Shopify order id; the booking trace id on sales stored before plan 20
   leadId: string;
   leadEmail?: string;
   leadName?: string;
@@ -685,6 +684,15 @@ export interface SaleMetricsResponse {
   productOnlyOrdersMonth: number;
   orphanOrdersMonth: number;
   currencyCode: string;
+  // Totals of sales in any currency other than currencyCode.
+  byCurrency: SaleCurrencyTotals[];
+}
+
+export interface SaleCurrencyTotals {
+  currencyCode: string;
+  paidOrderTotalMonth: string;
+  paidOrderTotalYear: string;
+  paidOrderTotalAllTime: string;
 }
 
 export interface BookingMetricsResponse {

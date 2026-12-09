@@ -1,10 +1,10 @@
 import type { APIRoute } from '@/types/astro';
+import { getTenantId } from '@/utils/tenantResolver';
 
 export const prerender = false;
 
-export const GET: APIRoute = async ({ request }) => {
-  const goBackend =
-    import.meta.env.PUBLIC_GO_BACKEND || 'http://localhost:8080';
+export const GET: APIRoute = async ({ request, locals }) => {
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   try {
     // Forward authentication cookies to the backend
@@ -22,8 +22,7 @@ export const GET: APIRoute = async ({ request }) => {
           headers: {
             'Content-Type': 'application/json',
             Cookie: cookieHeader,
-            'X-Tenant-ID': request.headers.get('X-Tenant-ID') || 'default',
-            Origin: request.headers.get('Origin') || 'http://localhost:4321',
+            'X-Tenant-ID': getTenantId({ locals }),
           },
           signal: controller.signal,
         }

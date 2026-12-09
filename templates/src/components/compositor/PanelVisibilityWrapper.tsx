@@ -4,16 +4,21 @@ import { getCtx, type NodesContext } from '@/stores/nodes';
 interface PanelVisibilityWrapperProps {
   nodeId: string;
   panelType: string;
+  // The panel's own bar or form, drawn above the content. It is part of what
+  // is watched: a form that pushes its pane down the page is still in view.
+  panel?: ReactNode;
   children: ReactNode;
   ctx?: NodesContext;
 }
 
 /**
- * Wrapper component that handles automatically closing panels when they scroll out of view
+ * Wrapper component that handles automatically closing panels when they scroll out of view:
+ * a panel closes once none of its bar, form and content is on screen.
  */
 const PanelVisibilityWrapper = ({
   nodeId,
   panelType,
+  panel,
   children,
   ctx,
 }: PanelVisibilityWrapperProps) => {
@@ -72,10 +77,7 @@ const PanelVisibilityWrapper = ({
           }, 100); // Small delay to allow panel to render
         }
       },
-      {
-        threshold: 0.1,
-        rootMargin: '-10px',
-      }
+      { threshold: 0 }
     );
 
     observer.observe(currentWrapper);
@@ -88,9 +90,9 @@ const PanelVisibilityWrapper = ({
       data-panel-type={panelType}
       data-node-id={nodeId}
       data-active={isActive}
-      className="pt-6"
     >
-      {children}
+      {panel}
+      <div className="pt-6">{children}</div>
     </div>
   );
 };

@@ -30,7 +30,11 @@ const colors = [
 interface Node {
   name: string;
   id: string;
+  // Distinct visitors at the node, counted by the server.
+  visitors: number;
 }
+
+const visitorCount = (n: number) => `${n} visitor${n === 1 ? '' : 's'}`;
 
 interface Link {
   source: number;
@@ -201,7 +205,7 @@ const SankeyDiagram = ({ data, isLoading = false }: SankeyDiagramProps) => {
           const targetNode = d.target as { index: number };
           return `${data.nodes[sourceNode.index].name} → ${
             data.nodes[targetNode.index].name
-          }\n${d.value} events`;
+          }\n${visitorCount(d.value)}`;
         });
 
       svg
@@ -216,7 +220,7 @@ const SankeyDiagram = ({ data, isLoading = false }: SankeyDiagramProps) => {
         .attr('width', sankeyGenerator.nodeWidth())
         .attr('fill', (_, i) => colors[i % colors.length])
         .append('title')
-        .text((d) => `${d.name}\n${d.value} events`);
+        .text((d) => `${d.name}\n${visitorCount(d.visitors)}`);
 
       svg
         .append('g')
