@@ -181,7 +181,7 @@ export const toolAddModeTitles: Record<ToolAddMode, string> = {
 };
 
 export const toolAddModesIcons: Record<ToolAddMode, string> = {
-  p: 'text.svg',
+  p: 'p.svg',
   h2: 'h2.svg',
   h3: 'h3.svg',
   h4: 'h4.svg',
