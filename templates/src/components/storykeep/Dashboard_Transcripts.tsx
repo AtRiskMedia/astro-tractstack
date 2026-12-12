@@ -24,8 +24,12 @@ import { RECIPE_RESOURCE_CATEGORY } from '@/constants/pageRecipes';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
 import {
   getBunnyVideoResources,
+  getRecoverableTranscripts,
+  guidsWithAvailableTranscript,
   importBunnyVideo,
+  type RecoverableTranscript,
 } from '@/utils/api/bunnyConfig';
+import TranscriptRecovery from './controls/content/TranscriptRecovery';
 import { convertToLocalState } from '@/utils/api/brandHelpers';
 import {
   BUNNY_PIPELINE_IN_PROGRESS,
@@ -38,7 +42,13 @@ import type {
   FullContentMapItem,
   ResourceConfig,
 } from '@/types/tractstack';
-import type { RecipeListEntry } from '@/types/pageRecipe';
+import { TractStackAPI } from '@/utils/api';
+import {
+  parseStoryRecord,
+  STORY_META_KEY,
+  type RecipeListEntry,
+  type StoryRecord,
+} from '@/types/pageRecipe';
 import type { VideoPageInstances } from '@/utils/compositor/videoPageAssembler';
 
 interface DashboardTranscriptsProps {
@@ -100,6 +110,12 @@ export default function StoryKeepDashboard_Transcripts({
   const [transcriptResourceId, setTranscriptResourceId] = useState<
     string | null
   >(null);
+  // The moment the workspace opens on, when the page was reached from a
+  // section in the editor ("Open in transcript").
+  const [transcriptMomentId, setTranscriptMomentId] = useState<string | null>(
+    null
+  );
+  const [urlChecked, setUrlChecked] = useState(false);
 
   // "Create Web Page": the page recipes, the video preselected from a row,
   // and the wizard once it is started (or resumed after a refresh).
@@ -107,8 +123,17 @@ export default function StoryKeepDashboard_Transcripts({
   const [createResourceId, setCreateResourceId] = useState<string | null>(null);
   const [wizard, setWizard] = useState<{
     setup: VideoPageSetupResult;
-    restored?: { instances: VideoPageInstances };
+    // Update mode: the saved story the wizard is opened on.
+    page?: { id: string; slug: string };
+    restored?: { instances: VideoPageInstances; removals?: string[] };
   } | null>(null);
+  // The page record of each linked page that has one, by storyfragment id.
+  const [storyRecords, setStoryRecords] = useState<Record<string, StoryRecord>>(
+    {}
+  );
+  const [recordsLoaded, setRecordsLoaded] = useState(false);
+  // Why "Update page" could not open the wizard.
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const [resumeChecked, setResumeChecked] = useState(false);
   // Whether the Imported list and the recipes have been read at least once.
   const [videosLoaded, setVideosLoaded] = useState(false);
@@ -160,6 +185,21 @@ export default function StoryKeepDashboard_Transcripts({
       }),
     [videosWithMoments, pageSlugs]
   );
+  // The videos whose page is a story made from them.
+  const updatablePageIds = useMemo(
+    () =>
+      videos
+        .filter((video) => {
+          const pageId = video.optionsPayload?.pageStoryFragmentId;
+          return (
+            typeof pageId === 'string' &&
+            !!pageSlugs[pageId] &&
+            storyRecords[pageId]?.resourceId === video.id
+          );
+        })
+        .map((video) => video.id),
+    [videos, pageSlugs, storyRecords]
+  );
   const hasRecipe = recipes.length > 0;
   const showCreateTab = videosWithMoments.length > 0 && hasRecipe;
   // The videos whose row offers "Create page".
@@ -175,6 +215,7 @@ export default function StoryKeepDashboard_Transcripts({
     { id: 'library', name: 'Library' },
     { id: 'upload', name: 'Upload' },
     { id: 'recipes', name: 'Page recipes' },
+    ...(hasAAI ? [{ id: 'recover', name: 'Recover transcripts' }] : []),
     ...(showCreateTab ? [{ id: 'create', name: 'Create Web Page' }] : []),
   ];
 
@@ -225,6 +266,40 @@ export default function StoryKeepDashboard_Transcripts({
   const handleVideosChanged = useCallback(() => {
     void refreshVideos(true);
   }, [refreshVideos]);
+
+  // The transcripts AssemblyAI already holds, each matched to its Bunny video.
+  // Read once the page is ready: the tables mark the videos whose transcript
+  // can be brought in with nothing sent, and the Recover tab lists them all.
+  const [recoverable, setRecoverable] = useState<
+    RecoverableTranscript[] | null
+  >(null);
+  const [recoverableLoading, setRecoverableLoading] = useState(false);
+  const [recoverableError, setRecoverableError] = useState<string | null>(null);
+  const loadRecoverable = useCallback(() => {
+    setRecoverableLoading(true);
+    setRecoverableError(null);
+    getRecoverableTranscripts(window.TRACTSTACK_CONFIG?.tenantId || 'default')
+      .then((transcripts) => setRecoverable(transcripts))
+      .catch((error) =>
+        setRecoverableError(
+          error instanceof Error
+            ? error.message
+            : 'The transcripts at AssemblyAI could not be listed.'
+        )
+      )
+      .finally(() => setRecoverableLoading(false));
+  }, []);
+  useEffect(() => {
+    if (machineState === 'READY' && hasAAI) loadRecoverable();
+  }, [machineState, hasAAI, loadRecoverable]);
+  const transcriptGuids = useMemo(
+    () => guidsWithAvailableTranscript(recoverable || []),
+    [recoverable]
+  );
+  const handleRecovered = useCallback(() => {
+    void refreshVideos(true);
+    loadRecoverable();
+  }, [refreshVideos, loadRecoverable]);
 
   // While any video is uploading, encoding or transcribing, keep its status
   // current.
@@ -360,15 +435,125 @@ export default function StoryKeepDashboard_Transcripts({
     };
   }, [machineState, videosLoaded, transcriptKey, transcriptResourceId]);
 
+  // "Open in transcript" arrives with ?video=<resource id>&moment=<moment id>.
+  // Read once: the parameters are taken out of the address, so a reload, or
+  // closing the workspace, does not open it again. An unknown video, or one
+  // with no transcript, opens nothing.
+  useEffect(() => {
+    if (urlChecked || machineState !== 'READY' || !videosLoaded) return;
+    setUrlChecked(true);
+    const params = new URLSearchParams(window.location.search);
+    const videoId = params.get('video');
+    if (!videoId) return;
+    const momentId = params.get('moment');
+    params.delete('video');
+    params.delete('moment');
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+    );
+    const video = videos.find((candidate) => candidate.id === videoId);
+    if (!video || !hasReadyTranscript(video)) return;
+    transcriptsActiveTabStore.set('imported');
+    setTranscriptMomentId(momentId);
+    setTranscriptResourceId(videoId);
+  }, [urlChecked, machineState, videosLoaded, videos]);
+
+  // Read the page record of every page a video is linked to, in one request.
+  // A page that has one is a story, and its row offers "Update page".
+  const linkedPageIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          videos
+            .map((video) => video.optionsPayload?.pageStoryFragmentId)
+            .filter(
+              (pageId): pageId is string =>
+                typeof pageId === 'string' && !!pageSlugs[pageId]
+            )
+        )
+      ).sort(),
+    [videos, pageSlugs]
+  );
+  const linkedPageKey = linkedPageIds.join(',');
+  useEffect(() => {
+    if (machineState !== 'READY' || !videosLoaded) return;
+    if (linkedPageIds.length === 0) {
+      setStoryRecords({});
+      setRecordsLoaded(true);
+      return;
+    }
+    let cancelled = false;
+    const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
+    new TractStackAPI(tenantId)
+      .post<{
+        storyFragments: { id: string; meta?: Record<string, unknown> }[];
+      }>('/api/v1/nodes/storyfragments', { storyFragmentIds: linkedPageIds })
+      .then((response) => {
+        if (cancelled) return;
+        const records: Record<string, StoryRecord> = {};
+        (response.data?.storyFragments || []).forEach((page) => {
+          const record = parseStoryRecord(page.meta?.[STORY_META_KEY]);
+          if (record) records[page.id] = record;
+        });
+        setStoryRecords(records);
+      })
+      .catch((error) => {
+        console.error('Failed to read the page records', error);
+      })
+      .finally(() => {
+        if (!cancelled) setRecordsLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [machineState, videosLoaded, linkedPageKey]);
+
   // After a browser refresh, a wizard that was open comes back with its work.
   // Anything that can't be resumed is dropped.
   useEffect(() => {
-    if (resumeChecked || machineState !== 'READY' || !videosLoaded) return;
+    if (
+      resumeChecked ||
+      machineState !== 'READY' ||
+      !videosLoaded ||
+      !recordsLoaded
+    ) {
+      return;
+    }
     setResumeChecked(true);
 
     const stored = readStoredVideoPageWizard();
     if (!stored) return;
     const resource = videos.find((video) => video.id === stored.resourceId);
+    // The wizard was open on a saved story: it comes back on that page.
+    if (stored.mode === 'update') {
+      if (!resource || !hasReadyTranscript(resource)) {
+        clearStoredVideoPageWizard();
+        return;
+      }
+      storySetup(resource)
+        .then(({ setup, page }) => {
+          if (page.id !== stored.storyFragmentId) {
+            clearStoredVideoPageWizard();
+            return;
+          }
+          setWizard({
+            setup,
+            page,
+            restored: {
+              instances: stored.instances,
+              removals: stored.removals,
+            },
+          });
+        })
+        .catch((error) => {
+          console.error('Failed to resume the video page wizard', error);
+          clearStoredVideoPageWizard();
+        });
+      return;
+    }
     const [category, name] = stored.recipe.split('/');
     if (!resource || !hasReadyTranscript(resource) || !category || !name) {
       clearStoredVideoPageWizard();
@@ -398,7 +583,7 @@ export default function StoryKeepDashboard_Transcripts({
         console.error('Failed to resume the video page wizard', error);
         clearStoredVideoPageWizard();
       });
-  }, [resumeChecked, machineState, videosLoaded, videos]);
+  }, [resumeChecked, machineState, videosLoaded, recordsLoaded, videos]);
 
   // The tab goes away with the last recipe or transcribed video: fall back to
   // Imported.
@@ -417,6 +602,63 @@ export default function StoryKeepDashboard_Transcripts({
   const handleCreatePage = (resourceId: string) => {
     setCreateResourceId(resourceId);
     transcriptsActiveTabStore.set('create');
+  };
+
+  // What the wizard needs to open on a video's saved story: the recipe its
+  // record names, and the page's title and slug. Throws when it cannot.
+  const storySetup = async (
+    resource: ResourceConfig
+  ): Promise<{
+    setup: VideoPageSetupResult;
+    page: { id: string; slug: string };
+  }> => {
+    const pageId = resource.optionsPayload?.pageStoryFragmentId;
+    const item = (fullContentMap || []).find(
+      (entry) => entry.type === 'StoryFragment' && entry.id === pageId
+    );
+    const record = typeof pageId === 'string' ? storyRecords[pageId] : null;
+    if (!item || !record) {
+      throw new Error('This page can no longer be updated here.');
+    }
+    const [category, name] = record.recipe.split('/');
+    let loaded;
+    try {
+      loaded = await recipeHelpers.getRecipe(category || '', name || '');
+    } catch {
+      throw new Error(
+        `The page was made with the recipe "${record.recipe}", which is no longer there. Restore it under Page recipes to update the page.`
+      );
+    }
+    if (loaded.validation.errors.length > 0) {
+      throw new Error(
+        `The recipe "${record.recipe}" has errors and can't be run: ${loaded.validation.errors[0].message} Fix it under Page recipes to update the page.`
+      );
+    }
+    return {
+      setup: {
+        resource,
+        recipeRef: record.recipe,
+        recipe: loaded.recipe,
+        title: item.title,
+        slug: item.slug,
+      },
+      page: { id: item.id, slug: item.slug },
+    };
+  };
+
+  const handleUpdatePage = (resourceId: string) => {
+    const resource = videos.find((video) => video.id === resourceId);
+    if (!resource) return;
+    setUpdateError(null);
+    storySetup(resource)
+      .then(({ setup, page }) => setWizard({ setup, page }))
+      .catch((error) =>
+        setUpdateError(
+          error instanceof Error
+            ? error.message
+            : 'The page could not be opened.'
+        )
+      );
   };
 
   const handleEditResource = (resourceId: string) => {
@@ -581,16 +823,27 @@ export default function StoryKeepDashboard_Transcripts({
                 title and one-liner; everything else is kept in step with Bunny.
               </p>
             </div>
+            {updateError && (
+              <p className="rounded-md bg-red-50 p-3 text-sm font-bold text-red-700">
+                {updateError}
+              </p>
+            )}
             <TranscriptsTable
               videos={videos}
               isLoading={isLoadingVideos}
               error={videosError}
               hasAAI={hasAAI}
               onEdit={handleEditResource}
-              onTranscript={setTranscriptResourceId}
+              onTranscript={(resourceId) => {
+                setTranscriptMomentId(null);
+                setTranscriptResourceId(resourceId);
+              }}
               pageSlugs={pageSlugs}
               creatablePageIds={creatablePageIds}
               onCreatePage={handleCreatePage}
+              updatablePageIds={updatablePageIds}
+              onUpdatePage={handleUpdatePage}
+              transcriptGuids={transcriptGuids}
               onRefresh={handleRefreshVideos}
               onChanged={handleVideosChanged}
             />
@@ -612,6 +865,28 @@ export default function StoryKeepDashboard_Transcripts({
               importedByGuid={importedByGuid}
               importingGuid={importingGuid}
               onImport={handleImport}
+              transcriptGuids={transcriptGuids}
+            />
+          </div>
+        )}
+
+        {activeTab === 'recover' && hasAAI && (
+          <div className="space-y-6">
+            <div className="border-b border-gray-200 pb-4">
+              <h2 className="text-2xl font-bold text-gray-900">
+                Recover transcripts
+              </h2>
+              <p className="mt-2 text-sm text-gray-600">
+                Bring back transcripts that were already made, without
+                transcribing again.
+              </p>
+            </div>
+            <TranscriptRecovery
+              transcripts={recoverable}
+              isLoading={recoverableLoading}
+              error={recoverableError}
+              onRefresh={loadRecoverable}
+              onRecovered={handleRecovered}
             />
           </div>
         )}
@@ -669,6 +944,7 @@ export default function StoryKeepDashboard_Transcripts({
       {wizard && (
         <VideoPageWizard
           setup={wizard.setup}
+          page={wizard.page}
           designLibrary={brandConfig.DESIGN_LIBRARY || []}
           restored={wizard.restored}
           onClose={() => setWizard(null)}
@@ -679,7 +955,11 @@ export default function StoryKeepDashboard_Transcripts({
       {transcriptResourceId && (
         <TranscriptWorkspace
           resourceId={transcriptResourceId}
-          onClose={() => setTranscriptResourceId(null)}
+          initialMomentId={transcriptMomentId || undefined}
+          onClose={() => {
+            setTranscriptResourceId(null);
+            setTranscriptMomentId(null);
+          }}
         />
       )}
 

@@ -3,7 +3,7 @@ import Layout from '@/layouts/Layout.astro';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 import { getFullContentMap } from '@/stores/analytics';
 import { getOrSetSessionId } from '@/lib/session';
-import { getStoryData } from '@/lib/storyData';
+import { getStoryData, getStripeStyles } from '@/lib/storyData';
 import { fetchCodeHookBladesForPanes } from '@/lib/codeHookHelper';
 import { preHealthCheck } from '@/utils/backend';
 
@@ -80,6 +80,9 @@ const ogImage =
   typeof storyData.socialImagePath === `string`
     ? storyData.socialImagePath
     : undefined;
+// On a striped page each pane's wrapper carries its stripe (and a break's
+// shape colour); the pane's cached HTML stays the same on every page.
+const stripeStyles = getStripeStyles(storyData);
 const paneSlugLookup: Record<string, string> = {};
 paneIds.forEach((paneId: string) => {
   const paneData = fullContentMap.find((item) => item.id === paneId);
@@ -109,7 +112,7 @@ paneIds.forEach((paneId: string) => {
           const hookId = codeHookTargets[paneId];
           const isCodeHook = !!hookId;
           return (
-            <div id={paneSlugLookup[paneId]}>
+            <div id={paneSlugLookup[paneId]} style={stripeStyles[paneId]}>
               <div
                 id={`pane-${paneId}`}
                 data-pane-id={paneId}

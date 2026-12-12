@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { ulid } from 'ulid';
 import ArrowPathRoundedSquareIcon from '@heroicons/react/24/outline/ArrowPathRoundedSquareIcon';
 import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import ChevronLeftIcon from '@heroicons/react/24/outline/ChevronLeftIcon';
 import ChevronRightIcon from '@heroicons/react/24/outline/ChevronRightIcon';
-import { findSpanType } from '@/constants/spanTypes';
 import ExclamationTriangleIcon from '@heroicons/react/24/outline/ExclamationTriangleIcon';
 import { formatTimecode } from '@/components/storykeep/transcript/transcriptUtils';
 import {
@@ -13,8 +19,8 @@ import {
   type PanePreviewRequest,
   type PaneFragmentResult,
 } from '@/components/compositor/preview/PanesPreviewGenerator';
+import { TractStackAPI } from '@/utils/api';
 import { recipeHelpers } from '@/utils/api/recipeHelpers';
-import { linkBunnyVideoPage } from '@/utils/api/bunnyConfig';
 import {
   transcriptHelpers,
   type ResolvedMoment,
@@ -27,28 +33,62 @@ import {
 import SignInDialog from '@/components/edit/state/SignInDialog';
 import {
   assembleVideoPage,
+  assembledStripes,
   buildPanePreviewContext,
+  buildStoryRecord,
   buildVideoPageContext,
   designShellJson,
+  getStoryRecord,
+  isPaneOnPage,
   momentDesignRef,
+  paneHeadingText,
+  readPlayerChapters,
+  recipeStripePair,
   type AssembledPane,
   type VideoPageInstances,
 } from '@/utils/compositor/videoPageAssembler';
+import {
+  applyStoryUpdate,
+  loadStoryPage,
+  panePreviewView,
+  storyShellColour,
+  type StoryUpdateResult,
+} from '@/utils/compositor/storyUpdate';
+import type { PaneStripe } from '@/utils/compositor/striping';
 import type { NodesContext } from '@/stores/nodes';
 import type { DesignLibraryConfig } from '@/types/tractstack';
-import type { RecipeDesignRef, RecipeSection } from '@/types/pageRecipe';
+import type {
+  LoadData,
+  PaneNode,
+  StoryFragmentNode,
+  VideoMoment,
+} from '@/types/compositorTypes';
+import {
+  STORY_META_KEY,
+  type RecipeDesignRef,
+  type RecipeInputHashItem,
+  type RecipeSection,
+} from '@/types/pageRecipe';
 import type { VideoPageSetupResult } from './VideoPageSetup';
 
 // What the wizard keeps in sessionStorage so a browser refresh doesn't lose
 // the work. It holds choices and generated copy only, never pane or node ids:
-// the page is assembled again from these.
+// the page is assembled, or the saved page changed, again from these.
 export interface StoredVideoPageWizard {
+  // `create`: a new page. `update`: the wizard is open on a saved story.
+  mode: 'create' | 'update';
+  // The saved page, in update mode.
+  storyFragmentId?: string;
   resourceId: string;
   // "<category>/<name>"
   recipe: string;
   title: string;
   slug: string;
+  // Each instance with copy also holds the input hash of the run that wrote
+  // it, so copy written before its source changed is not brought back.
   instances: VideoPageInstances;
+  // Update mode: the deleted moments marked for removal from the page.
+  removals?: string[];
 }
 
 const STORAGE_KEY = 'videoPageWizard';
@@ -69,6 +109,12 @@ export function readStoredVideoPageWizard(): StoredVideoPageWizard | null {
     ) {
       return null;
     }
+    if (stored.mode !== 'update') {
+      stored.mode = 'create';
+    } else if (typeof stored.storyFragmentId !== 'string') {
+      return null;
+    }
+    if (!Array.isArray(stored.removals)) stored.removals = [];
     return stored;
   } catch {
     return null;
@@ -96,9 +142,12 @@ function writeStoredVideoPageWizard(stored: StoredVideoPageWizard): void {
 interface VideoPageWizardProps {
   setup: VideoPageSetupResult;
   designLibrary: DesignLibraryConfig;
+  // Update mode: the saved story the wizard is opened on. Without it the
+  // wizard makes a new page.
+  page?: { id: string; slug: string };
   // Set when the wizard resumes after a browser refresh.
-  restored?: { instances: VideoPageInstances };
-  // Called once the wizard is closed without a page being made.
+  restored?: { instances: VideoPageInstances; removals?: string[] };
+  // Called once the wizard is closed without a page being saved.
   onClose: () => void;
   // The signed-in account; only it may sign in again when the session expired.
   username: string;
@@ -111,10 +160,25 @@ interface WizardItem {
   label: string;
   section: RecipeSection;
   moment?: ResolvedMoment;
-  // A moment's place among the chosen moments.
+  // A moment's place among the video's moments.
   index: number;
   count: number;
   designRef?: RecipeDesignRef;
+}
+
+// One pane of the page as the wizard shows it.
+interface ViewPane {
+  // Names what the pane shows: two panes with the same content share it.
+  key: string;
+  // The stripe behind the pane, and a break's shape colour, as the page
+  // gives them.
+  style: CSSProperties;
+  // The intro's section id or the moment's id, for a pane the wizard wrote.
+  instanceKey?: string;
+  // The player pane, which the wizard draws itself.
+  player?: { chapters: VideoMoment[]; background?: string };
+  // The context PanesPreviewGenerator renders the pane from.
+  makeCtx: () => NodesContext;
 }
 
 type AcceptStage =
@@ -123,51 +187,95 @@ type AcceptStage =
   | { kind: 'save-failed'; error: string }
   // The save found the sign-in expired before writing anything.
   | { kind: 'signing-in' }
-  | { kind: 'linking' }
-  | { kind: 'link-failed'; error: string }
   | { kind: 'opening' };
 
 const errorMessage = (error: unknown, fallback: string): string =>
   error instanceof Error && error.message ? error.message : fallback;
 
-// The video page wizard: choose the moments, generate the copy of the intro
-// and of each moment, review the whole page, redo any part, then accept.
-// Nothing exists outside the wizard until Accept saves the page.
+// The inline style that puts a pane on its stripe. A pane's own colour, and a
+// break's own shape colour, are drawn over it inside the pane.
+const stripeStyle = (stripe: PaneStripe | undefined): CSSProperties =>
+  stripe
+    ? {
+        backgroundColor: stripe.background,
+        ...(stripe.fill ? { fill: stripe.fill } : {}),
+      }
+    : {};
+
+// The video page wizard. It reads the video's moments (they are made and
+// changed in the transcript, never chosen here) and writes the copy of the
+// intro and of each moment, one step each, then shows the whole page.
+//
+// On a new page nothing exists outside the wizard until Accept saves it. On a
+// saved story ("Update page") the wizard shows what is on the page, writes
+// moments added since and redoes any step, and Save changes only those panes.
 export default function VideoPageWizard({
   setup,
   designLibrary,
+  page,
   restored,
   onClose,
   username,
 }: VideoPageWizardProps) {
   const { resource, recipe, recipeRef, title, slug } = setup;
+  const isUpdate = !!page;
   const tenantId =
     window.TRACTSTACK_CONFIG?.tenantId ||
     import.meta.env.PUBLIC_TENANTID ||
     'default';
   const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
-  // The new page's id, minted once for this run of the wizard.
-  const storyFragmentId = useRef(ulid()).current;
+  // The page's id: the saved page's, or one minted once for a new page.
+  const storyFragmentId = useRef(page?.id || ulid()).current;
+  // When this session's copy counts as written.
+  const sessionTime = useRef(new Date().toISOString()).current;
 
   const momentsSection = useMemo(
     () => recipe.sections.find((section) => section.kind === 'moments') || null,
     [recipe]
   );
+  const stripePair = useMemo(() => recipeStripePair(recipe), [recipe]);
+  // The panes above the first moment pane of a new page: one for each section
+  // before the moments section.
+  const panesAboveMoments = useMemo(() => {
+    const index = recipe.sections.findIndex(
+      (section) => section.kind === 'moments'
+    );
+    return index === -1 ? 0 : index;
+  }, [recipe]);
 
   // The video's moments this recipe can use, in position order, and the ones
-  // it can't (they lack a selection the recipe requires). The wizard uses the
-  // moments as they are; they are made and changed in the transcript.
+  // it can't (they lack a selection the recipe requires).
   const [moments, setMoments] = useState<ResolvedMoment[]>([]);
-  const [skippedMoments, setSkippedMoments] = useState<ResolvedMoment[]>([]);
+  // What was written in this session.
   const [instances, setInstances] = useState<VideoPageInstances>(
     () => restored?.instances || {}
   );
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // Update mode: the saved page as loaded (never changed), the ids of every
+  // moment the video has now, and the deleted moments marked for removal.
+  const [loadData, setLoadData] = useState<LoadData | null>(null);
+  const [allMomentIds, setAllMomentIds] = useState<string[]>([]);
+  const [removals, setRemovals] = useState<string[]>(
+    () => restored?.removals || []
+  );
+  // The instances on the page whose transcript text changed since they were
+  // written, and the stored copy a refresh did not bring back.
+  const [changedKeys, setChangedKeys] = useState<string[]>([]);
+  const [droppedKeys, setDroppedKeys] = useState<string[]>([]);
+
   // The step on screen: one per instance, then the review of the whole page.
   const [stepIndex, setStepIndex] = useState(0);
+  // How the copy gets written. `ask`: the opening question. `auto`: every
+  // section still to write is being written, one after another. `steps`: the
+  // user goes through the sections one by one. Work brought back after a
+  // refresh carries on in steps.
+  const [flow, setFlow] = useState<'ask' | 'auto' | 'steps'>(() =>
+    restored ? 'steps' : 'ask'
+  );
+  const stopAuto = useRef(false);
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [runErrors, setRunErrors] = useState<Record<string, string>>({});
 
@@ -181,7 +289,8 @@ export default function VideoPageWizard({
   const instancesRef = useRef(instances);
   instancesRef.current = instances;
   const busyRef = useRef(false);
-  // The context of a failed save, kept so a second try saves the same panes.
+  // The context of a failed save of a new page, kept so a second try saves
+  // the same panes.
   const savedPage = useRef<{ signature: string; ctx: NodesContext } | null>(
     null
   );
@@ -195,7 +304,9 @@ export default function VideoPageWizard({
     };
   }, []);
 
-  // Read the video's moments, resolved for this recipe's moments section.
+  // Read the video's moments, resolved for this recipe's moments section; in
+  // update mode the saved page too. Then ask what each written instance would
+  // be written from now, to say which sources changed.
   useEffect(() => {
     let cancelled = false;
 
@@ -211,26 +322,125 @@ export default function VideoPageWizard({
           momentsSection.input?.allowedSpanTypes,
           momentsSection.input?.requiredSpanTypes
         );
+
+        let payload: LoadData | null = null;
+        let pristine: NodesContext | null = null;
+        if (page) {
+          const response = await new TractStackAPI(tenantId).get<LoadData>(
+            `/api/v1/nodes/storyfragments/slug/${encodeURIComponent(page.slug)}/full-payload`
+          );
+          if (!response.success || !response.data) {
+            throw new Error(response.error || 'Failed to load the page.');
+          }
+          payload = response.data;
+          pristine = loadStoryPage(payload);
+          if (!getStoryRecord(pristine, page.id)) {
+            throw new Error(
+              'This page has no record of what it was made from, so it cannot be updated here.'
+            );
+          }
+        }
         if (cancelled) return;
-        const usable = resolved.filter(
-          (moment) => moment.missingSpanTypes.length === 0
+
+        // Every moment is written. One that lacks a selection the recipe
+        // names is written from the rest of what was said in it.
+        const usable = resolved;
+        const usableIds = new Set(usable.map((moment) => moment.id));
+        const sectionIds = new Set(
+          recipe.sections
+            .filter((section) => section.kind === 'text')
+            .map((section) => section.id)
         );
+        const hashItemOf = (key: string): RecipeInputHashItem | null => {
+          if (sectionIds.has(key)) return { sectionId: key };
+          if (usableIds.has(key)) {
+            return { sectionId: momentsSection.id, momentId: key };
+          }
+          return null;
+        };
+
+        // The instances whose present source is worth knowing: those on the
+        // page, and those a refresh is bringing back.
+        const record =
+          pristine && page ? getStoryRecord(pristine, page.id) : null;
+        const onPageKeys = record
+          ? Object.keys(record.instances).filter((key) =>
+              isPaneOnPage(
+                pristine as NodesContext,
+                page!.id,
+                record.instances[key].paneId
+              )
+            )
+          : [];
+        const storedKeys = Object.keys(restored?.instances || {}).filter(
+          (key) => !!restored?.instances[key]?.html
+        );
+        const askKeys = Array.from(
+          new Set([...onPageKeys, ...storedKeys])
+        ).filter((key) => !!hashItemOf(key));
+        const current: Record<string, string> = {};
+        try {
+          const answers = await recipeHelpers.inputHashes(
+            resource.id,
+            recipeRef,
+            askKeys.map((key) => hashItemOf(key) as RecipeInputHashItem)
+          );
+          answers.forEach((answer, index) => {
+            if (answer.inputHash) current[askKeys[index]] = answer.inputHash;
+          });
+        } catch {
+          // Without the hashes nothing is marked as changed; the wizard still
+          // works.
+        }
+        if (cancelled) return;
+
         setMoments(usable);
-        setSkippedMoments(
-          resolved.filter((moment) => moment.missingSpanTypes.length > 0)
+        setAllMomentIds(resolved.map((moment) => moment.id));
+        setLoadData(payload);
+        setChangedKeys(
+          onPageKeys.filter((key) => {
+            const written = record?.instances[key].inputHash;
+            return !!written && !!current[key] && written !== current[key];
+          })
         );
-        // Copy kept for a moment that is gone, or no longer usable, goes.
-        const keep = new Set([
-          ...recipe.sections.map((section) => section.id),
-          ...usable.map((moment) => moment.id),
-        ]);
-        setInstances((current) => {
+
+        // Copy kept for a moment that is gone goes; so
+        // does copy written before its source changed.
+        const dropped: string[] = [];
+        setInstances((existing) => {
           const next: VideoPageInstances = {};
-          Object.keys(current).forEach((key) => {
-            if (keep.has(key)) next[key] = current[key];
+          Object.keys(existing).forEach((key) => {
+            if (!sectionIds.has(key) && !usableIds.has(key)) return;
+            const instance = existing[key];
+            if (
+              instance.html &&
+              instance.inputHash &&
+              current[key] &&
+              instance.inputHash !== current[key]
+            ) {
+              dropped.push(key);
+              // The user's edit of the prompt is kept.
+              if (instance.override !== undefined) {
+                next[key] = { override: instance.override };
+              }
+              return;
+            }
+            next[key] = instance;
+          });
+          // A prompt edit kept in the page record is where a Redo starts from.
+          onPageKeys.forEach((key) => {
+            const override = record?.instances[key].override;
+            if (override !== undefined && next[key] === undefined) {
+              next[key] = { override };
+            }
           });
           return next;
         });
+        setDroppedKeys(dropped);
+        // A removal kept for a moment that is no longer on the page goes.
+        setRemovals((existing) =>
+          existing.filter((key) => onPageKeys.includes(key))
+        );
       } catch (error) {
         if (!cancelled) {
           setLoadError(errorMessage(error, 'Failed to load the moments.'));
@@ -268,15 +478,84 @@ export default function VideoPageWizard({
             moment,
             index,
             count: moments.length,
-            designRef: momentDesignRef(section, index),
+            designRef: momentDesignRef(section),
           });
         });
       }
     });
     return list;
   }, [recipe, moments]);
-  const pendingItems = items.filter((item) => !instances[item.key]?.html);
-  const generatedCount = items.length - pendingItems.length;
+
+  // --- Update mode: the saved page and this session's changes -------------
+
+  // The saved page as loaded, for showing what is on it now.
+  const pristine = useMemo(
+    () => (loadData ? loadStoryPage(loadData) : null),
+    [loadData]
+  );
+  const storedRecord = useMemo(
+    () => (pristine && page ? getStoryRecord(pristine, page.id) : null),
+    [pristine]
+  );
+  const isOnPage = (key: string): boolean =>
+    !!page &&
+    !!pristine &&
+    !!storedRecord?.instances[key] &&
+    isPaneOnPage(pristine, page.id, storedRecord.instances[key].paneId);
+
+  // The moments deleted in the transcript whose panes are still on the page.
+  const deletedKeys = useMemo(() => {
+    if (!storedRecord) return [];
+    return Object.keys(storedRecord.instances).filter((key) => {
+      const entry = storedRecord.instances[key];
+      return (
+        !!entry.momentId &&
+        !allMomentIds.includes(entry.momentId) &&
+        isOnPage(key)
+      );
+    });
+  }, [storedRecord, allMomentIds]);
+
+  // The saved page with this session's changes applied: rebuilt from the
+  // loaded payload on every change, so what Review shows is what Save stores.
+  const story = useMemo((): {
+    result: StoryUpdateResult | null;
+    error: string | null;
+  } => {
+    if (!page || !loadData) return { result: null, error: null };
+    try {
+      return {
+        result: applyStoryUpdate({
+          loadData,
+          pageId: page.id,
+          recipe,
+          designLibrary,
+          resource,
+          moments,
+          instances,
+          removals,
+          writtenAt: sessionTime,
+        }),
+        error: null,
+      };
+    } catch (error) {
+      return {
+        result: null,
+        error: errorMessage(error, 'The page could not be updated.'),
+      };
+    }
+  }, [loadData, recipe, designLibrary, resource, moments, instances, removals]);
+  const storyRef = useRef(story.result);
+  storyRef.current = story.result;
+
+  const isWritten = (key: string): boolean =>
+    !!instances[key]?.html || isOnPage(key);
+  const pendingItems = items.filter((item) => !isWritten(item.key));
+  // Written in this session.
+  const generatedCount = items.filter(
+    (item) => !!instances[item.key]?.html
+  ).length;
+  const writtenCount = items.length - pendingItems.length;
   // The last step is the review.
   const reviewStep = items.length;
   const currentStep = Math.min(stepIndex, reviewStep);
@@ -286,21 +565,18 @@ export default function VideoPageWizard({
   // saved.
   useEffect(() => {
     if (isLoading) return;
-    if (
-      accept.kind === 'linking' ||
-      accept.kind === 'link-failed' ||
-      accept.kind === 'opening'
-    ) {
-      return;
-    }
+    if (accept.kind === 'opening') return;
     writeStoredVideoPageWizard({
+      mode: isUpdate ? 'update' : 'create',
+      ...(page ? { storyFragmentId: page.id } : {}),
       resourceId: resource.id,
       recipe: recipeRef,
       title,
       slug,
       instances,
+      removals,
     });
-  }, [isLoading, instances, accept.kind]);
+  }, [isLoading, instances, removals, accept.kind]);
 
   // --- Generation --------------------------------------------------------
 
@@ -329,6 +605,22 @@ export default function VideoPageWizard({
           );
         }
 
+        // On a striped page the copy is written for the stripe its pane will
+        // show, not for the design's own background.
+        let shownColour: string | undefined;
+        const working = storyRef.current;
+        if (page && working?.record) {
+          shownColour = storyShellColour(
+            working.ctx,
+            page.id,
+            working.record,
+            moments.map((moment) => moment.id),
+            item.key
+          );
+        } else if (!page && stripePair && item.moment) {
+          shownColour = stripePair[(panesAboveMoments + item.index) % 2];
+        }
+
         const template = item.section.prompt?.user_template || '';
         const override = instancesRef.current[item.key]?.override;
         const result = await recipeHelpers.runSection({
@@ -342,7 +634,7 @@ export default function VideoPageWizard({
                 momentCount: item.count,
               }
             : {}),
-          shellJson: designShellJson(entry),
+          shellJson: designShellJson(entry, shownColour),
           ...(override !== undefined &&
           override.trim() !== '' &&
           override !== template
@@ -358,6 +650,7 @@ export default function VideoPageWizard({
             ...current[item.key],
             html: result.html,
             warnings: result.warnings,
+            inputHash: result.inputHash,
           },
         }));
         return true;
@@ -371,7 +664,14 @@ export default function VideoPageWizard({
         setGeneratingKey(null);
       }
     },
-    [designLibrary, resource.id, recipeRef]
+    [
+      designLibrary,
+      resource.id,
+      recipeRef,
+      moments,
+      stripePair,
+      panesAboveMoments,
+    ]
   );
 
   const handleGenerate = async (item: WizardItem) => {
@@ -384,6 +684,25 @@ export default function VideoPageWizard({
     }
   };
 
+  // Writes every section still to write, in page order, then shows the review.
+  // A section that fails is left unwritten and listed there.
+  const handleWriteAll = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    stopAuto.current = false;
+    setFlow('auto');
+    try {
+      for (const item of pendingItems) {
+        if (stopAuto.current) break;
+        await runItem(item);
+      }
+    } finally {
+      busyRef.current = false;
+      setStepIndex(reviewStep);
+      setFlow('steps');
+    }
+  };
+
   const handleOverrideChange = (item: WizardItem, value: string) => {
     setInstances((current) => ({
       ...current,
@@ -391,12 +710,35 @@ export default function VideoPageWizard({
     }));
   };
 
-  // --- The page, assembled from scratch on every change -------------------
+  // Drops what this session wrote for a step on the page: the page keeps the
+  // pane it has.
+  const handleKeepPage = (item: WizardItem) => {
+    setInstances((current) => {
+      const {
+        html: _html,
+        warnings: _warnings,
+        inputHash: _hash,
+        ...kept
+      } = current[item.key] || {};
+      return { ...current, [item.key]: kept };
+    });
+  };
 
+  const toggleRemoval = (key: string) =>
+    setRemovals((current) =>
+      current.includes(key)
+        ? current.filter((entry) => entry !== key)
+        : [...current, key]
+    );
+
+  // --- The page ------------------------------------------------------------
+
+  // A new page, assembled from scratch on every change.
   const assembly = useMemo((): {
     panes: AssembledPane[];
     error: string | null;
   } => {
+    if (isUpdate) return { panes: [], error: null };
     try {
       return {
         panes: assembleVideoPage({
@@ -415,13 +757,99 @@ export default function VideoPageWizard({
       };
     }
   }, [recipe, designLibrary, resource, moments, instances]);
+  const pageError = isUpdate ? story.error : assembly.error;
+
+  // The page as it will be saved, pane by pane.
+  const viewPanes = useMemo((): ViewPane[] => {
+    if (!isUpdate) {
+      const stripes = assembledStripes(assembly.panes, stripePair);
+      return assembly.panes.map((pane) => ({
+        key: pane.key,
+        style: stripeStyle(stripes[pane.template.id || '']),
+        instanceKey: pane.instanceKey,
+        player:
+          pane.kind === 'player'
+            ? {
+                chapters: pane.chapters || [],
+                background: pane.template.bgColour,
+              }
+            : undefined,
+        makeCtx: () => buildPanePreviewContext(pane.template),
+      }));
+    }
+    const working = story.result;
+    if (!working || !page || !pristine) return [];
+    const workingPage = working.ctx.allNodes.get().get(page.id) as
+      | StoryFragmentNode
+      | undefined;
+    const original = new Set(
+      (pristine.allNodes.get().get(page.id) as StoryFragmentNode | undefined)
+        ?.paneIds || []
+    );
+    const keyOfPane: Record<string, string> = {};
+    Object.entries(working.paneOf).forEach(([key, paneId]) => {
+      keyOfPane[paneId] = key;
+    });
+    return (workingPage?.paneIds || []).map((paneId) => {
+      const instanceKey = keyOfPane[paneId];
+      const html = instanceKey ? instances[instanceKey]?.html : undefined;
+      const untouched =
+        original.has(paneId) &&
+        !(instanceKey && working.replaced.includes(instanceKey));
+      const pane = working.ctx.allNodes.get().get(paneId) as
+        | PaneNode
+        | undefined;
+      return {
+        key: untouched
+          ? JSON.stringify(['page', paneId])
+          : instanceKey && html
+            ? JSON.stringify([
+                'written',
+                instanceKey,
+                html,
+                pane?.bgColour || null,
+              ])
+            : JSON.stringify(['added', paneId]),
+        style: stripeStyle(working.ctx.getPaneStripe(paneId)),
+        instanceKey,
+        player:
+          paneId === working.record?.playerPaneId
+            ? {
+                chapters: readPlayerChapters(working.ctx, paneId),
+                background: pane?.bgColour,
+              }
+            : undefined,
+        makeCtx: () => panePreviewView(working.ctx, paneId),
+      };
+    });
+  }, [assembly, story, pristine, stripePair, instances]);
+
+  // Update mode: the pane each redone instance has on the page now, shown
+  // beside its new copy.
+  const pagePaneOf = (key: string): ViewPane | null => {
+    if (!page || !pristine || !storedRecord?.instances[key]) return null;
+    const paneId = storedRecord.instances[key].paneId;
+    if (!isPaneOnPage(pristine, page.id, paneId)) return null;
+    return {
+      key: JSON.stringify(['page', paneId]),
+      style: stripeStyle(pristine.getPaneStripe(paneId)),
+      instanceKey: key,
+      makeCtx: () => panePreviewView(pristine, paneId),
+    };
+  };
+  const comparePanes = items
+    .filter((item) => !!instances[item.key]?.html)
+    .map((item) => pagePaneOf(item.key))
+    .filter((pane): pane is ViewPane => !!pane);
 
   // The panes whose preview hasn't been rendered yet. The player is drawn by
   // the wizard itself: its script doesn't run in a preview.
-  const missingPreviewKeys = assembly.panes
+  const previewable = [...viewPanes, ...comparePanes].filter(
+    (pane) => !pane.player
+  );
+  const missingPreviewKeys = previewable
     .filter(
       (pane) =>
-        pane.kind !== 'player' &&
         previews[pane.key] === undefined &&
         previewErrors[pane.key] === undefined
     )
@@ -432,13 +860,10 @@ export default function VideoPageWizard({
     if (!missingSignature) return [];
     const wanted = new Set(missingSignature.split('\n'));
     const requests: PanePreviewRequest[] = [];
-    assembly.panes.forEach((pane) => {
+    previewable.forEach((pane) => {
       if (!wanted.has(pane.key)) return;
       wanted.delete(pane.key);
-      requests.push({
-        id: pane.key,
-        ctx: buildPanePreviewContext(pane.template),
-      });
+      requests.push({ id: pane.key, ctx: pane.makeCtx() });
     });
     return requests;
   }, [missingSignature]);
@@ -460,7 +885,7 @@ export default function VideoPageWizard({
   // A preview that failed is tried again when the page next changes.
   useEffect(() => {
     setPreviewErrors({});
-  }, [moments, instances]);
+  }, [moments, instances, removals]);
 
   const previewRequestKeys = missingSignature;
   const handlePreviewError = useCallback(
@@ -477,21 +902,7 @@ export default function VideoPageWizard({
     [previewRequestKeys]
   );
 
-  // --- Accept: save, link, open ------------------------------------------
-
-  const linkAndOpen = async () => {
-    setAccept({ kind: 'linking' });
-    try {
-      await linkBunnyVideoPage(tenantId, resource.id, storyFragmentId);
-    } catch (error) {
-      setAccept({
-        kind: 'link-failed',
-        error: errorMessage(error, 'Failed to link the page to the video.'),
-      });
-      return;
-    }
-    openPage();
-  };
+  // --- Accept: save, open --------------------------------------------------
 
   const openPage = () => {
     clearStoredVideoPageWizard();
@@ -499,34 +910,94 @@ export default function VideoPageWizard({
     window.location.href = `/${slug}/edit`;
   };
 
-  const handleAccept = async () => {
-    if (busyRef.current || pendingItems.length > 0 || assembly.error) return;
+  // What a step is called: a moment's label, or the section's.
+  const stepLabel = (item: WizardItem) =>
+    item.moment ? item.label : item.section.label || item.section.id;
+  // What an instance on the page is called, whatever became of its moment.
+  const instanceLabel = (key: string): string => {
+    const item = items.find((candidate) => candidate.key === key);
+    if (item) return stepLabel(item);
+    const paneId = storedRecord?.instances[key]?.paneId;
+    return (
+      (pristine && paneId && paneHeadingText(pristine, paneId)) ||
+      'A deleted moment'
+    );
+  };
+
+  const canSave = isUpdate
+    ? !!story.result?.changed && !story.error
+    : items.length > 0 && pendingItems.length === 0 && !assembly.error;
+
+  // `confirmed`: the user already agreed to the panes being replaced.
+  const handleAccept = async (confirmed = false) => {
+    if (busyRef.current || !canSave) return;
+
+    // Redo runs freely; the save asks once, naming every pane that will be
+    // replaced or removed.
+    if (isUpdate && !confirmed && story.result) {
+      const lines = [
+        ...story.result.replaced.map(
+          (key) => `Replaced: ${instanceLabel(key)}`
+        ),
+        ...story.result.removed.map((key) => `Removed: ${instanceLabel(key)}`),
+      ];
+      if (
+        lines.length > 0 &&
+        !window.confirm(
+          `Save these changes to the page?\n\n${lines.join('\n')}\n\nAny changes made to these sections in the editor will be lost.`
+        )
+      ) {
+        return;
+      }
+    }
+
     busyRef.current = true;
     setAccept({ kind: 'saving', progress: 0, message: 'Preparing...' });
 
     try {
-      // A second try after a failed save sends the same panes again, so a
-      // save that got part of the way leaves nothing behind.
-      const signature = JSON.stringify([
-        title,
-        slug,
-        assembly.panes.map((pane) => pane.key),
-      ]);
-      if (!savedPage.current || savedPage.current.signature !== signature) {
-        const panes = assembleVideoPage({
-          recipe,
-          designLibrary,
-          resource,
-          moments,
-          instances: instancesRef.current,
-        });
-        savedPage.current = {
-          signature,
-          ctx: buildVideoPageContext(
+      let ctx: NodesContext;
+      if (isUpdate) {
+        // The page with this session's changes: only the panes it touched,
+        // and the page with its record, are marked changed.
+        ctx = (story.result as StoryUpdateResult).ctx;
+      } else {
+        // A second try after a failed save sends the same panes again, so a
+        // save that got part of the way leaves nothing behind.
+        const signature = JSON.stringify([
+          title,
+          slug,
+          assembly.panes.map((pane) => pane.key),
+        ]);
+        if (!savedPage.current || savedPage.current.signature !== signature) {
+          const panes = assembleVideoPage({
+            recipe,
+            designLibrary,
+            resource,
+            moments,
+            instances: instancesRef.current,
+          });
+          const built = buildVideoPageContext(
             { id: storyFragmentId, title, slug },
-            panes
-          ),
-        };
+            panes,
+            stripePair
+          );
+          // The record of what the page was made from is saved with it; the
+          // backend links the video to the page in the same save.
+          built.ctx.setPageMeta(
+            storyFragmentId,
+            STORY_META_KEY,
+            buildStoryRecord({
+              resourceId: resource.id,
+              recipeRef,
+              panes,
+              paneIds: built.paneIds,
+              instances: instancesRef.current,
+              writtenAt: sessionTime,
+            })
+          );
+          savedPage.current = { signature, ctx: built.ctx };
+        }
+        ctx = savedPage.current.ctx;
       }
 
       const stageLabels: Partial<Record<SaveStage, string>> = {
@@ -534,11 +1005,11 @@ export default function VideoPageWizard({
         COMPLETED: 'Saved.',
       };
       await executeSavePipeline(
-        savedPage.current.ctx,
+        ctx,
         {
           slug,
           isContext: false,
-          isCreateMode: true,
+          isCreateMode: !isUpdate,
           hydrate: false,
           tenantId,
           backendUrl: goBackend,
@@ -576,17 +1047,19 @@ export default function VideoPageWizard({
       return;
     }
 
-    // The page exists now: nothing of the wizard is kept from here on.
-    clearStoredVideoPageWizard();
-    await linkAndOpen();
+    // The page is saved, with its record and its link to the video: nothing
+    // of the wizard is kept from here on.
     busyRef.current = false;
+    openPage();
   };
 
   const handleClose = () => {
     if (
-      generatedCount > 0 &&
+      (generatedCount > 0 || removals.length > 0) &&
       !window.confirm(
-        'Close without making the page? The generated copy will be discarded.'
+        isUpdate
+          ? 'Close without saving? The page stays as it is, and the copy written here will be discarded.'
+          : 'Close without making the page? The generated copy will be discarded.'
       )
     ) {
       return;
@@ -600,33 +1073,41 @@ export default function VideoPageWizard({
   const saving =
     accept.kind === 'saving' ||
     accept.kind === 'signing-in' ||
-    accept.kind === 'linking' ||
     accept.kind === 'opening';
   // Once the page is saved the wizard can only finish.
-  const pageSaved =
-    accept.kind === 'linking' ||
-    accept.kind === 'link-failed' ||
-    accept.kind === 'opening';
+  const pageSaved = accept.kind === 'opening';
   const working = !!generatingKey;
   const locked = working || saving || pageSaved;
-  const canAccept =
-    items.length > 0 && pendingItems.length === 0 && !assembly.error && !locked;
+  // The opening question shows while there is something to write and nothing
+  // has been written in this session; it gives way to the progress of writing
+  // everything.
+  const showFlowChoice =
+    flow === 'auto' ||
+    (flow === 'ask' && pendingItems.length > 0 && generatedCount === 0);
+  // Written since "write everything" was pressed.
+  const autoDone = flow === 'auto' ? generatedCount : 0;
+  const canAccept = canSave && !locked;
 
   const buttonClass =
     'inline-flex items-center gap-1 rounded-md bg-white px-3 py-2 text-sm font-bold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50';
   const primaryButtonClass =
     'inline-flex items-center gap-1 rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-50';
 
-  const renderPlayer = (pane: AssembledPane) => {
+  const renderPlayer = (pane: ViewPane) => {
     const thumbnailUrl =
       typeof resource.optionsPayload?.thumbnailUrl === 'string'
         ? resource.optionsPayload.thumbnailUrl
         : '';
-    const chapters = pane.chapters || [];
+    const chapters = pane.player?.chapters || [];
     return (
       <div
         className="p-6"
-        style={{ backgroundColor: pane.template.bgColour || '#ffffff' }}
+        style={{
+          backgroundColor:
+            pane.player?.background ||
+            (pane.style.backgroundColor as string | undefined) ||
+            '#ffffff',
+        }}
       >
         <div className="mx-auto max-w-xl">
           <div className="relative aspect-video w-full overflow-hidden rounded-md bg-gray-900">
@@ -671,10 +1152,15 @@ export default function VideoPageWizard({
     );
   };
 
-  // One pane of the page, read-only: its buttons and links do nothing here.
-  const renderPane = (pane: AssembledPane, index: number) => (
-    <div key={`${pane.key}-${index}`} className="pointer-events-none">
-      {pane.kind === 'player' ? (
+  // One pane of the page, read-only, on the stripe the page gives it: its
+  // buttons and links do nothing here.
+  const renderPane = (pane: ViewPane, index: number) => (
+    <div
+      key={`${pane.key}-${index}`}
+      className="pointer-events-none"
+      style={pane.style}
+    >
+      {pane.player ? (
         renderPlayer(pane)
       ) : previews[pane.key] !== undefined ? (
         <div dangerouslySetInnerHTML={{ __html: previews[pane.key] }} />
@@ -690,19 +1176,21 @@ export default function VideoPageWizard({
     </div>
   );
 
-  const stepLabel = (item: WizardItem) =>
-    item.moment ? item.label : item.section.label || item.section.id;
-
   const renderItemStep = (item: WizardItem) => {
     const instance = instances[item.key];
-    const pane = assembly.panes.find(
+    const onPage = isOnPage(item.key);
+    // Written again in this session, over a pane that is on the page.
+    const redone = onPage && !!instance?.html;
+    const pane = viewPanes.find(
       (candidate) => candidate.instanceKey === item.key
     );
+    const pagePane = redone ? pagePaneOf(item.key) : null;
     const warnings = instance?.warnings || [];
     const isGenerating = generatingKey === item.key;
     const template = item.section.prompt?.user_template || '';
     const promptEdited =
       instance?.override !== undefined && instance.override !== template;
+    const sourceChanged = changedKeys.includes(item.key) && !instance?.html;
 
     return (
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -716,7 +1204,25 @@ export default function VideoPageWizard({
                 ? `Moment ${item.index + 1} of ${item.count}, from ${formatTimecode(item.moment.startMs)} to ${formatTimecode(item.moment.endMs)}. The copy is written from what is said in the moment and the selections marked in it.`
                 : 'The copy is written from the whole transcript.'}
             </p>
+            {isUpdate && (
+              <p className="mt-1 text-sm font-bold text-gray-700">
+                {redone
+                  ? 'On the page. Saving will replace it with the new copy.'
+                  : onPage
+                    ? 'On the page. Nothing changes unless you redo it.'
+                    : instance?.html
+                      ? 'Not on the page yet. Saving will add it.'
+                      : 'Not on the page yet.'}
+              </p>
+            )}
           </div>
+
+          {sourceChanged && (
+            <p className="flex gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+              <ExclamationTriangleIcon className="h-5 w-5 flex-shrink-0" />
+              <span>The transcript changed since this was written.</span>
+            </p>
+          )}
 
           <div>
             <label
@@ -777,13 +1283,24 @@ export default function VideoPageWizard({
               <ArrowPathRoundedSquareIcon className="h-5 w-5" />
               {isGenerating
                 ? 'Writing...'
-                : instance?.html
+                : instance?.html || onPage
                   ? 'Redo'
                   : 'Generate'}
             </button>
-            {instance?.html && !isGenerating && (
+            {redone && !isGenerating && (
+              <button
+                type="button"
+                onClick={() => handleKeepPage(item)}
+                disabled={locked}
+                className={buttonClass}
+              >
+                Keep the page as it is
+              </button>
+            )}
+            {(instance?.html || onPage) && !isGenerating && (
               <span className="text-xs text-gray-500">
-                Redo as often as you like. The other sections are not touched.
+                Redo as often as you like. The other sections are not touched
+                {isUpdate ? ', and nothing is saved until Save changes.' : '.'}
               </span>
             )}
           </div>
@@ -805,23 +1322,100 @@ export default function VideoPageWizard({
           )}
         </section>
 
-        <section>
-          <h4 className="mb-2 text-sm font-bold text-gray-700">Preview</h4>
-          <div className="overflow-hidden rounded-md border border-gray-200 bg-white">
-            {isGenerating ? (
-              <div className="flex h-48 flex-col items-center justify-center gap-3 text-sm text-gray-600">
-                <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-cyan-600"></div>
-                Writing this section...
+        <section className="space-y-4">
+          {pagePane && (
+            <div>
+              <h4 className="mb-2 text-sm font-bold text-gray-700">
+                On the page now
+              </h4>
+              <div className="overflow-hidden rounded-md border border-gray-200 bg-white">
+                {renderPane(pagePane, 0)}
               </div>
-            ) : pane ? (
-              renderPane(pane, 0)
-            ) : (
-              <div className="flex h-48 items-center justify-center p-4 text-center text-sm font-bold text-gray-400">
-                {assembly.error || 'Not written yet. Press Generate.'}
-              </div>
-            )}
+            </div>
+          )}
+          <div>
+            <h4 className="mb-2 text-sm font-bold text-gray-700">
+              {pagePane ? 'New' : 'Preview'}
+            </h4>
+            <div className="overflow-hidden rounded-md border border-gray-200 bg-white">
+              {isGenerating ? (
+                <div className="flex h-48 flex-col items-center justify-center gap-3 text-sm text-gray-600">
+                  <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-cyan-600"></div>
+                  Writing this section...
+                </div>
+              ) : pane ? (
+                renderPane(pane, 0)
+              ) : (
+                <div className="flex h-48 items-center justify-center p-4 text-center text-sm font-bold text-gray-400">
+                  {pageError || 'Not written yet. Press Generate.'}
+                </div>
+              )}
+            </div>
           </div>
         </section>
+      </div>
+    );
+  };
+
+  // The opening question, and the progress of writing everything.
+  const renderFlowChoice = () => {
+    const total = pendingItems.length + autoDone;
+    return flow === 'auto' ? (
+      <div className="mx-auto max-w-2xl space-y-4 py-8">
+        <h3 className="text-xl font-bold text-gray-900">Writing the page</h3>
+        <p className="text-sm text-gray-600">
+          {generatingKey
+            ? `Writing ${instanceLabel(generatingKey)}: ${autoDone + 1} of ${total}.`
+            : 'Finishing...'}{' '}
+          The page is shown for review when every section is written.
+        </p>
+        <div className="h-2 w-full overflow-hidden rounded bg-gray-200">
+          <div
+            className="h-2 bg-cyan-600 transition-all"
+            style={{
+              width: `${total > 0 ? Math.round((autoDone / total) * 100) : 100}%`,
+            }}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            stopAuto.current = true;
+          }}
+          className={buttonClass}
+        >
+          Stop after this section
+        </button>
+      </div>
+    ) : (
+      <div className="mx-auto max-w-2xl space-y-4 py-8">
+        <h3 className="text-xl font-bold text-gray-900">
+          {isUpdate
+            ? `${pendingItems.length} ${pendingItems.length === 1 ? 'section is' : 'sections are'} not on the page yet`
+            : 'How do you want the page written?'}
+        </h3>
+        <p className="text-sm text-gray-600">
+          Write everything now and go straight to the review, or go through each
+          section yourself, where you can read and change the prompt before it
+          is written. Either way, any section can be redone from the review.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => void handleWriteAll()}
+            className={primaryButtonClass}
+          >
+            <CheckIcon className="h-5 w-5" />
+            Auto-generate first draft for all {pendingItems.length}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFlow('steps')}
+            className={buttonClass}
+          >
+            Advanced: customize content pipeline
+          </button>
+        </div>
       </div>
     );
   };
@@ -831,14 +1425,18 @@ export default function VideoPageWizard({
       <div>
         <h3 className="text-xl font-bold text-gray-900">Review the page</h3>
         <p className="mt-1 text-sm text-gray-600">
-          This is the page as it will be saved. Go back to any step to redo it.
-          Accepting saves the page and opens it in the editor; from then on it
-          is edited there.
+          {isUpdate
+            ? 'This is the page as it will be saved. Only the sections you wrote, redid or removed here change; every other section stays exactly as it is on the page. Saving opens the page in the editor.'
+            : 'This is the page as it will be saved. Go back to any step to redo it. Accepting saves the page and opens it in the editor; it can be brought back here later with Update page.'}
         </p>
       </div>
       {pendingItems.length > 0 && (
         <div className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
-          <p className="font-bold">Not written yet:</p>
+          <p className="font-bold">
+            {isUpdate
+              ? 'Not on the page. Write one to add it; the others stay off the page:'
+              : 'Not written yet:'}
+          </p>
           <ul className="mt-1 list-disc pl-5">
             {pendingItems.map((item) => (
               <li key={item.key}>
@@ -854,24 +1452,52 @@ export default function VideoPageWizard({
           </ul>
         </div>
       )}
-      {assembly.error ? (
+      {deletedKeys.length > 0 && (
+        <div className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+          <p className="font-bold">
+            These moments were deleted in the transcript. Their sections are
+            still on the page:
+          </p>
+          <ul className="mt-2 space-y-2">
+            {deletedKeys.map((key) => (
+              <li key={key} className="flex flex-wrap items-center gap-3">
+                <span className={removals.includes(key) ? 'line-through' : ''}>
+                  {instanceLabel(key)}
+                </span>
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => toggleRemoval(key)}
+                  className={buttonClass}
+                >
+                  {removals.includes(key)
+                    ? 'Keep on the page'
+                    : 'Remove from the page'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {story.result?.chaptersSkipped && (
+        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+          The video player is no longer on the page, so no chapter is written
+          for the new copy.
+        </p>
+      )}
+      {pageError ? (
         <p className="rounded-md bg-red-50 p-4 text-sm text-red-700">
-          {assembly.error}
+          {pageError}
         </p>
       ) : (
-        assembly.panes.some((pane) => pane.kind === 'copy') && (
+        viewPanes.length > 0 && (
           <div className="overflow-hidden rounded-md border border-gray-200 bg-white shadow-sm">
-            {assembly.panes.map(renderPane)}
+            {viewPanes.map(renderPane)}
           </div>
         )
       )}
     </div>
   );
-
-  const skippedReason = (moment: ResolvedMoment) =>
-    moment.missingSpanTypes
-      .map((id) => (findSpanType(id)?.label || id).toLowerCase())
-      .join(' and ');
 
   return (
     <>
@@ -880,7 +1506,7 @@ export default function VideoPageWizard({
           username={username}
           tenantId={tenantId}
           goBackend={goBackend}
-          onSignedIn={() => void handleAccept()}
+          onSignedIn={() => void handleAccept(true)}
           onCancel={() =>
             setAccept({
               kind: 'save-failed',
@@ -895,7 +1521,7 @@ export default function VideoPageWizard({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-lg font-bold text-gray-900">
-                {title}
+                {isUpdate ? `Update page: ${title}` : title}
               </h2>
               <p className="truncate text-xs text-gray-500">
                 /{slug} &middot; {recipe.title}
@@ -914,13 +1540,13 @@ export default function VideoPageWizard({
             )}
           </div>
 
-          {!isLoading && items.length > 0 && (
+          {!isLoading && !loadError && items.length > 0 && !showFlowChoice && (
             <nav
               className="mt-3 flex flex-wrap gap-2"
               aria-label="Steps of the page"
             >
               {items.map((item, index) => {
-                const done = !!instances[item.key]?.html;
+                const done = isWritten(item.key);
                 const failed = !!runErrors[item.key];
                 return (
                   <button
@@ -978,36 +1604,9 @@ export default function VideoPageWizard({
             )}
             {accept.kind === 'save-failed' && (
               <p className="font-bold text-red-700">
-                The page was not saved: {accept.error} Nothing is lost; press
-                Accept and save to try again.
+                The page was not saved: {accept.error} Nothing is lost; press{' '}
+                {isUpdate ? 'Save changes' : 'Accept and save'} to try again.
               </p>
-            )}
-            {accept.kind === 'linking' && (
-              <p className="font-bold text-gray-900">
-                Linking the page to the video...
-              </p>
-            )}
-            {accept.kind === 'link-failed' && (
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="font-bold text-red-700">
-                  The page is saved, but it could not be linked to the video:{' '}
-                  {accept.error}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void linkAndOpen()}
-                  className={primaryButtonClass}
-                >
-                  Try again
-                </button>
-                <button
-                  type="button"
-                  onClick={openPage}
-                  className={buttonClass}
-                >
-                  Open the page anyway
-                </button>
-              </div>
             )}
             {accept.kind === 'opening' && (
               <p className="font-bold text-gray-900">Opening the page...</p>
@@ -1019,45 +1618,45 @@ export default function VideoPageWizard({
           <div className="mx-auto w-full max-w-7xl space-y-4 p-4 md:p-6">
             {isLoading ? (
               <p className="py-12 text-center text-sm font-bold text-gray-400">
-                Loading the video's moments...
+                {isUpdate
+                  ? "Loading the page and the video's moments..."
+                  : "Loading the video's moments..."}
               </p>
             ) : loadError ? (
               <p className="rounded-md bg-red-50 p-4 text-sm text-red-700">
                 {loadError}
               </p>
-            ) : momentsSection && moments.length === 0 ? (
+            ) : !isUpdate && momentsSection && moments.length === 0 ? (
               <p className="rounded-md bg-amber-50 p-4 text-sm text-amber-800">
-                None of this video's moments can be used with this recipe.
-                {skippedMoments.length > 0 &&
-                  ` Each one needs a ${skippedReason(skippedMoments[0])} selection.`}{' '}
-                Close this, open the video's transcript from the Imported tab,
-                and mark the selections there.
+                This video has no moments yet. Close this, open the video's
+                transcript from the Imported tab, and mark its moments there.
               </p>
             ) : (
               <>
-                {skippedMoments.length > 0 && (
+                {droppedKeys.length > 0 && (
                   <div className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
                     <p className="font-bold">
-                      Left out of this page, because the recipe needs a
-                      selection they don't have:
+                      The transcript changed after this copy was written, so it
+                      was not brought back. Write it again:
                     </p>
                     <ul className="mt-1 list-disc pl-5">
-                      {skippedMoments.map((moment) => (
-                        <li key={moment.id}>
-                          {moment.label} (needs a {skippedReason(moment)}{' '}
-                          selection)
-                        </li>
+                      {droppedKeys.map((key) => (
+                        <li key={key}>{instanceLabel(key)}</li>
                       ))}
                     </ul>
                   </div>
                 )}
-                {currentItem ? renderItemStep(currentItem) : renderReview()}
+                {showFlowChoice
+                  ? renderFlowChoice()
+                  : currentItem
+                    ? renderItemStep(currentItem)
+                    : renderReview()}
               </>
             )}
           </div>
         </main>
 
-        {!isLoading && !loadError && items.length > 0 && (
+        {!isLoading && !loadError && items.length > 0 && !showFlowChoice && (
           <footer className="flex flex-shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 md:px-6">
             <button
               type="button"
@@ -1070,7 +1669,9 @@ export default function VideoPageWizard({
             </button>
             <span className="text-xs text-gray-500">
               Step {currentStep + 1} of {items.length + 1} &middot;{' '}
-              {generatedCount} of {items.length} written
+              {isUpdate
+                ? `${writtenCount} of ${items.length} on the page or written`
+                : `${writtenCount} of ${items.length} written`}
             </span>
             {currentStep < reviewStep ? (
               <button
@@ -1085,17 +1686,21 @@ export default function VideoPageWizard({
             ) : (
               <button
                 type="button"
-                onClick={handleAccept}
+                onClick={() => void handleAccept()}
                 disabled={!canAccept}
                 title={
-                  pendingItems.length > 0
-                    ? 'Every section needs its copy first'
-                    : 'Save the page and open it in the editor'
+                  isUpdate
+                    ? canSave
+                      ? 'Save the changes and open the page in the editor'
+                      : 'Nothing has been changed yet'
+                    : pendingItems.length > 0
+                      ? 'Every section needs its copy first'
+                      : 'Save the page and open it in the editor'
                 }
                 className="inline-flex items-center gap-1 rounded-md bg-green-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <CheckIcon className="h-5 w-5" />
-                Accept and save
+                {isUpdate ? 'Save changes' : 'Accept and save'}
               </button>
             )}
           </footer>

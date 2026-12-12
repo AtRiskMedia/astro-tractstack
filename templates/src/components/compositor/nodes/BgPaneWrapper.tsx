@@ -29,6 +29,11 @@ export const BgPaneWrapper = (props: NodeProps) => {
         <BgVisualBreak
           payload={node as VisualBreakNode}
           viewportKey={viewport}
+          fallbackFill={
+            node.parentId
+              ? getCtx(props).getPaneStripe(node.parentId)?.fill
+              : undefined
+          }
         />
       </div>
     );

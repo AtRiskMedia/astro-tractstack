@@ -33,6 +33,13 @@ import {
   toTag,
 } from '@/utils/compositor/typeGuards';
 import { startLoadingAnimation } from '@/utils/helpers';
+import {
+  computeStriping,
+  parseStriping,
+  STRIPING_META_KEY,
+  type PaneStripe,
+  type StripePaneInput,
+} from '@/utils/compositor/striping';
 import { lispLexer } from '@/utils/actions/lispLexer';
 import { preParseAction } from '@/utils/actions/preParse_Action';
 import { settingsPanelStore, pendingHomePageIdStore } from '@/stores/storykeep';
@@ -187,6 +194,224 @@ export class NodesContext {
     if (nodeId === `root`) startLoadingAnimation();
     this.updateHasPanesStatus();
     this.notifications.notify(notifyNodeId, payload);
+    // A striped page's panes take their colour from their place: when the
+    // page is told to draw again, so are they.
+    if (notifyNodeId === ROOT_NODE_NAME) {
+      // The root is the page itself, or the tractstack the page hangs under.
+      const rootId = this.rootNodeId.get();
+      for (const id of [rootId, ...this.getChildNodeIDs(rootId)]) {
+        this.notifyStripedPanes(id);
+      }
+    } else if (
+      this.allNodes.get().get(notifyNodeId)?.nodeType === 'StoryFragment'
+    ) {
+      this.notifyStripedPanes(notifyNodeId);
+    }
+  }
+
+  // --- Page meta and striping ---------------------------------------------
+
+  // Tells every pane of a page to draw again, when the page is striped (or
+  // always, with `always`).
+  private notifyStripedPanes(pageId: string, always = false) {
+    const page = this.allNodes.get().get(pageId) as
+      | StoryFragmentNode
+      | undefined;
+    if (!page || page.nodeType !== 'StoryFragment') return;
+    if (!always && !parseStriping(page.meta?.[STRIPING_META_KEY])) return;
+    for (const paneId of page.paneIds || []) {
+      this.notifications.notify(paneId);
+    }
+  }
+
+  // Sets one key of a page's meta, or removes it with null. One undo step
+  // that marks the page changed; the key is remembered so the save sends it.
+  // Nothing when the value is what the page already has.
+  setPageMeta(pageId: string, key: string, value: unknown | null) {
+    const page = this.allNodes.get().get(pageId) as
+      | StoryFragmentNode
+      | undefined;
+    if (!page || page.nodeType !== 'StoryFragment') return;
+    const current = page.meta?.[key];
+    if (value === null ? current === undefined : isDeepEqual(current, value)) {
+      return;
+    }
+
+    const before = cloneDeep(page);
+    const meta = { ...(page.meta || {}) };
+    if (value === null) delete meta[key];
+    else meta[key] = cloneDeep(value);
+    const after = cloneDeep({
+      ...page,
+      meta,
+      metaChanged: Array.from(new Set([...(page.metaChanged || []), key])),
+      isChanged: true,
+    }) as StoryFragmentNode;
+    if (Object.keys(meta).length === 0) delete after.meta;
+
+    const install = (ctx: NodesContext, node: StoryFragmentNode) => {
+      const current = ctx.allNodes.get().get(pageId) as
+        | StoryFragmentNode
+        | undefined;
+      if (!current) return;
+      // Only the meta is put back: the page's panes and settings may have
+      // changed in other steps.
+      const next = { ...current, isChanged: true } as StoryFragmentNode;
+      if (node.meta) next.meta = cloneDeep(node.meta);
+      else delete next.meta;
+      next.metaChanged = Array.from(
+        new Set([...(current.metaChanged || []), key])
+      );
+      const newNodes = new Map(ctx.allNodes.get());
+      newNodes.set(pageId, next);
+      ctx.allNodes.set(newNodes);
+      ctx.notifyNode(pageId);
+      ctx.notifyStripedPanes(pageId, true);
+    };
+
+    install(this, after);
+    if (this.isTemplate.get()) return;
+    this.history.addPatch({
+      op: PatchOp.REPLACE,
+      undo: (ctx) => install(ctx, before),
+      redo: (ctx) => install(ctx, after),
+    });
+  }
+
+  // The page a pane is on in this context, if it is on one.
+  private pageOfPane(paneId: string): StoryFragmentNode | undefined {
+    const pane = this.allNodes.get().get(paneId);
+    if (!pane?.parentId) return undefined;
+    const page = this.allNodes.get().get(pane.parentId);
+    return page?.nodeType === 'StoryFragment'
+      ? (page as StoryFragmentNode)
+      : undefined;
+  }
+
+  // What the striping rule needs to know about each pane of a page, in order.
+  getStripeInputs(pageId: string): StripePaneInput[] {
+    const allNodes = this.allNodes.get();
+    const page = allNodes.get(pageId) as StoryFragmentNode | undefined;
+    if (!page || page.nodeType !== 'StoryFragment') return [];
+    return (page.paneIds || []).map((id) => {
+      const pane = allNodes.get(id) as PaneNode | undefined;
+      const breakNode = this.getChildNodeIDs(id)
+        .map((childId) => allNodes.get(childId))
+        .find(
+          (child) =>
+            child?.nodeType === 'BgPane' &&
+            (child as VisualBreakNode).type === 'visual-break'
+        ) as VisualBreakNode | undefined;
+      const input: StripePaneInput = { id };
+      if (pane?.bgColour) input.ownColour = pane.bgColour;
+      if (breakNode) {
+        input.isBreak = true;
+        input.breakVariant =
+          breakNode.breakDesktop?.image ||
+          breakNode.breakTablet?.image ||
+          breakNode.breakMobile?.image ||
+          '';
+      }
+      return input;
+    });
+  }
+
+  // What striping gives a pane: nothing when its page is not striped, or it
+  // is on no page.
+  getPaneStripe(paneId: string): PaneStripe | undefined {
+    const page = this.pageOfPane(paneId);
+    if (!page) return undefined;
+    const pair = parseStriping(page.meta?.[STRIPING_META_KEY]);
+    if (!pair) return undefined;
+    return computeStriping(this.getStripeInputs(page.id), pair)[paneId];
+  }
+
+  // The text colours used in a pane: every textCOLOR of its class maps, on
+  // any tag, node or viewport, as stored (a Tailwind colour name or a hex).
+  getPaneTextColours(paneId: string): string[] {
+    const allNodes = this.allNodes.get();
+    const found = new Set<string>();
+    const collect = (viewports: unknown) => {
+      if (!viewports || typeof viewports !== 'object') return;
+      Object.values(viewports as Record<string, unknown>).forEach((classes) => {
+        const colour = (classes as Record<string, unknown> | undefined)
+          ?.textCOLOR;
+        if (typeof colour === 'string' && colour) found.add(colour);
+      });
+    };
+    for (const id of this.paneSubtreeIds(paneId)) {
+      const node = allNodes.get(id) as
+        | (BaseNode & {
+            defaultClasses?: Record<string, unknown>;
+            overrideClasses?: unknown;
+          })
+        | undefined;
+      if (!node) continue;
+      if (node.defaultClasses) {
+        Object.values(node.defaultClasses).forEach(collect);
+      }
+      collect(node.overrideClasses);
+    }
+    return [...found];
+  }
+
+  // The panes of a page that have a colour of their own: a stored bgColour,
+  // or for a break a stored shape colour.
+  getPanesWithOwnColour(pageId: string): string[] {
+    const allNodes = this.allNodes.get();
+    const page = allNodes.get(pageId) as StoryFragmentNode | undefined;
+    if (!page || page.nodeType !== 'StoryFragment') return [];
+    return (page.paneIds || []).filter((id) => {
+      const pane = allNodes.get(id) as PaneNode | undefined;
+      if (pane?.bgColour) return true;
+      return this.getChildNodeIDs(id).some((childId) => {
+        const child = allNodes.get(childId) as VisualBreakNode | undefined;
+        return (
+          child?.nodeType === 'BgPane' &&
+          child.type === 'visual-break' &&
+          !!(
+            child.breakDesktop?.svgFill ||
+            child.breakTablet?.svgFill ||
+            child.breakMobile?.svgFill
+          )
+        );
+      });
+    });
+  }
+
+  // Reset pane colours: removes the own colour of the given panes (and the
+  // stored colours of those that are breaks), so each shows what its page
+  // gives it. One undo step.
+  resetPaneColours(paneIds: string[]) {
+    const allNodes = this.allNodes.get();
+    const changed: BaseNode[] = [];
+    for (const id of new Set(paneIds)) {
+      const pane = allNodes.get(id) as PaneNode | undefined;
+      if (!pane || pane.nodeType !== 'Pane') continue;
+      const cleared = cloneDeep(pane);
+      delete cleared.bgColour;
+      changed.push(cleared);
+      for (const childId of this.getChildNodeIDs(id)) {
+        const child = allNodes.get(childId) as VisualBreakNode | undefined;
+        if (child?.nodeType !== 'BgPane' || child.type !== 'visual-break') {
+          continue;
+        }
+        const clearedBreak = cloneDeep(child);
+        if (clearedBreak.breakDesktop) clearedBreak.breakDesktop.svgFill = '';
+        if (clearedBreak.breakTablet) clearedBreak.breakTablet.svgFill = '';
+        if (clearedBreak.breakMobile) clearedBreak.breakMobile.svgFill = '';
+        changed.push(clearedBreak);
+      }
+    }
+    if (changed.length > 0) this.modifyNodes(changed);
+  }
+
+  // Whether a page is striped.
+  isPageStriped(pageId: string): boolean {
+    const page = this.allNodes.get().get(pageId) as
+      | StoryFragmentNode
+      | undefined;
+    return !!page && !!parseStriping(page.meta?.[STRIPING_META_KEY]);
   }
 
   getPanelMode(nodeId: string, panel: string): string {
@@ -293,6 +518,10 @@ export class NodesContext {
       if (!node || !node.isChanged) continue;
       const cleanedNode = { ...node };
       delete cleanedNode.isChanged;
+      // A saved page has sent its changed meta keys.
+      if (cleanedNode.nodeType === 'StoryFragment') {
+        delete (cleanedNode as StoryFragmentNode).metaChanged;
+      }
       newNodes.set(nodeId, cleanedNode);
     }
     this.allNodes.set(newNodes);
@@ -1628,7 +1857,15 @@ export class NodesContext {
 
     switch (node?.nodeType) {
       case 'Pane': {
-        const pane = node as PaneFragmentNode;
+        const pane = node as PaneNode;
+        // A pane's own colour; without one, the stripe its page gives it.
+        if (pane.bgColour) {
+          return { backgroundColor: pane.bgColour };
+        }
+        const stripe = this.getPaneStripe(pane.id);
+        if (stripe) {
+          return { backgroundColor: stripe.background };
+        }
         if ('bgColour' in pane) {
           return { backgroundColor: <string>pane.bgColour };
         }
@@ -1641,7 +1878,14 @@ export class NodesContext {
     if (!node) return '';
     switch (node?.nodeType) {
       case 'Pane': {
-        const pane = node as PaneFragmentNode;
+        const pane = node as PaneNode;
+        if (pane.bgColour) {
+          return `background-color: ${pane.bgColour}`;
+        }
+        const stripe = this.getPaneStripe(pane.id);
+        if (stripe) {
+          return `background-color: ${stripe.background}`;
+        }
         if ('bgColour' in pane) {
           return `background-color: ${<string>pane.bgColour}`;
         }
@@ -1701,7 +1945,9 @@ export class NodesContext {
     ownerId: string,
     pane: TemplatePane,
     insertPaneId?: string,
-    location?: 'before' | 'after'
+    location?: 'before' | 'after',
+    // keepColour: on a striped page the pane keeps the colour it comes with.
+    options?: { keepColour?: boolean }
   ) {
     const ownerNode = this.allNodes.get().get(ownerId);
     if (ownerNode && isContextPaneNode(ownerNode)) {
@@ -1719,6 +1965,25 @@ export class NodesContext {
     const duplicatedPaneId = pane?.id || ulid();
     duplicatedPane.id = duplicatedPaneId;
     duplicatedPane.parentId = ownerNode.id;
+
+    // A pane added to a striped page comes in with no colour of its own, and
+    // a break with no stored colours: its place gives it its colours.
+    if (
+      !options?.keepColour &&
+      ownerNode.nodeType === 'StoryFragment' &&
+      this.isPageStriped(ownerNode.id)
+    ) {
+      delete duplicatedPane.bgColour;
+      if (
+        duplicatedPane.bgPane &&
+        duplicatedPane.bgPane.type === 'visual-break'
+      ) {
+        const bgPane = duplicatedPane.bgPane;
+        if (bgPane.breakDesktop) bgPane.breakDesktop.svgFill = '';
+        if (bgPane.breakTablet) bgPane.breakTablet.svgFill = '';
+        if (bgPane.breakMobile) bgPane.breakMobile.svgFill = '';
+      }
+    }
 
     if (this.rootNodeId.get() !== 'tmp') {
       if (

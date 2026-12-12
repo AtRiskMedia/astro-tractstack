@@ -6,11 +6,13 @@ import {
 } from '@/utils/api/recipeHelpers';
 import { findUniqueSlug } from '@/utils/helpers';
 import {
+  RECIPE_DEFAULT_STRIPING,
   RECIPE_SECTION_KINDS,
   createRecipeSection,
   recipeSectionKind,
   withSeekButtonStyle,
 } from '@/constants/pageRecipes';
+import ColorPicker from '@/components/form/ColorPicker';
 import SectionPanel from './SectionPanel';
 import TestRunModal from './TestRunModal';
 import type { DesignLibraryConfig } from '@/types/tractstack';
@@ -297,6 +299,55 @@ export default function RecipeBuilder({
       <div className="flex flex-col md:flex-row">
         <div className="min-w-0 flex-1 space-y-8 bg-gray-50 p-6">
           <div className="space-y-2">
+            <h3 className="text-sm font-bold text-gray-900">Stripes</h3>
+            <p className="text-xs text-gray-500">
+              A page made from this recipe is striped with these two colours:
+              its moment panes take them in turn, and each visual break takes
+              its colours from the panes around it. The page can be given other
+              colours later, in its own settings.
+            </p>
+            <label className="flex items-center gap-2 text-sm font-bold text-gray-900">
+              <input
+                type="checkbox"
+                checked={!!recipe.striping}
+                onChange={(e) => {
+                  const next = { ...recipe };
+                  if (e.target.checked) {
+                    next.striping = { colours: [...RECIPE_DEFAULT_STRIPING] };
+                  } else {
+                    delete next.striping;
+                  }
+                  update(next);
+                }}
+                className="rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
+              />
+              Stripe the page
+            </label>
+            {recipe.striping && (
+              <div className="flex flex-wrap gap-4">
+                {([0, 1] as const).map((index) => (
+                  <div key={index} className="w-48">
+                    <ColorPicker
+                      id={`recipe-stripe-${index}`}
+                      label={index === 0 ? 'First colour' : 'Second colour'}
+                      value={recipe.striping?.colours[index] || ''}
+                      required
+                      onChange={(value) => {
+                        const colours: [string, string] = [
+                          recipe.striping?.colours[0] || '',
+                          recipe.striping?.colours[1] || '',
+                        ];
+                        colours[index] = value;
+                        update({ ...recipe, striping: { colours } });
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
             <h3 className="text-sm font-bold text-gray-900">Blocks</h3>
             {sections.length === 0 && (
               <p className="text-sm text-gray-500">
@@ -322,9 +373,7 @@ export default function RecipeBuilder({
                         {recipeSectionKind(section.kind)?.label || section.kind}
                       </span>
                       <span className="truncate text-xs text-gray-500">
-                        {[section.design?.title, section.alternateDesign?.title]
-                          .filter(Boolean)
-                          .join(' / ') || 'No design chosen yet'}
+                        {section.design?.title || 'No design chosen yet'}
                       </span>
                     </button>
                     <div className="ml-4 flex shrink-0 gap-2 text-gray-400">

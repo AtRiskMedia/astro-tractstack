@@ -21,12 +21,19 @@ interface BunnyLibraryTableProps {
   importedByGuid: Map<string, ResourceConfig>;
   importingGuid: string | null;
   onImport: (video: BunnyLibraryVideo) => void;
+  // The guids (lower case) of the videos whose transcript AssemblyAI already
+  // holds and this site does not: it can be brought in with nothing sent.
+  // Left out where that is not known (the editor's import window).
+  transcriptGuids?: Set<string>;
 }
+
+const NO_GUIDS = new Set<string>();
 
 export default function BunnyLibraryTable({
   importedByGuid,
   importingGuid,
   onImport,
+  transcriptGuids = NO_GUIDS,
 }: BunnyLibraryTableProps) {
   const data = useStore(bunnyData);
   const status = useStore(bunnyStatus);
@@ -190,11 +197,24 @@ export default function BunnyLibraryTable({
                           >
                             {video.title}
                           </div>
-                          {imported && (
-                            <div className="mt-1">
-                              <span className="inline-flex items-center rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-bold text-cyan-700 ring-1 ring-inset ring-cyan-200">
-                                Imported
-                              </span>
+                          {(imported ||
+                            transcriptGuids.has(video.guid.toLowerCase())) && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {imported && (
+                                <span className="inline-flex items-center rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-bold text-cyan-700 ring-1 ring-inset ring-cyan-200">
+                                  Imported
+                                </span>
+                              )}
+                              {transcriptGuids.has(
+                                video.guid.toLowerCase()
+                              ) && (
+                                <span
+                                  className="inline-flex items-center rounded-full bg-green-50 px-2 py-0.5 text-xs font-bold text-green-700 ring-1 ring-inset ring-green-200"
+                                  title="AssemblyAI already has a transcript of this video. After importing, Import transcript brings it in; nothing is sent for transcription."
+                                >
+                                  Transcript at AssemblyAI
+                                </span>
+                              )}
                             </div>
                           )}
                         </div>

@@ -417,6 +417,12 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/edit/storyfragment/StoryFragmentPanel_striping.tsx'
+      ),
+      dest: 'src/components/edit/storyfragment/StoryFragmentPanel_striping.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/edit/storyfragment/StoryFragmentPanel_slug.tsx'
       ),
       dest: 'src/components/edit/storyfragment/StoryFragmentPanel_slug.tsx',
@@ -466,6 +472,12 @@ export async function injectTemplateFiles(
         '../templates/src/components/edit/pane/AiRestylePaneModal.tsx'
       ),
       dest: 'src/components/edit/pane/AiRestylePaneModal.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/edit/pane/StoryRewriteModal.tsx'
+      ),
+      dest: 'src/components/edit/pane/StoryRewriteModal.tsx',
     },
     {
       src: resolve(
@@ -1659,6 +1671,22 @@ export async function injectTemplateFiles(
       dest: 'src/utils/compositor/breakColours.ts',
     },
     {
+      src: resolve('../templates/src/utils/compositor/striping.ts'),
+      dest: 'src/utils/compositor/striping.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/contrast.ts'),
+      dest: 'src/utils/compositor/contrast.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/storyUpdate.ts'),
+      dest: 'src/utils/compositor/storyUpdate.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/storyChanges.ts'),
+      dest: 'src/utils/compositor/storyChanges.ts',
+    },
+    {
       src: resolve(
         '../templates/src/components/storykeep/transcript/TranscriptWorkspace.tsx'
       ),
@@ -1821,6 +1849,12 @@ export async function injectTemplateFiles(
         '../templates/src/components/storykeep/controls/content/TranscriptsTable.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/TranscriptsTable.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/TranscriptRecovery.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/TranscriptRecovery.tsx',
     },
     {
       src: resolve(

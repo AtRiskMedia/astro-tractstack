@@ -31,7 +31,7 @@ export const RECIPE_SECTION_KINDS: {
     id: 'moments',
     label: 'Moments',
     description:
-      'One pane of AI copy per moment, alternating between two designs.',
+      "One pane of AI copy per moment, striped with the recipe's two colours.",
     sources: ['moments'],
   },
   {
@@ -57,6 +57,9 @@ export function recipeSectionKind(kind: string) {
 export const RECIPE_MAX_VIDEOS = 1;
 
 export const RECIPE_DEFAULT_SEEK_BUTTON_LABEL = 'Watch this Moment';
+
+// The stripe colours a new recipe starts with.
+export const RECIPE_DEFAULT_STRIPING: [string, string] = ['#ffffff', '#f8fafc'];
 
 // A seek button always carries a style, or it wouldn't look clickable. The
 // default is the page editor's first quick style, "Plain text inline".
@@ -203,6 +206,7 @@ export function createPageRecipe(id: string, title: string): PageRecipe {
       temperature: 0.4,
       timeoutSeconds: 90,
     },
+    striping: { colours: [...RECIPE_DEFAULT_STRIPING] },
     sections: [
       createRecipeSection('text', 'intro', 'player'),
       createRecipeSection('player', 'player', ''),

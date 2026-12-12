@@ -335,8 +335,18 @@ export async function transformStoryFragmentForSave(
   const finalTractStackId =
     (node as any)?.tractStackId || defaultTractStack?.id || '';
 
+  // Only the meta keys changed since the page was loaded or saved are sent:
+  // a key with a value is stored, a key sent as null is deleted, and a key
+  // that is not sent stays as the backend holds it.
+  const { meta: currentMeta, metaChanged, ...nodeFields } = node;
+  const changedMeta: Record<string, unknown> = {};
+  (metaChanged || []).forEach((key) => {
+    changedMeta[key] = currentMeta?.[key] ?? null;
+  });
+
   const payload = {
-    ...node,
+    ...nodeFields,
+    ...(Object.keys(changedMeta).length > 0 && { meta: changedMeta }),
     ...(seoData && {
       topics: seoData.topics?.map((t) => t.title) || [],
       description: seoData.description || '',

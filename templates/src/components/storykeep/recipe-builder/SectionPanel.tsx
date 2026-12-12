@@ -259,7 +259,7 @@ export default function SectionPanel({
               }
             />
             <SpanTypeChecks
-              label="Required span types"
+              label="Expected span types (a moment without one is still written)"
               selected={section.input?.requiredSpanTypes || []}
               options={allowedSpanTypes}
               onChange={(next) => updateInput({ requiredSpanTypes: next })}
@@ -339,32 +339,19 @@ export default function SectionPanel({
       )}
 
       <div className="space-y-4 border-t border-gray-200 pt-4">
-        <h4 className="text-sm font-bold text-gray-900">
-          {section.kind === 'moments' ? 'Designs' : 'Design'}
-        </h4>
+        <h4 className="text-sm font-bold text-gray-900">Design</h4>
         <p className="text-xs text-gray-500">
           A design is the styled container the copy goes into: its background,
           spacing and text styles. Its own placeholder text is not used.
         </p>
         {section.kind === 'moments' ? (
-          <>
-            <DesignPicker
-              label="Moment design"
-              hint="The first moment pane, and every second one after it."
-              design={section.design}
-              designLibrary={designLibrary}
-              onChange={(design) => onChange({ ...section, design })}
-            />
-            <DesignPicker
-              label="Alternate design"
-              hint="Every other moment pane. Normally the same design with a different background, which gives the striped page."
-              design={section.alternateDesign}
-              designLibrary={designLibrary}
-              onChange={(alternateDesign) =>
-                onChange({ ...section, alternateDesign })
-              }
-            />
-          </>
+          <DesignPicker
+            label="Moment design"
+            hint="Every moment pane. Each takes its background from the recipe's two stripe colours, so the design's own background is not used."
+            design={section.design}
+            designLibrary={designLibrary}
+            onChange={(design) => onChange({ ...section, design })}
+          />
         ) : (
           <DesignPicker
             label="Design"

@@ -138,8 +138,11 @@ export async function getFullBrandConfig(
   });
   if (response.status === 401 || response.status === 403) {
     // In the browser, StoryKeep cannot work without a session: sign in again.
+    // `force` makes the sign-in page show its form: the cookie the backend
+    // just refused still reads as signed in there, and without it the page
+    // would send the browser straight back here, round and round.
     if (typeof window !== 'undefined') {
-      window.location.href = `/storykeep/login?redirect=${encodeURIComponent(
+      window.location.href = `/storykeep/login?force=true&redirect=${encodeURIComponent(
         window.location.pathname + window.location.search
       )}`;
     }
@@ -154,8 +157,8 @@ export async function getFullBrandConfig(
 
 /**
  * The whole brand config for a StoryKeep or editor page's server render, with
- * the request's cookie forwarded. A refused session redirects to sign-in, any
- * other failure to the maintenance page.
+ * the request's cookie forwarded. A refused session redirects to the sign-in
+ * form, any other failure to the maintenance page.
  */
 export async function loadStoryKeepBrandConfig(
   astro: any,
@@ -168,8 +171,10 @@ export async function loadStoryKeepBrandConfig(
     );
   } catch (error) {
     if (error instanceof BrandConfigSessionError) {
+      // `force`: the refused cookie still reads as signed in on the sign-in
+      // page, which would otherwise redirect back here without end.
       const target = encodeURIComponent(astro.url.pathname + astro.url.search);
-      return astro.redirect(`/storykeep/login?redirect=${target}`);
+      return astro.redirect(`/storykeep/login?force=true&redirect=${target}`);
     }
     return astro.redirect(
       `/maint?from=${encodeURIComponent(astro.url.pathname)}`

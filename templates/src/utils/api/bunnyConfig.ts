@@ -184,19 +184,85 @@ export async function transcribeBunnyVideo(
   }
 }
 
+/** A Bunny video a transcript at AssemblyAI matches. */
+export interface RecoveryCandidate {
+  guid: string;
+  title: string;
+  lengthSeconds: number;
+  dateUploaded: string;
+  thumbnailUrl?: string;
+  // Set when the video is imported on this site.
+  resourceId?: string;
+  // The video already has a transcript here: there is nothing to recover.
+  hasTranscript: boolean;
+}
+
+/** One transcript AssemblyAI holds, with the Bunny videos it matches. */
+export interface RecoverableTranscript {
+  aaiTranscriptId: string;
+  created: string;
+  audioDurationSeconds: number;
+  wordCount: number;
+  // The transcript's first words, to see that a match is right.
+  opening: string;
+  // 'video': made from the video's own file (certain). 'length': its audio is
+  // as long as the video. '': no video matches.
+  match: 'video' | 'length' | '';
+  candidates: RecoveryCandidate[];
+  // A newer transcript matches the same one video; that one is used.
+  superseded: boolean;
+}
+
 /**
- * Record the page that was built from a video on its resource.
+ * The transcripts AssemblyAI holds for this site's key, newest first, each
+ * with the Bunny videos it matches. Nothing is sent for transcription. The
+ * first call reads every transcript once and can take a while.
  */
-export async function linkBunnyVideoPage(
+export async function getRecoverableTranscripts(
+  tenantId: string
+): Promise<RecoverableTranscript[]> {
+  const api = new TractStackAPI(tenantId);
+  const response = await api.get<{ transcripts: RecoverableTranscript[] }>(
+    '/api/v1/bunny/transcripts/recoverable'
+  );
+  if (!response.success || !response.data) {
+    throw new Error(response.error || 'Failed to list the transcripts');
+  }
+  return response.data.transcripts || [];
+}
+
+/**
+ * Give a video the transcript AssemblyAI already holds for it. The video is
+ * imported when it is not yet. Nothing is sent for transcription.
+ */
+export async function recoverBunnyTranscript(
   tenantId: string,
-  resourceId: string,
-  storyFragmentId: string
+  aaiTranscriptId: string,
+  guid: string
 ): Promise<void> {
   const api = new TractStackAPI(tenantId);
-  const response = await api.post(`/api/v1/bunny/videos/${resourceId}/page`, {
-    storyFragmentId,
+  const response = await api.post('/api/v1/bunny/transcripts/recover', {
+    aaiTranscriptId,
+    guid,
   });
   if (!response.success) {
-    throw new Error(response.error || 'Failed to link the page to the video');
+    throw new Error(response.error || 'Failed to recover the transcript');
   }
+}
+
+/**
+ * The guids of the videos Transcribe will not send anywhere: AssemblyAI
+ * already holds a transcript that matches the video and no other, and the
+ * video has none here yet. This mirrors the backend's own choice.
+ */
+export function guidsWithAvailableTranscript(
+  transcripts: RecoverableTranscript[]
+): Set<string> {
+  const guids = new Set<string>();
+  transcripts.forEach((entry) => {
+    if (entry.superseded || entry.candidates.length !== 1) return;
+    const candidate = entry.candidates[0];
+    if (!candidate.hasTranscript) guids.add(candidate.guid.toLowerCase());
+  });
+  return guids;
 }

@@ -13,6 +13,8 @@ import ColorPickerCombo from '@/components/fields/ColorPickerCombo';
 import StoryFragmentSlugPanel from './StoryFragmentPanel_slug';
 import StoryFragmentMenuPanel from './StoryFragmentPanel_menu';
 import StoryFragmentOpenGraphPanel from './StoryFragmentPanel_og';
+import StoryFragmentStripingPanel from './StoryFragmentPanel_striping';
+import { parseStriping, STRIPING_META_KEY } from '@/utils/compositor/striping';
 import {
   tailwindToHex,
   hexToTailwind,
@@ -148,8 +150,13 @@ const StoryFragmentConfigPanel = ({
     if (!storyfragmentNode) return;
 
     const ctx = getCtx();
+    // The page as it is now: this panel's own copy was taken when it opened,
+    // and the page's panes or meta may have changed since.
+    const liveNode =
+      (ctx.allNodes.get().get(nodeId) as StoryFragmentNode | undefined) ||
+      storyfragmentNode;
     const updatedNode: StoryFragmentNode = {
-      ...cloneDeep(storyfragmentNode),
+      ...cloneDeep(liveNode),
     };
 
     if (!tempBgColor) {
@@ -184,7 +191,16 @@ const StoryFragmentConfigPanel = ({
     return <StoryFragmentMenuPanel nodeId={nodeId} setMode={setMode} />;
   } else if (mode === StoryFragmentMode.OG) {
     return <StoryFragmentOpenGraphPanel nodeId={nodeId} setMode={setMode} />;
+  } else if (mode === StoryFragmentMode.STRIPING) {
+    return <StoryFragmentStripingPanel nodeId={nodeId} setMode={setMode} />;
   }
+
+  // Read from the live node: the panel's own copy is taken once.
+  const isStriped = !!parseStriping(
+    (ctx.allNodes.get().get(nodeId) as StoryFragmentNode | undefined)?.meta?.[
+      STRIPING_META_KEY
+    ]
+  );
 
   return (
     <div className="mb-4">
@@ -245,6 +261,22 @@ const StoryFragmentConfigPanel = ({
                 )}
               </button>
             </>
+          )}
+
+          {!isSandboxMode && !isTemplate && (
+            <button
+              onClick={() => setMode(StoryFragmentMode.STRIPING)}
+              className="flex h-9 items-center gap-1 rounded border border-cyan-200 bg-white px-3 text-base text-cyan-700 shadow-sm transition-colors hover:bg-cyan-700 hover:text-white focus:bg-cyan-700 focus:text-white"
+            >
+              {isStriped ? (
+                <>
+                  <CheckIcon className="h-4 w-4" />
+                  <span className="font-bold">Striped</span>
+                </>
+              ) : (
+                <span>Striping</span>
+              )}
+            </button>
           )}
 
           {brandColors && (

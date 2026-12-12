@@ -98,6 +98,7 @@ export enum StoryFragmentMode {
   SLUG = 'SLUG',
   MENU = 'MENU',
   OG = 'OG',
+  STRIPING = 'STRIPING',
 }
 
 export interface PanelState {
@@ -289,6 +290,13 @@ export interface StoryFragmentNode extends BaseNode {
   created?: Date;
   changed?: Date;
   impressions?: ImpressionNode[];
+  // The page's meta: its rows of storyfragment_meta, by key. Absent when the
+  // page has none.
+  meta?: Record<string, unknown>;
+  // The meta keys changed since the page was loaded or saved. A save sends
+  // only these (null for one that was removed); the backend never sees this
+  // field.
+  metaChanged?: string[];
 }
 
 export interface TractStackNode extends BaseNode {

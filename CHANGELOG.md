@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.11.0]
+
+### Added
+
+- striping: a page can be striped with two colours from its settings panel. Sections take the colours in turn and visual breaks take theirs from the sections around them, worked out when the page is shown, in the editor and on the public page; nothing is written into a section. A section with its own colour keeps it, "Reset pane colours" clears them (sections that are also on another page are listed and left out unless ticked), and sections whose text may be hard to read on their colour are listed
+- page meta: page-level values are stored by key in a new storyfragment_meta table, created at start; a save sends only the keys that changed
+- Update page: a page made from a video's moments keeps a record of what it was made from, so the wizard can be opened on it again from the Transcripts area to write a moment added since, redo a section, or remove the section of a deleted moment. Only those sections change; the rest of the page, hand edits included, stays as it is
+- video page: a moment that lacks a selection the recipe names is no longer left out of the page; it is written from the rest of what was said in it
+- video page: the wizard opens by asking how the page is written: everything at once, straight to the review, or section by section with each prompt open to change (advanced). Any section can still be redone from the review
+- the wizard says when the transcript changed since a section was written, and after a refresh does not bring back copy written before such a change
+- page recipes have two stripe colours; a page made from the recipe is striped with them
+- in the editor, a section that was written from a moment has "Rewrite from the moment" (the page as it is beside the new copy, one undo step) and "Open in transcript"; a mark shows when the transcript changed since it was written
+- the Transcripts page opens a video's transcript at a moment from `?video=` and `?moment=`
+- Recover transcripts: a tab in the Transcripts area lists the transcripts AssemblyAI already holds for the account, each matched to the video in the Bunny library it was made from (by the video's own file, otherwise by length, with its date and opening words to check by eye). Recovering one imports the video if needed and stores the transcript; nothing is sent for transcription. A transcript that matches several videos is picked by hand
+- Transcribe brings in the transcript AssemblyAI already holds when one matches the video and no other; the button then reads "Import transcript", and the Library tab marks such videos "Transcript at AssemblyAI"
+
+### Changed
+
+- a moments block of a page recipe has one design. An alternate design in an older recipe is no longer used and shows as a warning; breaks need the recipe's two stripe colours
+- the page is linked to its video by the page save itself; the separate link step, with "Try again" and "Open the page anyway", is gone
+- contrast calculation moved to a shared helper
+
+### Fixed
+
+- the page settings panel applied a background colour to the copy of the page it took when it opened, which could put back an older list of sections
+- a session cookie the backend refuses (one left by another site on the same host, or from before a secret changed) sent the browser round and round between StoryKeep and the sign-in page until cookies were cleared; a refused session now opens the sign-in form
+
+Needs a tractstack-go with page meta, the recipe input hashes and the page-save video link (the same release).
+
 #### [2.10.0] - 2026-12-11
 
 ### Changed
