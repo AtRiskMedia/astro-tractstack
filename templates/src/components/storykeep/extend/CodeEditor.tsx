@@ -14,6 +14,8 @@ export type EditorTab = {
   baseline: string;
   dirty: boolean;
   kind: 'source' | 'asset' | 'custom-css';
+  /** custom.css only: the server's hash of the file this tab was loaded or saved from. */
+  baseHash?: string;
 };
 
 function extensionsFor(path: string) {

@@ -51,7 +51,7 @@ const wizardSteps: WizardStep[] = [
     key: 'hasAnyMenu',
     message: "A menu helps visitors navigate. Let's create one now.",
     buttonText: 'Create a Menu',
-    href: '/storykeep/content?create-menu',
+    href: '/storykeep/manage?create-menu',
   },
   {
     key: 'hasMenu',

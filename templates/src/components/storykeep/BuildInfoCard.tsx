@@ -32,6 +32,8 @@ async function loadBuildInfo(): Promise<BuildInfo> {
   } catch {
     /* the card shows a dash */
   }
+  // A dev server cannot be rebuilt from Extend: Go would answer 404, so do not ask.
+  if (import.meta.env.DEV || info.stamp?.jobId === 'dev') return info;
   try {
     // Answers only where the site can be rebuilt from Extend.
     const res = await extendFetch('/api/v1/extend/rebuild/latest');

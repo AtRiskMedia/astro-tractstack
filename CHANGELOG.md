@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.9.3] - 2026-12-11
+
+### Changed
+
+- the footer credit now reads "The agentic web press by At Risk Media"
+
+### Fixed
+
+- the Create a Menu step of the StoryKeep setup wizard linked to /storykeep/content, which the package no longer ships; it now opens /storykeep/manage
+- saving custom.css in Extend from a tab opened before a brand colour save (or another admin's save) silently put the old brand colours back; the save now sends the hash of the file it loaded, and if the file has changed since, Extend offers to reload it instead of overwriting. Needs a tractstack-go with the matching custom.css hash check; an older backend ignores the hash and saves as before
+- on a dev server the dashboard's Site Build card asked for the last Extend rebuild, which only a production install can answer, and logged a 404 in the console; it no longer asks in dev
+
 #### [2.9.2] - 2026-12-11
 
 ### Fixed

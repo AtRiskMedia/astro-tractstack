@@ -343,7 +343,13 @@ export default function Extend({ isDev }: { isDev: boolean }) {
             setTabs((prev) =>
               prev.map((t) =>
                 t.key === tab.key
-                  ? { ...t, content, baseline: content, dirty: false }
+                  ? {
+                      ...t,
+                      content,
+                      baseline: content,
+                      dirty: false,
+                      baseHash: data.hash,
+                    }
                   : t
               )
             );
@@ -396,6 +402,29 @@ export default function Extend({ isDev }: { isDev: boolean }) {
     setFileHistorySlots([]);
   }
 
+  /** Replaces the custom.css tab with the file on the server; false if that fails. */
+  const reloadCustomCss = useCallback(async (): Promise<boolean> => {
+    const res = await extendFetch(CUSTOM_CSS_ENDPOINT);
+    if (!res.ok) return false;
+    const data = await res.json().catch(() => null);
+    if (!data) return false;
+    const content = data.content ?? '';
+    setTabs((prev) =>
+      prev.map((t) =>
+        t.key === CUSTOM_CSS_KEY
+          ? {
+              ...t,
+              content,
+              baseline: content,
+              dirty: false,
+              baseHash: data.hash,
+            }
+          : t
+      )
+    );
+    return true;
+  }, []);
+
   const saveActiveTab = useCallback(async () => {
     const tab = tabs.find((t) => t.key === (activeKey || tabs[0]?.key));
     if (!tab || !tab.dirty) return;
@@ -412,20 +441,46 @@ export default function Extend({ isDev }: { isDev: boolean }) {
       method: 'PUT',
       body: JSON.stringify(
         tab.kind === 'custom-css'
-          ? { content: tab.content }
+          ? { content: tab.content, baseHash: tab.baseHash }
           : { path: tab.path, content: tab.content }
       ),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
+      if (tab.kind === 'custom-css' && res.status === 409) {
+        // custom.css changed since this tab loaded it (a brand colour save, or
+        // another admin): saving would undo that change.
+        const reload = window.confirm(
+          'custom.css has been changed elsewhere since you opened it, for example by a brand colour save. Saving now would undo that change.\n\nReload the current file? Your unsaved edits in this tab will be lost.'
+        );
+        if (reload && (await reloadCustomCss())) {
+          setSaveState('idle');
+          setSaveError(null);
+          return;
+        }
+        const msg =
+          'Not saved: custom.css has changed since you opened it. Copy your edits, close and reopen custom.css, then apply them again.';
+        setSaveError(msg);
+        setSaveState('error');
+        throw new Error(msg);
+      }
       const msg = data.error || `Save failed (${res.status})`;
       setSaveError(msg);
       setSaveState('error');
       throw new Error(msg);
     }
+    const saved =
+      tab.kind === 'custom-css' ? await res.json().catch(() => ({})) : null;
     setTabs((prev) =>
       prev.map((t) =>
-        t.key === tab.key ? { ...t, baseline: t.content, dirty: false } : t
+        t.key === tab.key
+          ? {
+              ...t,
+              baseline: t.content,
+              dirty: false,
+              ...(saved ? { baseHash: saved.hash } : {}),
+            }
+          : t
       )
     );
     setSaveState('success');
@@ -434,7 +489,7 @@ export default function Extend({ isDev }: { isDev: boolean }) {
       void loadSource();
     }
     window.setTimeout(() => setSaveState('idle'), 2000);
-  }, [tabs, activeKey, isDev, loadSource]);
+  }, [tabs, activeKey, isDev, loadSource, reloadCustomCss]);
 
   const discardActiveTab = useCallback(() => {
     const key = activeKey || tabs[0]?.key;
@@ -538,6 +593,7 @@ export default function Extend({ isDev }: { isDev: boolean }) {
         baseline: content,
         dirty: false,
         kind: 'custom-css',
+        baseHash: data.hash,
       },
     ]);
     setActiveKey(CUSTOM_CSS_KEY);
