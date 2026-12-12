@@ -38,7 +38,6 @@ import {
   storyShellColour,
 } from '@/utils/compositor/storyUpdate';
 import { clearStoryChange } from '@/utils/compositor/storyChanges';
-import { findSpanType } from '@/constants/spanTypes';
 import type { TemplatePane } from '@/types/compositorTypes';
 import type {
   DesignLibraryConfig,
@@ -194,21 +193,10 @@ export const StoryRewriteModal = () => {
             'The moment this section was written from was deleted in the transcript, so it cannot be written again.'
           );
         }
-        if (found.missingSpanTypes.length > 0) {
-          const needs = found.missingSpanTypes
-            .map((id) => (findSpanType(id)?.label || id).toLowerCase())
-            .join(' and ');
-          throw new Error(
-            `The moment "${found.label}" needs a ${needs} selection before it can be written again. Mark it in the transcript.`
-          );
-        }
-        const usable = resolved.filter(
-          (candidate) => candidate.missingSpanTypes.length === 0
-        );
         moment = found;
-        momentIds = usable.map((candidate) => candidate.id);
+        momentIds = resolved.map((candidate) => candidate.id);
         index = momentIds.indexOf(found.id);
-        count = usable.length;
+        count = resolved.length;
       }
       return {
         recipe,

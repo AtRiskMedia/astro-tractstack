@@ -12,7 +12,6 @@ import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import ChevronLeftIcon from '@heroicons/react/24/outline/ChevronLeftIcon';
 import ChevronRightIcon from '@heroicons/react/24/outline/ChevronRightIcon';
-import { findSpanType } from '@/constants/spanTypes';
 import ExclamationTriangleIcon from '@heroicons/react/24/outline/ExclamationTriangleIcon';
 import { formatTimecode } from '@/components/storykeep/transcript/transcriptUtils';
 import {
@@ -161,7 +160,7 @@ interface WizardItem {
   label: string;
   section: RecipeSection;
   moment?: ResolvedMoment;
-  // A moment's place among the video's usable moments.
+  // A moment's place among the video's moments.
   index: number;
   count: number;
   designRef?: RecipeDesignRef;
@@ -248,7 +247,6 @@ export default function VideoPageWizard({
   // The video's moments this recipe can use, in position order, and the ones
   // it can't (they lack a selection the recipe requires).
   const [moments, setMoments] = useState<ResolvedMoment[]>([]);
-  const [skippedMoments, setSkippedMoments] = useState<ResolvedMoment[]>([]);
   // What was written in this session.
   const [instances, setInstances] = useState<VideoPageInstances>(
     () => restored?.instances || {}
@@ -270,6 +268,14 @@ export default function VideoPageWizard({
 
   // The step on screen: one per instance, then the review of the whole page.
   const [stepIndex, setStepIndex] = useState(0);
+  // How the copy gets written. `ask`: the opening question. `auto`: every
+  // section still to write is being written, one after another. `steps`: the
+  // user goes through the sections one by one. Work brought back after a
+  // refresh carries on in steps.
+  const [flow, setFlow] = useState<'ask' | 'auto' | 'steps'>(() =>
+    restored ? 'steps' : 'ask'
+  );
+  const stopAuto = useRef(false);
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [runErrors, setRunErrors] = useState<Record<string, string>>({});
 
@@ -336,9 +342,9 @@ export default function VideoPageWizard({
         }
         if (cancelled) return;
 
-        const usable = resolved.filter(
-          (moment) => moment.missingSpanTypes.length === 0
-        );
+        // Every moment is written. One that lacks a selection the recipe
+        // names is written from the rest of what was said in it.
+        const usable = resolved;
         const usableIds = new Set(usable.map((moment) => moment.id));
         const sectionIds = new Set(
           recipe.sections
@@ -389,9 +395,6 @@ export default function VideoPageWizard({
         if (cancelled) return;
 
         setMoments(usable);
-        setSkippedMoments(
-          resolved.filter((moment) => moment.missingSpanTypes.length > 0)
-        );
         setAllMomentIds(resolved.map((moment) => moment.id));
         setLoadData(payload);
         setChangedKeys(
@@ -401,7 +404,7 @@ export default function VideoPageWizard({
           })
         );
 
-        // Copy kept for a moment that is gone, or no longer usable, goes; so
+        // Copy kept for a moment that is gone goes; so
         // does copy written before its source changed.
         const dropped: string[] = [];
         setInstances((existing) => {
@@ -678,6 +681,25 @@ export default function VideoPageWizard({
       await runItem(item);
     } finally {
       busyRef.current = false;
+    }
+  };
+
+  // Writes every section still to write, in page order, then shows the review.
+  // A section that fails is left unwritten and listed there.
+  const handleWriteAll = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    stopAuto.current = false;
+    setFlow('auto');
+    try {
+      for (const item of pendingItems) {
+        if (stopAuto.current) break;
+        await runItem(item);
+      }
+    } finally {
+      busyRef.current = false;
+      setStepIndex(reviewStep);
+      setFlow('steps');
     }
   };
 
@@ -1056,6 +1078,14 @@ export default function VideoPageWizard({
   const pageSaved = accept.kind === 'opening';
   const working = !!generatingKey;
   const locked = working || saving || pageSaved;
+  // The opening question shows while there is something to write and nothing
+  // has been written in this session; it gives way to the progress of writing
+  // everything.
+  const showFlowChoice =
+    flow === 'auto' ||
+    (flow === 'ask' && pendingItems.length > 0 && generatedCount === 0);
+  // Written since "write everything" was pressed.
+  const autoDone = flow === 'auto' ? generatedCount : 0;
   const canAccept = canSave && !locked;
 
   const buttonClass =
@@ -1327,6 +1357,69 @@ export default function VideoPageWizard({
     );
   };
 
+  // The opening question, and the progress of writing everything.
+  const renderFlowChoice = () => {
+    const total = pendingItems.length + autoDone;
+    return flow === 'auto' ? (
+      <div className="mx-auto max-w-2xl space-y-4 py-8">
+        <h3 className="text-xl font-bold text-gray-900">Writing the page</h3>
+        <p className="text-sm text-gray-600">
+          {generatingKey
+            ? `Writing ${instanceLabel(generatingKey)}: ${autoDone + 1} of ${total}.`
+            : 'Finishing...'}{' '}
+          The page is shown for review when every section is written.
+        </p>
+        <div className="h-2 w-full overflow-hidden rounded bg-gray-200">
+          <div
+            className="h-2 bg-cyan-600 transition-all"
+            style={{
+              width: `${total > 0 ? Math.round((autoDone / total) * 100) : 100}%`,
+            }}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            stopAuto.current = true;
+          }}
+          className={buttonClass}
+        >
+          Stop after this section
+        </button>
+      </div>
+    ) : (
+      <div className="mx-auto max-w-2xl space-y-4 py-8">
+        <h3 className="text-xl font-bold text-gray-900">
+          {isUpdate
+            ? `${pendingItems.length} ${pendingItems.length === 1 ? 'section is' : 'sections are'} not on the page yet`
+            : 'How do you want the page written?'}
+        </h3>
+        <p className="text-sm text-gray-600">
+          Write everything now and go straight to the review, or go through each
+          section yourself, where you can read and change the prompt before it
+          is written. Either way, any section can be redone from the review.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => void handleWriteAll()}
+            className={primaryButtonClass}
+          >
+            <CheckIcon className="h-5 w-5" />
+            Auto-generate first draft for all {pendingItems.length}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFlow('steps')}
+            className={buttonClass}
+          >
+            Advanced: customize content pipeline
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const renderReview = () => (
     <div className="space-y-4">
       <div>
@@ -1406,11 +1499,6 @@ export default function VideoPageWizard({
     </div>
   );
 
-  const skippedReason = (moment: ResolvedMoment) =>
-    moment.missingSpanTypes
-      .map((id) => (findSpanType(id)?.label || id).toLowerCase())
-      .join(' and ');
-
   return (
     <>
       {accept.kind === 'signing-in' && (
@@ -1452,7 +1540,7 @@ export default function VideoPageWizard({
             )}
           </div>
 
-          {!isLoading && !loadError && items.length > 0 && (
+          {!isLoading && !loadError && items.length > 0 && !showFlowChoice && (
             <nav
               className="mt-3 flex flex-wrap gap-2"
               aria-label="Steps of the page"
@@ -1540,11 +1628,8 @@ export default function VideoPageWizard({
               </p>
             ) : !isUpdate && momentsSection && moments.length === 0 ? (
               <p className="rounded-md bg-amber-50 p-4 text-sm text-amber-800">
-                None of this video's moments can be used with this recipe.
-                {skippedMoments.length > 0 &&
-                  ` Each one needs a ${skippedReason(skippedMoments[0])} selection.`}{' '}
-                Close this, open the video's transcript from the Imported tab,
-                and mark the selections there.
+                This video has no moments yet. Close this, open the video's
+                transcript from the Imported tab, and mark its moments there.
               </p>
             ) : (
               <>
@@ -1561,29 +1646,17 @@ export default function VideoPageWizard({
                     </ul>
                   </div>
                 )}
-                {skippedMoments.length > 0 && (
-                  <div className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
-                    <p className="font-bold">
-                      Left out of this page, because the recipe needs a
-                      selection they don't have:
-                    </p>
-                    <ul className="mt-1 list-disc pl-5">
-                      {skippedMoments.map((moment) => (
-                        <li key={moment.id}>
-                          {moment.label} (needs a {skippedReason(moment)}{' '}
-                          selection)
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {currentItem ? renderItemStep(currentItem) : renderReview()}
+                {showFlowChoice
+                  ? renderFlowChoice()
+                  : currentItem
+                    ? renderItemStep(currentItem)
+                    : renderReview()}
               </>
             )}
           </div>
         </main>
 
-        {!isLoading && !loadError && items.length > 0 && (
+        {!isLoading && !loadError && items.length > 0 && !showFlowChoice && (
           <footer className="flex flex-shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 md:px-6">
             <button
               type="button"

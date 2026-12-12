@@ -259,7 +259,7 @@ export default function SectionPanel({
               }
             />
             <SpanTypeChecks
-              label="Required span types"
+              label="Expected span types (a moment without one is still written)"
               selected={section.input?.requiredSpanTypes || []}
               options={allowedSpanTypes}
               onChange={(next) => updateInput({ requiredSpanTypes: next })}
