@@ -35,6 +35,11 @@ interface TranscriptsTableProps {
   creatablePageIds: string[];
   // Opens "Create Web Page" with the video selected.
   onCreatePage: (resourceId: string) => void;
+  // The videos whose page is a story: it holds the record of what it was
+  // made from, so the wizard can be opened on it again.
+  updatablePageIds: string[];
+  // Opens the wizard on the video's page.
+  onUpdatePage: (resourceId: string) => void;
   onRefresh: () => void;
   // Reloads the list quietly after a row action.
   onChanged: () => void;
@@ -60,6 +65,8 @@ export default function TranscriptsTable({
   pageSlugs,
   creatablePageIds,
   onCreatePage,
+  updatablePageIds,
+  onUpdatePage,
   onRefresh,
   onChanged,
 }: TranscriptsTableProps) {
@@ -376,6 +383,24 @@ export default function TranscriptsTable({
                             <ArrowTopRightOnSquareIcon className="h-5 w-5" />
                             Open page
                           </a>
+                        )}
+                        {pageSlug && updatablePageIds.includes(video.id) && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onUpdatePage(video.id);
+                            }}
+                            disabled={isRowBusy}
+                            title="Write a new moment, or redo a section, on this video's page"
+                            className={`inline-flex items-center gap-1 text-xs font-bold ${
+                              !isRowBusy
+                                ? 'text-cyan-600 hover:text-cyan-900'
+                                : 'cursor-not-allowed text-gray-300'
+                            }`}
+                          >
+                            <DocumentPlusIcon className="h-5 w-5" />
+                            Update page
+                          </button>
                         )}
                         {!pageSlug && creatablePageIds.includes(video.id) && (
                           <button

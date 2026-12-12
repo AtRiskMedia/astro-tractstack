@@ -1,6 +1,7 @@
 import { TractStackAPI } from '../api';
 import type {
   PageRecipe,
+  RecipeInputHashItem,
   RecipeLLM,
   RecipeListEntry,
   RecipePreviewResponse,
@@ -128,6 +129,26 @@ export const recipeHelpers = {
       html: response.data.html || '',
       warnings: response.data.warnings || [],
       requestId: response.data.requestId || '',
+      inputHash: response.data.inputHash || '',
     };
+  },
+
+  // The current input hash of each instance, in the order asked: what its
+  // copy would be written from now. No model is called and nothing is saved.
+  inputHashes: async (
+    resourceId: string,
+    recipe: string,
+    items: RecipeInputHashItem[]
+  ): Promise<RecipeInputHashItem[]> => {
+    if (items.length === 0) return [];
+    const api = getApi();
+    const response = await api.post<{ hashes: RecipeInputHashItem[] }>(
+      '/api/v1/recipes/input-hashes',
+      { resourceId, recipe, items }
+    );
+    if (!response.success || !response.data) {
+      throw new Error(response.error || 'Failed to read the transcript');
+    }
+    return response.data.hashes || [];
   },
 };

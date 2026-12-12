@@ -16,11 +16,17 @@ import SparklesIcon from '@heroicons/react/24/solid/SparklesIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import ArrowUpIcon from '@heroicons/react/24/outline/ArrowUpIcon';
 import ArrowDownIcon from '@heroicons/react/24/outline/ArrowDownIcon';
+import FilmIcon from '@heroicons/react/24/outline/FilmIcon';
+import DocumentTextIcon from '@heroicons/react/24/outline/DocumentTextIcon';
 import {
   isContextPaneNode,
   hasBeliefPayload,
 } from '@/utils/compositor/typeGuards';
-import { settingsPanelStore, fullContentMapStore } from '@/stores/storykeep';
+import {
+  settingsPanelStore,
+  fullContentMapStore,
+  brandConfigStore,
+} from '@/stores/storykeep';
 import { selectionStore } from '@/stores/selection';
 import { getCtx } from '@/stores/nodes';
 import { copyPaneToClipboard } from '@/utils/compositor/designLibraryHelper';
@@ -28,6 +34,12 @@ import { revealAfterRender } from '@/utils/compositor/domHelpers';
 import { SaveToLibraryModal } from '@/components/edit/state/SaveToLibraryModal';
 import { RestylePaneModal } from '@/components/edit/pane/RestylePaneModal';
 import { AiRestylePaneModal } from '@/components/edit/pane/AiRestylePaneModal';
+import { StoryRewriteModal } from '@/components/edit/pane/StoryRewriteModal';
+import { storyInstanceOfPane } from '@/utils/compositor/storyUpdate';
+import {
+  loadStoryChanges,
+  storyChangedPanes,
+} from '@/utils/compositor/storyChanges';
 import PaneTitlePanel from './PanePanel_title';
 import PaneMagicPathPanel from './PanePanel_path';
 import PaneImpressionPanel from './PanePanel_impression';
@@ -55,7 +67,30 @@ const ConfigPanePanel = ({
   const isActiveMode =
     activePaneMode.panel === 'settings' && activePaneMode.paneId === nodeId;
   const $contentMap = useStore(fullContentMapStore);
-  const { isRestyleModalOpen, isAiRestyleModalOpen } = useStore(selectionStore);
+  const {
+    isRestyleModalOpen,
+    isAiRestyleModalOpen,
+    isStoryRewriteModalOpen,
+    paneToRewriteId,
+  } = useStore(selectionStore);
+
+  // A pane of a story that was written from the transcript: the intro, or a
+  // moment. Only such a pane can be rewritten from its source.
+  const storyInstance = storyInstanceOfPane(ctx, nodeId);
+  const storyEntry = storyInstance
+    ? storyInstance.record.instances[storyInstance.key]
+    : null;
+  const canRewrite =
+    !!storyInstance &&
+    !isSandboxMode &&
+    Boolean(brandConfigStore.get()?.HAS_AAI);
+  const sourceChanged = !!useStore(storyChangedPanes)[nodeId];
+  // Once per page load: which of the story's panes have a changed source.
+  useEffect(() => {
+    if (canRewrite && storyInstance) {
+      loadStoryChanges(storyInstance.pageId, storyInstance.record);
+    }
+  }, [canRewrite, storyInstance?.pageId]);
 
   const allNodes = ctx.allNodes.get();
   const paneNode = allNodes.get(nodeId) as PaneNode;
@@ -150,6 +185,24 @@ const ConfigPanePanel = ({
     e.stopPropagation();
     selectionStore.setKey('paneToRestyleId', nodeId);
     selectionStore.setKey('isRestyleModalOpen', true);
+  };
+
+  const handleStoryRewriteClick = (e: MouseEvent) => {
+    e.stopPropagation();
+    selectionStore.setKey('paneToRewriteId', nodeId);
+    selectionStore.setKey('isStoryRewriteModalOpen', true);
+  };
+
+  // Opens the transcript of the story's video, at this pane's moment. Unsaved
+  // work brings the editor's usual question before the page is left.
+  const handleOpenTranscriptClick = (e: MouseEvent) => {
+    e.stopPropagation();
+    if (!storyInstance || !storyEntry) return;
+    const params = new URLSearchParams({
+      video: storyInstance.record.resourceId,
+    });
+    if (storyEntry.momentId) params.set('moment', storyEntry.momentId);
+    window.location.href = `/storykeep/transcripts?${params.toString()}`;
   };
 
   const handleAiRestyleClick = (e: MouseEvent) => {
@@ -377,6 +430,36 @@ const ConfigPanePanel = ({
                 <ArrowPathRoundedSquareIcon className="h-4 w-4 text-white" />
               </button>
             )}
+            {canRewrite && (
+              <>
+                <button
+                  title={
+                    sourceChanged
+                      ? 'Rewrite from the moment. The transcript changed since this was written'
+                      : storyEntry?.momentId
+                        ? 'Rewrite from the moment'
+                        : 'Rewrite from the transcript'
+                  }
+                  onClick={handleStoryRewriteClick}
+                  className="relative flex h-7 w-7 items-center justify-center rounded-full bg-cyan-600 p-1 shadow-sm hover:bg-cyan-700"
+                >
+                  <FilmIcon className="h-4 w-4 text-white" />
+                  {sourceChanged && (
+                    <span
+                      className="absolute h-2 w-2 rounded-full bg-amber-400 ring-1 ring-white"
+                      style={{ top: '-2px', right: '-2px' }}
+                    />
+                  )}
+                </button>
+                <button
+                  title="Open in transcript"
+                  onClick={handleOpenTranscriptClick}
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-white p-1 text-gray-600 shadow-sm hover:bg-gray-100"
+                >
+                  <DocumentTextIcon className="h-4 w-4" />
+                </button>
+              </>
+            )}
             {import.meta.env.DEV && !isHtmlAstPane && (
               <button
                 title="Copy Pane Design to Clipboard"
@@ -404,6 +487,9 @@ const ConfigPanePanel = ({
         />
       )}
       {isRestyleModalOpen && <RestylePaneModal />}
+      {isStoryRewriteModalOpen && paneToRewriteId === nodeId && (
+        <StoryRewriteModal />
+      )}
       {isAiRestyleModalOpen && (
         <AiRestylePaneModal isSandboxMode={isSandboxMode} />
       )}

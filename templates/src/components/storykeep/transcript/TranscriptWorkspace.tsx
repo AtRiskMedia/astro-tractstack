@@ -49,6 +49,10 @@ import {
 interface TranscriptWorkspaceProps {
   // The bunny-video resource whose transcript is opened.
   resourceId: string;
+  // A moment to open on: it is made the active moment and brought into view
+  // once its words are loaded. A moment the transcript no longer has is
+  // ignored.
+  initialMomentId?: string;
   onClose?: () => void;
 }
 
@@ -114,6 +118,7 @@ function writeStoredOps(transcriptId: string, ops: EditOp[]): void {
 // them, correct words, and search or jump by time.
 export default function TranscriptWorkspace({
   resourceId,
+  initialMomentId,
   onClose,
 }: TranscriptWorkspaceProps) {
   const [title, setTitle] = useState('');
@@ -532,6 +537,22 @@ export default function TranscriptWorkspace({
     setFocusWord(wordIndex);
     setScrollRequest({ wordIndex, nonce: Date.now() });
   };
+
+  // Opened on a moment (from a page's section in the editor): once, when the
+  // moment's first word has loaded, it becomes the active moment and comes
+  // into view.
+  const initialMomentDone = useRef(false);
+  useEffect(() => {
+    if (!initialMomentId || initialMomentDone.current) return;
+    const moment = moments.find(
+      (candidate) => candidate.id === initialMomentId
+    );
+    if (!moment || words.length <= moment.startWord) return;
+    initialMomentDone.current = true;
+    setShowMoments(true);
+    setActiveMomentId(moment.id);
+    jumpToWord(moment.startWord);
+  }, [initialMomentId, moments, words.length]);
 
   // Plays from a word, when the video is showing.
   const playFromWord = (wordIndex: number) => {

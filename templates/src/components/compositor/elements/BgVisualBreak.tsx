@@ -4,9 +4,12 @@ import type { VisualBreakNode, ViewportKey } from '@/types/compositorTypes';
 interface BgPaneProps {
   payload: VisualBreakNode;
   viewportKey: ViewportKey;
+  // The shape colour to use where the break stores none: on a striped page,
+  // the one its place gives it.
+  fallbackFill?: string;
 }
 
-const BgPane = ({ payload, viewportKey }: BgPaneProps) => {
+const BgPane = ({ payload, viewportKey, fallbackFill }: BgPaneProps) => {
   // For specific viewport rendering
   if (
     viewportKey === 'mobile' ||
@@ -36,7 +39,10 @@ const BgPane = ({ payload, viewportKey }: BgPaneProps) => {
       return null;
     }
     return (
-      <div className="grid" style={{ fill: breakData.svgFill || 'none' }}>
+      <div
+        className="grid"
+        style={{ fill: breakData.svgFill || fallbackFill || 'none' }}
+      >
         <Svg
           shapeName={`${breakData.collection}${breakData.image}`}
           viewportKey={viewportKey}
@@ -85,7 +91,7 @@ const BgPane = ({ payload, viewportKey }: BgPaneProps) => {
           <div
             key={breakpoint}
             className={baseClasses[breakpoint]}
-            style={{ fill: breakData.svgFill || 'none' }}
+            style={{ fill: breakData.svgFill || fallbackFill || 'none' }}
           >
             <Svg
               shapeName={`${breakData.collection}${breakData.image}`}

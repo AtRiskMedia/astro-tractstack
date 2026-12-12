@@ -22,6 +22,10 @@ export interface SelectionStoreState extends SelectionRange {
   isRestyleModalOpen: boolean;
   isAiRestyleModalOpen: boolean;
   paneToRestyleId: string | null;
+  // "Rewrite from the moment": the pane of a story whose copy is being
+  // written again from the transcript.
+  isStoryRewriteModalOpen: boolean;
+  paneToRewriteId: string | null;
 }
 
 const DEFAULT_SELECTION_STATE: SelectionStoreState = {
@@ -38,6 +42,8 @@ const DEFAULT_SELECTION_STATE: SelectionStoreState = {
   isRestyleModalOpen: false,
   isAiRestyleModalOpen: false,
   paneToRestyleId: null,
+  isStoryRewriteModalOpen: false,
+  paneToRewriteId: null,
 };
 
 export const selectionStore = map<SelectionStoreState>(DEFAULT_SELECTION_STATE);

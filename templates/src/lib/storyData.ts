@@ -1,5 +1,10 @@
 import { handleFailedResponse } from '@/utils/backend';
 import type { ImpressionNode } from '@/types/compositorTypes';
+import {
+  computeStriping,
+  parseStriping,
+  type PaneStripe,
+} from '@/utils/compositor/striping';
 
 export interface StoryData {
   id: string;
@@ -14,6 +19,13 @@ export interface StoryData {
   isHome: boolean;
   created: string;
   socialImagePath?: string | null;
+  // Only on a striped page: the page's `striping` meta value, and what the
+  // striping rule needs to know about each pane.
+  striping?: unknown;
+  stripePanes?: Record<
+    string,
+    { isBreak?: boolean; ownColour?: string; breakVariant?: string }
+  >;
 }
 
 export async function getStoryData(
@@ -54,4 +66,24 @@ export async function getStoryData(
   }
 
   return storyData;
+}
+
+// The inline style of each pane's container on a striped page: the pane's
+// stripe behind it and, for a break, its shape colour. A pane's own colour is
+// drawn over this inside the pane. Empty for a page that is not striped.
+export function getStripeStyles(storyData: StoryData): Record<string, string> {
+  const styles: Record<string, string> = {};
+  const pair = parseStriping(storyData.striping);
+  if (!pair) return styles;
+  const info = storyData.stripePanes || {};
+  const stripes: Record<string, PaneStripe> = computeStriping(
+    (storyData.paneIds || []).map((id) => ({ id, ...(info[id] || {}) })),
+    pair
+  );
+  Object.entries(stripes).forEach(([id, stripe]) => {
+    styles[id] =
+      `background-color: ${stripe.background};` +
+      (stripe.fill ? ` fill: ${stripe.fill};` : '');
+  });
+  return styles;
 }
