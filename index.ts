@@ -81,7 +81,6 @@ export default function tractstack(
             },
             ssr: {
               noExternal: [
-                'path-to-regexp',
                 '@ark-ui/react',
                 '@heroicons/react',
                 '@nanostores/react',
@@ -90,7 +89,6 @@ export default function tractstack(
                 'd3',
                 'd3-sankey',
                 '@internationalized/date',
-                'player.js',
               ],
             },
             optimizeDeps: {
