@@ -608,7 +608,6 @@ export default function ExtendTree({
                 Upload folder
                 <input
                   type="file"
-                  // @ts-expect-error webkitdirectory
                   webkitdirectory=""
                   multiple
                   className="hidden"

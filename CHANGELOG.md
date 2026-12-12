@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.10.0] - 2026-12-11
+
+### Changed
+
+- dependencies updated to current releases: astro 7.5, @astrojs/react 7 (Oxc for JSX and Fast Refresh), @astrojs/node 11.2, React 19.3, @nanostores/react 2, nanostores 1.5, @ark-ui/react 5.40, TypeScript 7, @types/node 26, recharts 3.11, postcss 8.5.35 and others
+- the package accepts @astrojs/react 6 or 7
+- requires Node.js 22.23.4 or later, the minimum astro and @astrojs/react already require
+
+### Removed
+
+- react-arborist, path-to-regexp and player.js from the installed dependencies; nothing imports them (the Bunny player script loads from its CDN)
+
+### Fixed
+
+- type check failed with @types/react 19.3, which now knows the webkitdirectory attribute in Extend's folder upload
+
 #### [2.9.3] - 2026-12-11
 
 ### Changed
