@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - page recipes have two stripe colours; a page made from the recipe is striped with them
 - in the editor, a section that was written from a moment has "Rewrite from the moment" (the page as it is beside the new copy, one undo step) and "Open in transcript"; a mark shows when the transcript changed since it was written
 - the Transcripts page opens a video's transcript at a moment from `?video=` and `?moment=`
+- Recover transcripts: a tab in the Transcripts area lists the transcripts AssemblyAI already holds for the account, each matched to the video in the Bunny library it was made from (by the video's own file, otherwise by length, with its date and opening words to check by eye). Recovering one imports the video if needed and stores the transcript; nothing is sent for transcription. A transcript that matches several videos is picked by hand
+- Transcribe brings in the transcript AssemblyAI already holds when one matches the video and no other; the button then reads "Import transcript", and the Library tab marks such videos "Transcript at AssemblyAI"
 
 ### Changed
 

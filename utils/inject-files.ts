@@ -1852,6 +1852,12 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/storykeep/controls/content/TranscriptRecovery.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/TranscriptRecovery.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/storykeep/controls/content/BunnyLibraryTable.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/BunnyLibraryTable.tsx',

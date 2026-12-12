@@ -40,6 +40,9 @@ interface TranscriptsTableProps {
   updatablePageIds: string[];
   // Opens the wizard on the video's page.
   onUpdatePage: (resourceId: string) => void;
+  // The guids (lower case) of the videos whose transcript AssemblyAI already
+  // holds: Transcribe brings it in, and nothing is sent for transcription.
+  transcriptGuids: Set<string>;
   onRefresh: () => void;
   // Reloads the list quietly after a row action.
   onChanged: () => void;
@@ -67,6 +70,7 @@ export default function TranscriptsTable({
   onCreatePage,
   updatablePageIds,
   onUpdatePage,
+  transcriptGuids,
   onRefresh,
   onChanged,
 }: TranscriptsTableProps) {
@@ -260,6 +264,9 @@ export default function TranscriptsTable({
                   BUNNY_PIPELINE_CAN_TRANSCRIBE.includes(pipelineStatus);
                 const isRowBusy =
                   isDeleting === video.id || isTranscribing === video.id;
+                const hasAvailableTranscript =
+                  typeof payload.guid === 'string' &&
+                  transcriptGuids.has(payload.guid.toLowerCase());
                 const pageSlug =
                   typeof payload.pageStoryFragmentId === 'string'
                     ? pageSlugs[payload.pageStoryFragmentId] || ''
@@ -337,9 +344,11 @@ export default function TranscriptsTable({
                             }
                             disabled={!hasAAI || isRowBusy}
                             title={
-                              hasAAI
-                                ? 'Transcribe this video'
-                                : ASSEMBLYAI_REQUIRED_TITLE
+                              !hasAAI
+                                ? ASSEMBLYAI_REQUIRED_TITLE
+                                : hasAvailableTranscript
+                                  ? 'AssemblyAI already has a transcript of this video. It is brought in; nothing is sent for transcription.'
+                                  : 'Transcribe this video'
                             }
                             className={`inline-flex items-center gap-1 text-xs font-bold ${
                               hasAAI && !isRowBusy
@@ -352,7 +361,9 @@ export default function TranscriptsTable({
                             ) : (
                               <MicrophoneIcon className="h-5 w-5" />
                             )}
-                            Transcribe
+                            {hasAvailableTranscript
+                              ? 'Import transcript'
+                              : 'Transcribe'}
                           </button>
                         )}
                         {hasTranscript && pipelineStatus === 'ready' && (

@@ -24,8 +24,12 @@ import { RECIPE_RESOURCE_CATEGORY } from '@/constants/pageRecipes';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
 import {
   getBunnyVideoResources,
+  getRecoverableTranscripts,
+  guidsWithAvailableTranscript,
   importBunnyVideo,
+  type RecoverableTranscript,
 } from '@/utils/api/bunnyConfig';
+import TranscriptRecovery from './controls/content/TranscriptRecovery';
 import { convertToLocalState } from '@/utils/api/brandHelpers';
 import {
   BUNNY_PIPELINE_IN_PROGRESS,
@@ -211,6 +215,7 @@ export default function StoryKeepDashboard_Transcripts({
     { id: 'library', name: 'Library' },
     { id: 'upload', name: 'Upload' },
     { id: 'recipes', name: 'Page recipes' },
+    ...(hasAAI ? [{ id: 'recover', name: 'Recover transcripts' }] : []),
     ...(showCreateTab ? [{ id: 'create', name: 'Create Web Page' }] : []),
   ];
 
@@ -261,6 +266,40 @@ export default function StoryKeepDashboard_Transcripts({
   const handleVideosChanged = useCallback(() => {
     void refreshVideos(true);
   }, [refreshVideos]);
+
+  // The transcripts AssemblyAI already holds, each matched to its Bunny video.
+  // Read once the page is ready: the tables mark the videos whose transcript
+  // can be brought in with nothing sent, and the Recover tab lists them all.
+  const [recoverable, setRecoverable] = useState<
+    RecoverableTranscript[] | null
+  >(null);
+  const [recoverableLoading, setRecoverableLoading] = useState(false);
+  const [recoverableError, setRecoverableError] = useState<string | null>(null);
+  const loadRecoverable = useCallback(() => {
+    setRecoverableLoading(true);
+    setRecoverableError(null);
+    getRecoverableTranscripts(window.TRACTSTACK_CONFIG?.tenantId || 'default')
+      .then((transcripts) => setRecoverable(transcripts))
+      .catch((error) =>
+        setRecoverableError(
+          error instanceof Error
+            ? error.message
+            : 'The transcripts at AssemblyAI could not be listed.'
+        )
+      )
+      .finally(() => setRecoverableLoading(false));
+  }, []);
+  useEffect(() => {
+    if (machineState === 'READY' && hasAAI) loadRecoverable();
+  }, [machineState, hasAAI, loadRecoverable]);
+  const transcriptGuids = useMemo(
+    () => guidsWithAvailableTranscript(recoverable || []),
+    [recoverable]
+  );
+  const handleRecovered = useCallback(() => {
+    void refreshVideos(true);
+    loadRecoverable();
+  }, [refreshVideos, loadRecoverable]);
 
   // While any video is uploading, encoding or transcribing, keep its status
   // current.
@@ -804,6 +843,7 @@ export default function StoryKeepDashboard_Transcripts({
               onCreatePage={handleCreatePage}
               updatablePageIds={updatablePageIds}
               onUpdatePage={handleUpdatePage}
+              transcriptGuids={transcriptGuids}
               onRefresh={handleRefreshVideos}
               onChanged={handleVideosChanged}
             />
@@ -825,6 +865,28 @@ export default function StoryKeepDashboard_Transcripts({
               importedByGuid={importedByGuid}
               importingGuid={importingGuid}
               onImport={handleImport}
+              transcriptGuids={transcriptGuids}
+            />
+          </div>
+        )}
+
+        {activeTab === 'recover' && hasAAI && (
+          <div className="space-y-6">
+            <div className="border-b border-gray-200 pb-4">
+              <h2 className="text-2xl font-bold text-gray-900">
+                Recover transcripts
+              </h2>
+              <p className="mt-2 text-sm text-gray-600">
+                Bring back transcripts that were already made, without
+                transcribing again.
+              </p>
+            </div>
+            <TranscriptRecovery
+              transcripts={recoverable}
+              isLoading={recoverableLoading}
+              error={recoverableError}
+              onRefresh={loadRecoverable}
+              onRecovered={handleRecovered}
             />
           </div>
         )}
