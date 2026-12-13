@@ -198,54 +198,51 @@ function resumePaneViews() {
 }
 
 /**
- * Configures the fresh HTMX instance on each page load.
+ * The htmx listeners. htmx 4 puts them on the document, which outlives a
+ * navigation, so they are attached once and not on every page load.
  */
-function configureHtmxForPage() {
-  if (!window.htmx) {
-    logError('Cannot configure HTMX: window.htmx is not defined.');
-    return;
-  }
+function attachHtmxListeners() {
+  if (window.tractstackHtmxListenersAttached) return;
+  window.tractstackHtmxListenersAttached = true;
 
-  htmx.config.selfRequestsOnly = false;
-
-  log('Configuring HTMX listeners for new page view.', {
-    selfRequestsOnly: htmx.config.selfRequestsOnly,
-  });
-
-  // A click made while the connection is lost restores it first, so the click
-  // is not dropped and its answer reaches the page.
-  htmx.on('htmx:confirm', function (evt) {
+  htmx.on('htmx:config:request', function (evt) {
     const app = window.TractStackApp;
-    if (!app || evt.detail.path !== '/api/v1/state' || app.isConnected()) {
-      return;
-    }
-    evt.preventDefault();
-    app.ready({ stream: true }).then(() => evt.detail.issueRequest(true));
-  });
-
-  htmx.on('htmx:configRequest', function (evt) {
-    if (!window.TractStackApp) return;
-    const config = window.TractStackApp.getConfig();
-    log('Intercepting HTMX request with `htmx:configRequest`.', {
-      originalPath: evt.detail.path,
+    if (!app) return;
+    const config = app.getConfig();
+    const ctx = evt.detail.ctx;
+    const request = ctx.request;
+    log('Intercepting HTMX request with `htmx:config:request`.', {
+      originalPath: request.action,
     });
-    evt.detail.headers['X-Tenant-ID'] = config.tenantId;
-    evt.detail.headers['X-StoryFragment-ID'] = config.storyfragmentId;
-    evt.detail.headers['X-TractStack-Session-ID'] = config.sessionId;
+    request.headers['X-Tenant-ID'] = config.tenantId;
+    request.headers['X-StoryFragment-ID'] = config.storyfragmentId;
+    request.headers['X-TractStack-Session-ID'] = config.sessionId;
 
-    if (evt.detail.path && evt.detail.path.startsWith('/api/v1/')) {
-      evt.detail.path = config.backendUrl + evt.detail.path;
-      log('Request path rewritten.', { newPath: evt.detail.path });
+    const isState = request.action === '/api/v1/state';
+    if (request.action && request.action.startsWith('/api/v1/')) {
+      request.action = config.backendUrl + request.action;
+      log('Request path rewritten.', { newPath: request.action });
+    }
+
+    // A click made while the connection is lost restores it first, so the click
+    // is not dropped and its answer reaches the page.
+    if (isState && !app.isConnected()) {
+      const send = window.fetch.bind(window);
+      ctx.fetch = async (url, options) => {
+        await app.ready({ stream: true });
+        return send(url, options);
+      };
     }
   });
 
-  htmx.on('htmx:beforeRequest', async function (evt) {
-    const params = evt.detail.requestConfig.parameters;
-    if (params && params.beliefVerb === 'IDENTIFY_AS') {
+  htmx.on('htmx:before:request', async function (evt) {
+    const body = evt.detail.ctx.request.body;
+    if (!(body instanceof URLSearchParams)) return;
+    if (body.get('beliefVerb') === 'IDENTIFY_AS') {
       log('Intercepting IDENTIFY_AS action to perform pre-unset.');
       evt.preventDefault();
 
-      const originalPayload = { ...params };
+      const originalPayload = Object.fromEntries(body);
       const unsetPayload = {
         unsetBeliefIds: originalPayload.beliefId,
         paneId: originalPayload.paneId || '',
@@ -258,6 +255,20 @@ function configureHtmxForPage() {
       await sendStateUpdate(originalPayload, { stream: true });
     }
   });
+}
+
+/**
+ * Sets up HTMX for the page: the listeners once, the new body every time.
+ * Cross-origin requests, history and error swaps are set in the layout's
+ * `htmx-config` meta tag.
+ */
+function configureHtmxForPage() {
+  if (!window.htmx) {
+    logError('Cannot configure HTMX: window.htmx is not defined.');
+    return;
+  }
+
+  attachHtmxListeners();
 
   log('Processing the document body with htmx.process().');
   htmx.process(document.body);

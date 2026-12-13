@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.12.0] - 2026-12-12
+
+### Changed
+
+- htmx 2.0.7 is replaced by htmx 4.0.2 on the public pages. Belief clicks, link clicks, the Go Back button and pane refreshes send the same requests as before
+- the layout sets htmx 4 through an `htmx-config` meta tag: requests may go to the backend on another origin, htmx leaves the browser history to Astro's router, and an error response from the backend is not put into the page, as before
+- the page's htmx listeners are attached once per document and use the htmx 4 event names (`htmx:config:request`, `htmx:before:request`) and request context
+- a click made while the connection is lost still restores the connection first; it now waits inside the request itself, since htmx 4 only raises `htmx:confirm` for an element with `hx-confirm`
+- htmx 4 gives up on a request after 60 seconds (htmx 2 had no limit); the default is kept
+
+Needs a tractstack-go that allows the `hx-source` and `hx-request-type` request headers (the same release). Update the backend first: an older backend refuses every htmx request from this version, while the new backend still serves sites on htmx 2.
+
 #### [2.11.0] - 2026-12-12
 
 ### Added

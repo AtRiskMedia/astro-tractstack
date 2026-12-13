@@ -46,7 +46,7 @@ TractStack is a hybrid engine designed for performance and logic.
 
 - **Frontend:** [Astro](https://astro.build) — The "Free Web" Press for SEO-ready HTML.
 - **Backend:** Golang — A compiled engine that manages state, session continuity, and adaptive content.
-- **Glue:** [HTMX](https://htmx.org) — Enables real-time, dynamic interactions without heavy client-side frameworks.
+- **Glue:** [HTMX 4](https://htmx.org) — Enables real-time, dynamic interactions without heavy client-side frameworks.
 - **Data:** [Turso](https://turso.tech) — Scalable high performance, lightweight database.
 
 ## Quick Start
@@ -78,10 +78,6 @@ Expanding full-text search to include embedded video transcripts (via BunnyCDN).
 - **AI Visual Editor:** Powered by AssemblyAI aai to highlight and extract transcript sections.
 - **Smart Content:** Automated chaptering and descriptions for long-form video.
 - **Video-to-Blog Pipeline:** Transform video highlights into rich, searchable blog pages using the design library.
-
-### Future Infrastructure
-
-- **HTMX 4.0 Migration:** Full alignment with the htmx 4.0 standard to ensure the platform remains at the cutting edge of hypermedia.
 
 ---
 

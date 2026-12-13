@@ -211,6 +211,12 @@ const enableBunny = brandConfig?.HAS_BUNNY === true;
       )
     }
 
+    <!-- htmx 4: the backend is another origin, Astro's router owns history,
+         and an error response is not put into the page -->
+    <meta
+      name="htmx-config"
+      content='{"history":false,"mode":"cors","noSwap":[204,304,"4xx","5xx"]}'
+    />
     <script src="/client/htmx.min.js" is:inline></script>
 
     <script
