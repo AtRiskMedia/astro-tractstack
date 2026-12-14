@@ -3,7 +3,11 @@ import Layout from '@/layouts/Layout.astro';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 import { getFullContentMap } from '@/stores/analytics';
 import { getOrSetSessionId } from '@/lib/session';
-import { getStoryData, getStripeStyles } from '@/lib/storyData';
+import {
+  getStoryData,
+  getStripeStyles,
+  getRedirectSlug,
+} from '@/lib/storyData';
 import { fetchCodeHookBladesForPanes } from '@/lib/codeHookHelper';
 import { preHealthCheck } from '@/utils/backend';
 
@@ -33,9 +37,14 @@ try {
   sessionId = await getOrSetSessionId(Astro, tenantId);
   storyData = await getStoryData(Astro, lookup, sessionId, tenantId);
 } catch (error) {
-  if (error instanceof Response && error.status === 404) {
-    return Astro.redirect('/404');
-  } else if (error instanceof Response) {
+  // A thrown Response goes out as it is. An unknown page is an empty 404,
+  // which Astro answers with the not-found page (404.astro) and status 404,
+  // unless the page moved: then a 301 to its new slug.
+  if (error instanceof Response) {
+    if (error.status === 404 && lookup) {
+      const movedTo = await getRedirectSlug(lookup, tenantId);
+      if (movedTo) return Astro.redirect(`/${movedTo}`, 301);
+    }
     return error;
   }
   console.error('Error fetching storyfragment:', error);

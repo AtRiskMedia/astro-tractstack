@@ -1,6 +1,7 @@
 import type { FieldErrors } from '@/hooks/useFormState';
 import { getThemeColors } from '@/constants/brandThemes';
 import type { BrandConfig, BrandConfigState } from '@/types/tractstack';
+import { isSiteLang, siteLang } from '@/utils/siteLang';
 
 /**
  * Convert backend BrandConfig to local state format
@@ -30,6 +31,7 @@ export function convertToLocalState(
     oglogo: brandConfig.OGLOGO ?? '',
     favicon: brandConfig.FAVICON ?? '',
     siteUrl: brandConfig.SITE_URL ?? '',
+    siteLang: siteLang(brandConfig),
     slogan: brandConfig.SLOGAN ?? '',
     footer: brandConfig.FOOTER ?? '',
     ogtitle: brandConfig.OGTITLE ?? '',
@@ -91,6 +93,7 @@ export function convertToBackendFormat(
     THEME: localState.theme,
     SOCIALS: localState.socials.join(','),
     SITE_URL: localState.siteUrl,
+    SITE_LANG: localState.siteLang,
     SLOGAN: localState.slogan,
     FOOTER: localState.footer,
     OGTITLE: localState.ogtitle,
@@ -149,6 +152,10 @@ export function validateBrandConfig(
     errors.siteUrl = 'Site URL is required';
   } else if (!isValidUrl(state.siteUrl)) {
     errors.siteUrl = 'Please enter a valid URL';
+  }
+
+  if (!isSiteLang(state.siteLang?.trim())) {
+    errors.siteLang = 'Enter a language tag such as en, fr or pt-BR';
   }
 
   if (!state.slogan?.trim()) {

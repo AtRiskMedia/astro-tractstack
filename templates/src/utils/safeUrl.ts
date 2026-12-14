@@ -9,6 +9,7 @@ const LOCAL_ORIGIN = new URL(LOCAL_BASE).origin;
 const SAFE_HREF_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:'];
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
+const PAGE_SLUG = /^[a-z0-9-]+$/;
 
 /**
  * Returns a same-origin path (pathname + search + hash) or the fallback.
@@ -56,4 +57,12 @@ export function safeHref(value: unknown, fallback = '#'): string {
     return CONTROL_CHARS.test(trimmed) ? fallback : trimmed;
   }
   return safeLocalPath(trimmed, fallback);
+}
+
+/**
+ * True for a page slug (lowercase letters, digits and hyphens), so `/${slug}`
+ * is always a path on this site.
+ */
+export function isPageSlug(value: unknown): value is string {
+  return typeof value === 'string' && PAGE_SLUG.test(value);
 }

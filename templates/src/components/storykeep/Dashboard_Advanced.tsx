@@ -19,6 +19,7 @@ import UnsavedChangesBar from '@/components/form/UnsavedChangesBar';
 import AuthConfigSection from '@/components/form/advanced/AuthConfigSection';
 import SiteUserManagementSection from '@/components/form/advanced/SiteUserManagementSection';
 import APIConfigSection from '@/components/form/advanced/APIConfigSection';
+import ContentExportSection from '@/components/form/advanced/ContentExportSection';
 import type {
   AdvancedConfigState,
   AdvancedConfigStatus,
@@ -233,6 +234,7 @@ export default function StoryKeepDashboard_Advanced({
           scheduling={brandConfig.SCHEDULING}
           isMain={isMain}
         />
+        <ContentExportSection />
       </div>
     </div>
   );

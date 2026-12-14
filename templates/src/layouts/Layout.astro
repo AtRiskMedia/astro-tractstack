@@ -8,6 +8,9 @@ import { isTenantInitialized } from '@/utils/backend';
 import type { MenuNode } from '@/types/tractstack';
 import type { ImpressionNode } from '@/types/compositorTypes';
 import { getTenantId } from '@/utils/tenantResolver';
+import { pageJsonLd } from '@/utils/jsonLd';
+import { DEFAULT_SITE_LANG, siteLang, ogLocale } from '@/utils/siteLang';
+import { RSS_PATH, rssFeedTitle } from '@/utils/rssFeed';
 export interface Props {
   title: string;
   slug?: string;
@@ -105,12 +108,28 @@ const fullCanonicalUrl = brandConfig?.SITE_URL
     ? `${brandConfig.SITE_URL.replace(/\/$/, '')}${canonicalURL}`
     : `${brandConfig.SITE_URL.replace(/\/$/, '')}/${canonicalURL}`
   : canonicalURL;
+// Visitor pages only; null when SITE_URL is not set.
+const jsonLd =
+  isStoryKeep || isEditor
+    ? null
+    : pageJsonLd(brandConfig, {
+        url: fullCanonicalUrl,
+        title,
+        description,
+        image: ogImage,
+      });
+// Visitor pages only; null when SITE_URL is not set (there is no feed then).
+const rssTitle = isStoryKeep || isEditor ? null : rssFeedTitle(brandConfig);
+// Visitor pages are in the site's language; StoryKeep and the editors are in English.
+const lang =
+  isStoryKeep || isEditor ? DEFAULT_SITE_LANG : siteLang(brandConfig);
+const locale = ogLocale(lang);
 
 const enableBunny = brandConfig?.HAS_BUNNY === true;
 ---
 
 <!doctype html>
-<html lang="en" class="motion-safe:scroll-smooth">
+<html lang={lang} class="motion-safe:scroll-smooth">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -126,6 +145,16 @@ const enableBunny = brandConfig?.HAS_BUNNY === true;
     <link rel="stylesheet" href={customStylesUrl} />
     <link rel="stylesheet" href={mainStylesUrl} />
     <link rel="sitemap" href="/sitemap.xml" />
+    {
+      rssTitle && (
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title={rssTitle}
+          href={RSS_PATH}
+        />
+      )
+    }
 
     <link
       rel="stylesheet"
@@ -146,7 +175,7 @@ const enableBunny = brandConfig?.HAS_BUNNY === true;
       property="og:image:alt"
       content={`${defaultSocialTitle} - Social Preview Image`}
     />
-    <meta property="og:locale" content="en_US" />
+    {locale && <meta property="og:locale" content={locale} />}
 
     <meta property="og:title" content={defaultSocialTitle} />
     <meta property="og:type" content="website" />
@@ -175,6 +204,12 @@ const enableBunny = brandConfig?.HAS_BUNNY === true;
           property="article:modified_time"
           content={modDatetime.toISOString()}
         />
+      )
+    }
+
+    {
+      jsonLd && (
+        <script type="application/ld+json" is:inline set:html={jsonLd} />
       )
     }
 

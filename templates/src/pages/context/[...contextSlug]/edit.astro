@@ -25,7 +25,8 @@ if (healthCheckRedirect !== undefined) {
 }
 
 const { contextSlug } = Astro.params;
-if (!contextSlug) return Astro.redirect('/404');
+if (!contextSlug)
+  return new Response(null, { status: 404, statusText: 'Not Found' });
 
 // Authentication check - redirect to login if not authenticated
 const authCheck = requireAdminOrEditor(Astro);

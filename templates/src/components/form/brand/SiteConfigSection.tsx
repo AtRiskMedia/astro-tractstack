@@ -63,6 +63,20 @@ export default function SiteConfigSection({
         />
 
         <StringInput
+          value={state.siteLang}
+          onChange={(value) => updateField('siteLang', value)}
+          label="Site Language"
+          placeholder="en"
+          maxLength={12}
+          required={true}
+          error={errors.siteLang}
+        />
+        <p className="mt-1 text-xs text-gray-500">
+          The one language of the site's public pages, as a language tag: en,
+          fr, pt-BR.
+        </p>
+
+        <StringInput
           value={state.adminEmail}
           onChange={(value) => updateField('adminEmail', value)}
           label="Admin Email"

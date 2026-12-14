@@ -1,4 +1,7 @@
 ---
+import { getBrandConfig } from '@/utils/api/brandConfig';
+import { siteLang } from '@/utils/siteLang';
+
 const { pathname } = Astro.url;
 
 if (pathname.startsWith('/.')) {
@@ -19,24 +22,26 @@ const assetExtensions = [
   '.ttf',
 ];
 
-const isAsset = assetExtensions.some((ext) => pathname.endsWith(ext));
-
-if (isAsset || pathname === '/') {
+if (assetExtensions.some((ext) => pathname.endsWith(ext))) {
   // For a missing asset, we can send a minimal 404 response.
   // The browser will handle the error gracefully (e.g., not display the image).
-  if (isAsset) {
-    return new Response(null, { status: 404, statusText: 'Not Found' });
-  }
-  // For a 404 at the root, we show the simple error page below.
-} else {
-  // If it's not an asset and not the homepage, it's a missing page.
-  // Redirect to the homepage.
-  return Astro.redirect('/');
+  return new Response(null, { status: 404, statusText: 'Not Found' });
+}
+
+// Any other path is a missing page: the page below goes out with status 404.
+
+const tenantId =
+  Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
+let lang = siteLang(null);
+try {
+  lang = siteLang(await getBrandConfig(tenantId));
+} catch {
+  // The brand config could not be read: the page keeps the default language.
 }
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

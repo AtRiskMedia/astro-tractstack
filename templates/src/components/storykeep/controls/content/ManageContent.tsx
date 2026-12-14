@@ -20,6 +20,7 @@ import KnownResourceTable from './KnownResourceTable';
 import KnownResourceForm from './KnownResourceForm';
 import ResourceTable from './ResourceTable';
 import ResourceForm from './ResourceForm';
+import RedirectTable from './RedirectTable';
 import type {
   FullContentMapItem,
   MenuNode,
@@ -47,6 +48,7 @@ const staticContentManagementTabs: ContentManagementTab[] = [
   { id: 'resources', name: 'Resources' },
   { id: 'beliefs', name: 'Beliefs' },
   { id: 'panes', name: 'Panes' },
+  { id: 'redirects', name: 'Redirects' },
   //{ id: 'epinets', name: 'Epinets' },
   //{ id: 'files', name: 'Files' },
 ];
@@ -357,6 +359,9 @@ const ManageContent = ({
             onRefresh={refreshData}
           />
         );
+
+      case 'redirects':
+        return <RedirectTable fullContentMap={currentContentMap} />;
 
       //case 'epinets':
       //  return (
