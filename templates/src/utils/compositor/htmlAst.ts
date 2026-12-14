@@ -402,6 +402,7 @@ function processNode(
     'alt',
     'href',
     'target',
+    'role',
     'type',
     'value',
     'placeholder',
@@ -420,7 +421,10 @@ function processNode(
           .split(/\s+/)
           .flatMap((c) => registry.lookupClass(c).split(/\s+/));
         attrs['class'] = Array.from(new Set(tokens.filter(Boolean))).join(' ');
-      } else if (allowedAttributes.includes(attr.name)) {
+      } else if (
+        allowedAttributes.includes(attr.name) ||
+        /^aria-[a-z]+$/.test(attr.name)
+      ) {
         logger.log(
           `Keeping attribute on <${tagName}>:`,
           attr.name,
@@ -489,6 +493,7 @@ function processRehydratedNode(
     'alt',
     'href',
     'target',
+    'role',
     'type',
     'value',
     'placeholder',
@@ -502,7 +507,10 @@ function processRehydratedNode(
 
   if (el.hasAttributes()) {
     for (const attr of Array.from(el.attributes)) {
-      if (allowedAttributes.includes(attr.name)) {
+      if (
+        allowedAttributes.includes(attr.name) ||
+        /^aria-[a-z]+$/.test(attr.name)
+      ) {
         attrs[attr.name] = attr.value;
       }
     }

@@ -857,6 +857,18 @@ export async function injectTemplateFiles(
       dest: 'src/utils/safeUrl.ts',
     },
     {
+      src: resolve('../templates/src/utils/jsonLd.ts'),
+      dest: 'src/utils/jsonLd.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/siteLang.ts'),
+      dest: 'src/utils/siteLang.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/rssFeed.ts'),
+      dest: 'src/utils/rssFeed.ts',
+    },
+    {
       src: resolve('../templates/src/utils/traceId.ts'),
       dest: 'src/utils/traceId.ts',
     },
@@ -939,6 +951,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/utils/api/menuConfig.ts'),
       dest: 'src/utils/api/menuConfig.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/api/redirectConfig.ts'),
+      dest: 'src/utils/api/redirectConfig.ts',
     },
     {
       src: resolve('../templates/src/utils/api/beliefHelpers.ts'),
@@ -1053,6 +1069,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/pages/sitemap.xml.ts'),
       dest: 'src/pages/sitemap.xml.ts',
+    },
+    {
+      src: resolve('../templates/src/pages/rss.xml.ts'),
+      dest: 'src/pages/rss.xml.ts',
     },
     {
       src: resolve('../templates/src/pages/api/shopify/getProducts.ts'),
@@ -1421,6 +1441,12 @@ export async function injectTemplateFiles(
         '../templates/src/components/form/advanced/SiteUserManagementSection.tsx'
       ),
       dest: 'src/components/form/advanced/SiteUserManagementSection.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/form/advanced/ContentExportSection.tsx'
+      ),
+      dest: 'src/components/form/advanced/ContentExportSection.tsx',
     },
 
     // StoryKeep Dashboard Components
@@ -1806,6 +1832,12 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
+        '../templates/src/components/storykeep/controls/content/RedirectTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/RedirectTable.tsx',
+    },
+    {
+      src: resolve(
         '../templates/src/components/storykeep/controls/UsageCell.tsx'
       ),
       dest: 'src/components/storykeep/controls/UsageCell.tsx',
@@ -1926,6 +1958,10 @@ export async function injectTemplateFiles(
     },
 
     // CodeHook Components
+    {
+      src: resolve('../templates/src/components/codehooks/ContactForm.tsx'),
+      dest: 'src/components/codehooks/ContactForm.tsx',
+    },
     {
       src: resolve('../templates/src/components/codehooks/EpinetWrapper.tsx'),
       dest: 'src/components/codehooks/EpinetWrapper.tsx',
@@ -2969,6 +3005,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/pages/codehooks/service-list.astro'),
       dest: 'src/pages/codehooks/service-list.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/contact-form.astro'),
+      dest: 'src/pages/codehooks/contact-form.astro',
     },
     {
       src: resolve('../templates/src/pages/codehooks/youtube-video-grid.astro'),

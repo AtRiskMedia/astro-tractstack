@@ -4,8 +4,13 @@ import type { BrandConfig } from '@/types/tractstack';
 // site; the editor offers each one only while its feature is on for the tenant.
 export const featureCodeHooks: {
   id: string;
-  feature: 'FEATURE_STORE' | 'FEATURE_BOOKINGS' | 'FEATURE_YOUTUBE';
+  feature:
+    | 'FEATURE_STORE'
+    | 'FEATURE_BOOKINGS'
+    | 'FEATURE_YOUTUBE'
+    | 'HAS_RESEND';
 }[] = [
+  { id: 'contact-form', feature: 'HAS_RESEND' },
   { id: 'shopify-product-grid', feature: 'FEATURE_STORE' },
   { id: 'service-list', feature: 'FEATURE_BOOKINGS' },
   { id: 'youtube-video-grid', feature: 'FEATURE_YOUTUBE' },

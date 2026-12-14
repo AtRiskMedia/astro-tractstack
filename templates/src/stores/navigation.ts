@@ -10,6 +10,7 @@ export interface ContentNavigationState {
     | 'menus'
     | 'resources'
     | 'beliefs'
+    | 'redirects'
     | 'epinets'
     | 'files';
 }

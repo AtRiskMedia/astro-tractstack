@@ -183,6 +183,7 @@ export interface BrandConfig {
   WORDMARK?: string;
   FAVICON?: string;
   SITE_URL?: string;
+  SITE_LANG?: string; // a language tag, e.g. "en", "fr-CA"
   SLOGAN?: string;
   FOOTER?: string;
   OG?: string;
@@ -240,6 +241,7 @@ export interface BrandConfigState {
   wordmark: string;
   favicon: string;
   siteUrl: string;
+  siteLang: string;
   slogan: string;
   footer: string;
   og: string;

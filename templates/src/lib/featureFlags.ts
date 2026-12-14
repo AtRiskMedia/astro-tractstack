@@ -19,6 +19,8 @@ export interface FeatureFlags {
    * (FEATURE_YOUTUBE and HAS_YOUTUBE_LIVE).
    */
   youtubeLive: boolean;
+  /** Resend is connected, so the contact form can send (HAS_RESEND). */
+  contact: boolean;
 }
 
 const flagsCache = new Map<
@@ -37,6 +39,7 @@ export async function getFeatureFlags(tenantId: string): Promise<FeatureFlags> {
     bookings: false,
     youtubeViews: false,
     youtubeLive: false,
+    contact: false,
   };
   try {
     const brandConfig = await getBrandConfig(tenantId);
@@ -47,6 +50,7 @@ export async function getFeatureFlags(tenantId: string): Promise<FeatureFlags> {
       youtubeLive:
         brandConfig.FEATURE_YOUTUBE === true &&
         brandConfig.HAS_YOUTUBE_LIVE === true,
+      contact: brandConfig.HAS_RESEND === true,
     };
   } catch (error) {
     console.error('Failed to read the feature flags:', error);

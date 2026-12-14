@@ -1,4 +1,5 @@
 import { handleFailedResponse } from '@/utils/backend';
+import { isPageSlug } from '@/utils/safeUrl';
 import type { ImpressionNode } from '@/types/compositorTypes';
 import {
   computeStriping,
@@ -26,6 +27,26 @@ export interface StoryData {
     string,
     { isBreak?: boolean; ownColour?: string; breakVariant?: string }
   >;
+}
+
+// The slug an old page slug moved to, or null. Asked only after a page miss.
+export async function getRedirectSlug(
+  slug: string,
+  tenantId: string
+): Promise<string | null> {
+  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+  try {
+    const response = await fetch(
+      `${goBackend}/api/v1/redirects/${encodeURIComponent(slug)}`,
+      { headers: { 'X-Tenant-ID': tenantId } }
+    );
+    if (!response.ok) return null;
+    const data = await response.json();
+    // Only a page slug: the 301 must never leave the site.
+    return isPageSlug(data.toSlug) ? data.toSlug : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function getStoryData(

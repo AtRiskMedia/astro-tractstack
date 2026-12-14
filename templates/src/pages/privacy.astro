@@ -1,5 +1,6 @@
 ---
 import { getBrandConfig } from '@/utils/api/brandConfig';
+import { siteLang } from '@/utils/siteLang';
 import YouTubePrivacyPolicy from '@/components/form/advanced/YouTubePrivacyPolicy';
 
 const effectiveDate = '2026-05-03';
@@ -10,16 +11,18 @@ const tenantId =
 // The YouTube statement below is shown for as long as a YouTube channel is stored,
 // connected or waiting to be reconnected: its imported videos stay on the site's pages.
 let hasYouTube = false;
+let lang = siteLang(null);
 try {
   const brandConfig = await getBrandConfig(tenantId);
   hasYouTube = brandConfig.HAS_YOUTUBE_CHANNEL === true;
+  lang = siteLang(brandConfig);
 } catch {
   hasYouTube = false;
 }
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

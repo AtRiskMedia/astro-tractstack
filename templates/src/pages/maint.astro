@@ -1,6 +1,7 @@
 ---
 import { getBrandConfig } from '@/utils/api/brandConfig';
 import { safeLocalPath } from '@/utils/safeUrl';
+import { siteLang } from '@/utils/siteLang';
 
 const originalUrl = safeLocalPath(Astro.url.searchParams.get('from'), '/');
 const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
@@ -16,10 +17,11 @@ const getAssetPath = (configPath: string, fallback: string) => {
 };
 const logo = getAssetPath(brandConfig?.LOGO, '/brand/logo.svg');
 const wordmark = getAssetPath(brandConfig?.WORDMARK, '/brand/wordmark.svg');
+const lang = siteLang(brandConfig);
 ---
 
 <!doctype html>
-<html lang="en" class="h-full bg-mywhite">
+<html lang={lang} class="h-full bg-mywhite">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
