@@ -8,7 +8,7 @@ interface TenantLocals {
 }
 
 // Go's tenant id rule (multi_tenant_service.go tenantIDPattern).
-const TENANT_ID_PATTERN = /^[a-z0-9-]{3,12}$/;
+const TENANT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,10}[a-z0-9]$/;
 
 const POSITIVE_TTL = 5 * 60 * 1000;
 const NEGATIVE_TTL = 30 * 1000;
