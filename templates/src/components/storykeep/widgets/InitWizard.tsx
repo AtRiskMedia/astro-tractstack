@@ -51,6 +51,24 @@ export default function InitWizard() {
         </div>
 
         <div className="space-y-6">
+          {/* Setup code */}
+          <div>
+            <label className="mb-1 block text-sm font-bold text-gray-700">
+              Setup Code
+            </label>
+            <StringInput
+              value={state.setupCode}
+              onChange={(value) => updateField('setupCode', value)}
+              placeholder="xxxxxx-xxxxxx-xxxxxx-xxxxxx"
+              error={errors.setupCode}
+            />
+            <p className="mt-1 text-sm text-gray-500">
+              Printed at the end of a production install, and SETUP_CODE in the
+              backend&apos;s .env. It proves this site is yours, and works once.
+              Leave it empty on a development copy.
+            </p>
+          </div>
+
           {/* Email */}
           <div>
             <label className="mb-1 block text-sm font-bold text-gray-700">
