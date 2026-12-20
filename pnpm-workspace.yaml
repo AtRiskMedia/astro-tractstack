@@ -1,0 +1,6 @@
+# Settings pnpm reads for this package (pnpm 10 and later read them here, not from
+# the "pnpm" field of package.json).
+overrides:
+  'esbuild@<=0.24.2': '>=0.25.0'
+allowBuilds:
+  esbuild: true
