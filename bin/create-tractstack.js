@@ -86,6 +86,17 @@ function writeStartingPackageJson() {
   writeFileSync('package.json', JSON.stringify(next, null, 2) + '\n');
 }
 
+// pnpm runs a dependency's build script only when the project allows it, and pnpm 12
+// fails the install when one is neither allowed nor refused. esbuild has one. A new
+// project says so in pnpm-workspace.yaml; a file that already decides it is left alone.
+function allowEsbuildBuild() {
+  const file = 'pnpm-workspace.yaml';
+  const current = existsSync(file) ? readFileSync(file, 'utf-8') : '';
+  if (/^allowBuilds:/m.test(current)) return;
+  const separator = current === '' || current.endsWith('\n') ? '' : '\n';
+  writeFileSync(file, `${current}${separator}allowBuilds:\n  esbuild: true\n`);
+}
+
 function projectDependsOn(name) {
   try {
     const pkg = JSON.parse(readFileSync('package.json', 'utf-8'));
@@ -216,7 +227,11 @@ async function main() {
     } else if (args[i] === '--no-build') {
       skipBuild = true;
     } else if (args[i] === '--package') {
-      packageSpec = args[i + 1] || '';
+      if (!args[i + 1] || args[i + 1].startsWith('-')) {
+        console.log(kleur.red('❌ --package needs a package spec'));
+        process.exit(1);
+      }
+      packageSpec = args[i + 1];
       i++;
     } else if (args[i].startsWith('--package=')) {
       packageSpec = args[i].slice('--package='.length);
@@ -456,6 +471,9 @@ PUBLIC_ENABLE_MULTI_TENANT="${finalResponses.enableMultiTenant ? 'true' : 'false
     try {
       writeStartingPackageJson();
       console.log(kleur.green('✅ Created package.json'));
+      if (packageManager === 'pnpm') {
+        allowEsbuildBuild();
+      }
       const own = loadOwnPackage();
       if (!projectDependsOn(own.name)) {
         const spec = packageSpec || `${own.name}@${own.version}`;
