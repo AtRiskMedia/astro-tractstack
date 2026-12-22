@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.14.0] - 2026-12-21
+
+### Added
+
+- `create-tractstack` creates the project: run in an empty folder, it writes a new Astro project there with the Astro version this release names, and installs `astro-tractstack` into it. No `create astro` step is needed first. In an Astro project it works as before; in any other folder that is not empty it stops
+- `create-tractstack --yes` (or `-y`) asks nothing: every setting comes from `.env` and the options. `.env` must hold `PUBLIC_GO_BACKEND`, `PRIVATE_GO_BACKEND_PATH` and `PUBLIC_ENABLE_MULTI_TENANT` (or pass `--multi-tenant`), and `PUBLIC_TENANTID` when multi-tenant is on
+- `create-tractstack --no-build` leaves the first build to the caller
+- `create-tractstack --package <spec>` installs `astro-tractstack` into a new project from that spec (a packed file, for one) and not from the release the command came from. `--package` with no value is refused
+- setup code: the first-run form (`/storykeep/init`) has a Setup Code field. A production install prints the code at its end and keeps it as `SETUP_CODE` in the backend's `.env`; the backend accepts it once. Leave it empty on a development copy. The code is masked in the form's debug log
+- `env.example` names `PRIVATE_GO_BACKEND_PATH`
+
+### Changed
+
+- site id rule: a site id is 3 to 12 characters, lowercase letters and digits, with `-` only between the first and the last. `-ab` and `ab-` are no longer taken for a site id in a host name
+- a new pnpm project allows esbuild's build script (`allowBuilds` in `pnpm-workspace.yaml`): pnpm 12 ends an install with an error when a dependency's build script is neither allowed nor refused
+- this package is developed with pnpm 12.30.1 (it was 9.15.4). Its pnpm settings moved from the `pnpm` field of `package.json` to `pnpm-workspace.yaml`, and `pnpm-lock.yaml` is left out of prettier
+
+Needs the matching tractstack-go, whose production installer runs `create-tractstack --yes --no-build` and whose backend checks the setup code.
+
 #### [2.13.0] - 2026-12-13
 
 ### Added
