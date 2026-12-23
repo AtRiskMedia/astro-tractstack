@@ -13,6 +13,8 @@ export interface SetupWizardState {
   tursoEnabled: boolean;
   tursoDatabaseURL: string;
   tursoAuthToken: string;
+  // The one-time code a production installer prints. Empty on an install without one.
+  setupCode: string;
 }
 
 export const initialSetupState: SetupWizardState = {
@@ -22,6 +24,7 @@ export const initialSetupState: SetupWizardState = {
   tursoEnabled: false,
   tursoDatabaseURL: '',
   tursoAuthToken: '',
+  setupCode: '',
 };
 
 export function setupStateIntercept(
@@ -133,6 +136,8 @@ export async function initializeSystem(state: SetupWizardState): Promise<void> {
   const payload = {
     adminEmail: state.email.trim(),
     adminPassword: state.adminPassword.trim(),
+    // The backend decides whether a code is needed, and says so when it is.
+    ...(state.setupCode.trim() && { setupCode: state.setupCode.trim() }),
     ...(state.tursoEnabled && {
       tursoDatabaseURL: state.tursoDatabaseURL.trim(),
       tursoAuthToken: state.tursoAuthToken.trim(),
@@ -146,6 +151,7 @@ export async function initializeSystem(state: SetupWizardState): Promise<void> {
       {
         ...payload,
         adminPassword: '***',
+        ...(payload.setupCode && { setupCode: '***' }),
       }
     );
 

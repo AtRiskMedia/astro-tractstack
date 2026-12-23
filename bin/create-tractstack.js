@@ -2,12 +2,13 @@
 
 import {
   mkdirSync,
+  readdirSync,
   readFileSync,
   unlinkSync,
   writeFileSync,
   existsSync,
 } from 'fs';
-import { dirname, resolve } from 'path';
+import { basename, dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { homedir } from 'os';
 import { execSync } from 'child_process';
@@ -28,6 +29,81 @@ function loadInstallManifest() {
     );
   }
   return manifest;
+}
+
+// This package's own name and version: a project it creates installs the release the
+// scaffolder itself came from.
+function loadOwnPackage() {
+  const pkg = JSON.parse(
+    readFileSync(resolve(__dirname, '../package.json'), 'utf-8')
+  );
+  return { name: pkg.name, version: pkg.version };
+}
+
+// What may already be in a folder for it to count as empty: the settings the caller
+// wrote, and what a package manager leaves when this package was added first.
+const EMPTY_FOLDER_ALLOWS = new Set([
+  '.env',
+  '.npmrc',
+  'package.json',
+  'node_modules',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'package-lock.json',
+  'yarn.lock',
+]);
+
+function hasAstroConfig() {
+  return existsSync('./astro.config.mjs') || existsSync('./astro.config.ts');
+}
+
+// A folder with no Astro project in it and nothing else of its own: the scaffolder
+// creates the project there, from the versions this package names.
+function isEmptyFolder() {
+  return readdirSync('.').every((entry) => EMPTY_FOLDER_ALLOWS.has(entry));
+}
+
+// The start of a project: what Astro's minimal template gives and the rest of this
+// script does not write. Fields already in a package.json are kept.
+function writeStartingPackageJson() {
+  let pkg = {};
+  if (existsSync('package.json')) {
+    pkg = JSON.parse(readFileSync('package.json', 'utf-8'));
+  }
+  const name =
+    basename(resolve('.'))
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/^[._-]+/, '') || 'my-tractstack';
+  const next = {
+    name: pkg.name || name,
+    type: 'module',
+    version: pkg.version || '0.0.1',
+    private: true,
+    ...pkg,
+  };
+  next.type = 'module';
+  writeFileSync('package.json', JSON.stringify(next, null, 2) + '\n');
+}
+
+// pnpm runs a dependency's build script only when the project allows it, and pnpm 12
+// fails the install when one is neither allowed nor refused. esbuild has one. A new
+// project says so in pnpm-workspace.yaml; a file that already decides it is left alone.
+function allowEsbuildBuild() {
+  const file = 'pnpm-workspace.yaml';
+  const current = existsSync(file) ? readFileSync(file, 'utf-8') : '';
+  if (/^allowBuilds:/m.test(current)) return;
+  const separator = current === '' || current.endsWith('\n') ? '' : '\n';
+  writeFileSync(file, `${current}${separator}allowBuilds:\n  esbuild: true\n`);
+}
+
+function projectDependsOn(name) {
+  try {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf-8'));
+    return Boolean(pkg.dependencies?.[name] || pkg.devDependencies?.[name]);
+  } catch {
+    return false;
+  }
 }
 
 function formatPackageSpecs(deps) {
@@ -137,12 +213,28 @@ async function main() {
   let includeExamples = false;
   let enableMultiTenant = false;
   let showHelp = false;
+  let assumeYes = false;
+  let skipBuild = false;
+  let packageSpec = '';
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--examples') {
       includeExamples = true;
     } else if (args[i] === '--multi-tenant') {
       enableMultiTenant = true;
+    } else if (args[i] === '--yes' || args[i] === '-y') {
+      assumeYes = true;
+    } else if (args[i] === '--no-build') {
+      skipBuild = true;
+    } else if (args[i] === '--package') {
+      if (!args[i + 1] || args[i + 1].startsWith('-')) {
+        console.log(kleur.red('❌ --package needs a package spec'));
+        process.exit(1);
+      }
+      packageSpec = args[i + 1];
+      i++;
+    } else if (args[i].startsWith('--package=')) {
+      packageSpec = args[i].slice('--package='.length);
     } else if (args[i] === '--help' || args[i] === '-h') {
       showHelp = true;
     }
@@ -155,27 +247,46 @@ ${kleur.bold('Usage:')}
   create-tractstack [options]
 
 ${kleur.bold('Options:')}
-  --examples      Include example components and CodeHooks
-  --multi-tenant  Enable multi-tenant functionality for sandbox hosting
-  --help, -h     Show this help message
+  --examples        Include example components and CodeHooks
+  --multi-tenant    Enable multi-tenant functionality for sandbox hosting
+  --yes, -y         Ask nothing: every setting comes from .env and these options
+  --no-build        Do not run the first build (the caller runs it)
+  --package <spec>  In a new project, install astro-tractstack from this
+                    (default: the release this command came from)
+  --help, -h        Show this help message
+
+Run it in an Astro project, or in an empty folder to create one.
+
+With --yes, .env must hold PUBLIC_GO_BACKEND, PRIVATE_GO_BACKEND_PATH and
+PUBLIC_ENABLE_MULTI_TENANT (or pass --multi-tenant), and PUBLIC_TENANTID when
+multi-tenant is on.
 
 ${kleur.bold('Examples:')}
   create-tractstack
   create-tractstack --examples
   create-tractstack --multi-tenant
-  create-tractstack --examples --multi-tenant`);
+  create-tractstack --examples --multi-tenant
+  create-tractstack --yes --no-build`);
     process.exit(0);
   }
 
-  // Check if we're in an Astro project
-  if (!existsSync('./astro.config.mjs') && !existsSync('./astro.config.ts')) {
+  // An Astro project, or an empty folder to create one in. Anything else is refused:
+  // this command writes a project's files where it stands.
+  const newProject = !hasAstroConfig();
+  if (newProject && !isEmptyFolder()) {
     console.log(kleur.red("❌ This doesn't appear to be an Astro project."));
-    console.log('Please run this command in the root of your Astro project.\n');
-    console.log('To create a new Astro project with TractStack:');
-    console.log(kleur.cyan('pnpm create astro@latest my-tractstack-site'));
+    console.log(
+      'Run this command in the root of your Astro project, or in an empty folder to create one:\n'
+    );
+    console.log(kleur.cyan('mkdir my-tractstack-site'));
     console.log(kleur.cyan('cd my-tractstack-site'));
     console.log(kleur.cyan('npx create-tractstack'));
     process.exit(1);
+  }
+  if (newProject) {
+    console.log(
+      kleur.cyan('📦 No Astro project here: creating one in this folder\n')
+    );
   }
 
   // Parse existing .env values
@@ -188,6 +299,34 @@ ${kleur.bold('Examples:')}
         '📁 Found existing .env file, using current values as defaults\n'
       )
     );
+  }
+
+  // --yes asks nothing. A setting it cannot find is an error that names it: a guess
+  // here would point the site at the wrong backend.
+  if (assumeYes) {
+    const missing = [];
+    if (!envState.goBackend) missing.push('PUBLIC_GO_BACKEND');
+    if (!envState.goBackendPath) missing.push('PRIVATE_GO_BACKEND_PATH');
+    if (!envState.enableMultiTenant && !enableMultiTenant)
+      missing.push('PUBLIC_ENABLE_MULTI_TENANT');
+    if (
+      (enableMultiTenant || envDefaults.enableMultiTenant) &&
+      !envState.tenantId
+    )
+      missing.push('PUBLIC_TENANTID');
+    if (missing.length > 0) {
+      console.log(
+        kleur.red(`❌ --yes needs these in .env: ${missing.join(', ')}`)
+      );
+      process.exit(1);
+    }
+    const problem = checkGoBackend(envDefaults.goBackend);
+    if (problem) {
+      console.log(
+        kleur.red(`❌ PUBLIC_GO_BACKEND in .env: the address ${problem}`)
+      );
+      process.exit(1);
+    }
   }
 
   // Build prompts array conditionally - only prompt for values not in .env
@@ -268,9 +407,11 @@ ${kleur.bold('Examples:')}
     initial: includeExamples,
   });
 
-  // Run prompts only if there are questions
+  // Run prompts only if there are questions, and never with --yes
   const responses =
-    promptQuestions.length > 0 ? await prompts(promptQuestions) : {};
+    promptQuestions.length > 0 && !assumeYes
+      ? await prompts(promptQuestions)
+      : {};
 
   // Merge responses with env defaults for final values
   const finalResponses = {
@@ -323,6 +464,31 @@ PUBLIC_ENABLE_MULTI_TENANT="${finalResponses.enableMultiTenant ? 'true' : 'false
   const packageManager = detectPackageManager();
   const addCommand =
     packageManager === 'pnpm' ? 'pnpm add' : `${packageManager} add`;
+
+  // A new project starts from a package.json, and has this package among its own
+  // dependencies: the release this command came from, unless --package says otherwise.
+  if (newProject) {
+    try {
+      writeStartingPackageJson();
+      console.log(kleur.green('✅ Created package.json'));
+      if (packageManager === 'pnpm') {
+        allowEsbuildBuild();
+      }
+      const own = loadOwnPackage();
+      if (!projectDependsOn(own.name)) {
+        const spec = packageSpec || `${own.name}@${own.version}`;
+        execSync(`${addCommand} ${JSON.stringify(spec)}`, {
+          stdio: 'inherit',
+        });
+        console.log(kleur.green(`✅ Installed ${own.name}`));
+      }
+    } catch (error) {
+      console.log(
+        kleur.red(`❌ Failed to start the new project: ${error.message}`)
+      );
+      process.exit(1);
+    }
+  }
 
   console.log(kleur.cyan('\nInstalling dependencies...'));
   const installManifest = loadInstallManifest();
@@ -417,13 +583,11 @@ src/content/generated/
 
   console.log(kleur.green('✅ Created directory structure'));
 
-  // Remove unwanted index.astro
+  // Remove the starter template's index.astro, when the project came from one
   const indexAstroPath = resolve('src/pages/index.astro');
   if (existsSync(indexAstroPath)) {
     unlinkSync(indexAstroPath);
     console.log(kleur.green('✅ Removed src/pages/index.astro'));
-  } else {
-    console.log(kleur.yellow('⚠️ No src/pages/index.astro found to remove'));
   }
 
   // Update Astro config
@@ -438,9 +602,9 @@ src/content/generated/
       }
     }
 
+    // A new project has none yet.
     if (!configFile) {
-      console.log(kleur.red('❌ No Astro config file found'));
-      process.exit(1);
+      configFile = 'astro.config.mjs';
     }
 
     try {
@@ -556,21 +720,27 @@ export default defineConfig({
 
   await updateAstroConfig();
 
-  // Initialize TractStack integration and format project files
-  try {
-    console.log(kleur.cyan('🔧 Initializing TractStack integration...'));
-    execSync(`${packageManager} astro build`, { stdio: 'inherit' });
-    console.log(kleur.green('✅ TractStack templates injected'));
-
-    //execSync(`${packageManager} format`, { stdio: 'inherit' });
-    //console.log(kleur.green('✅ Formatted project files'));
-  } catch (error) {
+  // Initialize TractStack integration: the first build injects its templates. With
+  // --no-build the caller runs that build itself.
+  if (skipBuild) {
     console.log(
-      kleur.red(
-        '\n❌ Setup is not finished: the first build failed. Fix the error above, then run create-tractstack again.'
+      kleur.yellow(
+        '⏭  Skipping the first build (--no-build): run the build to inject the TractStack templates'
       )
     );
-    process.exit(1);
+  } else {
+    try {
+      console.log(kleur.cyan('🔧 Initializing TractStack integration...'));
+      execSync(`${packageManager} astro build`, { stdio: 'inherit' });
+      console.log(kleur.green('✅ TractStack templates injected'));
+    } catch (error) {
+      console.log(
+        kleur.red(
+          '\n❌ Setup is not finished: the first build failed. Fix the error above, then run create-tractstack again.'
+        )
+      );
+      process.exit(1);
+    }
   }
 
   // Success message

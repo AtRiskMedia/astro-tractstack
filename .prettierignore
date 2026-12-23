@@ -3,3 +3,5 @@ dist/
 .astro/
 templates/css/
 templates/fonts/
+# Written by pnpm; pnpm 12 and prettier disagree on its layout.
+pnpm-lock.yaml
