@@ -1,6 +1,14 @@
 import { useState } from 'react';
-import { htmlToHtmlAst } from '@/utils/compositor/htmlAst';
 import type { TemplatePane } from '@/types/compositorTypes';
+import {
+  creativeTemplate,
+  ingestCreativeHtml,
+} from '@/utils/compositor/creativeIngest';
+import {
+  ingestWarnings,
+  type IngestReport,
+} from '@/utils/compositor/ingestReport';
+import { IngestWarnings } from '@/components/edit/pane/IngestWarnings';
 
 interface CreativeInjectStepProps {
   onBack: () => void;
@@ -16,8 +24,19 @@ export const CreativeInjectStep = ({
   const [isCompiling, setIsCompiling] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // A compiled pane that has something to say before it is used: it waits here
+  // until the user creates it anyway or goes back to editing.
+  const [pending, setPending] = useState<{
+    template: TemplatePane;
+    report: IngestReport;
+  } | null>(null);
+
   const handleCreate = async () => {
     setError(null);
+    if (pending) {
+      onCreatePane(pending.template);
+      return;
+    }
     if (!html.trim()) {
       setError('HTML content is required.');
       return;
@@ -26,27 +45,13 @@ export const CreativeInjectStep = ({
     setIsCompiling(true);
 
     try {
-      const htmlAst = await htmlToHtmlAst(html, css);
-      const template: TemplatePane = {
-        id: '',
-        nodeType: 'Pane',
-        parentId: '',
-        title: 'Creative Pane',
-        slug: '',
-        isDecorative: false,
-        htmlAst,
-        markdown: {
-          id: '',
-          nodeType: 'Markdown',
-          parentId: '',
-          type: 'markdown',
-          markdownId: '',
-          defaultClasses: {},
-          parentClasses: [],
-          nodes: [],
-        },
-      };
-      onCreatePane(template);
+      const ingested = await ingestCreativeHtml(html, css, 'inject-check');
+      const template = creativeTemplate(ingested.htmlAst, 'Creative Pane');
+      if (ingestWarnings(ingested.report).length > 0) {
+        setPending({ template, report: ingested.report });
+      } else {
+        onCreatePane(template);
+      }
     } catch (err: any) {
       console.error('Compiler Error:', err);
       setError(`Compilation failed: ${err.message}`);
@@ -64,6 +69,8 @@ export const CreativeInjectStep = ({
         </p>
       </div>
 
+      {pending && <IngestWarnings report={pending.report} />}
+
       <div className="grid gap-6 md:grid-cols-2">
         <div className="space-y-2">
           <label
@@ -76,11 +83,18 @@ export const CreativeInjectStep = ({
             id="htmlInput"
             rows={15}
             value={html}
-            onChange={(e) => setHtml(e.target.value)}
+            onChange={(e) => {
+              setHtml(e.target.value);
+              setPending(null);
+            }}
             disabled={isCompiling}
             className="block w-full rounded-md border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-cyan-500 focus:ring-cyan-500 disabled:opacity-50"
-            placeholder={`<div class="p-8 bg-blue-500 hover:bg-blue-600">\n  <h1 class="text-white text-4xl">Hello</h1>\n</div>`}
+            placeholder={`<div class="p-8 bg-blue-500 hover:bg-blue-600">\n  <h2 class="text-white text-4xl">Hello</h2>\n</div>`}
           />
+          <p className="text-xs text-gray-500">
+            Using an AI agent to write this? Copy the rules for it from Extend
+            &gt; Creative pane HTML.
+          </p>
         </div>
 
         <div className="space-y-2">
@@ -94,7 +108,10 @@ export const CreativeInjectStep = ({
             id="cssInput"
             rows={15}
             value={css}
-            onChange={(e) => setCss(e.target.value)}
+            onChange={(e) => {
+              setCss(e.target.value);
+              setPending(null);
+            }}
             disabled={isCompiling}
             className="block w-full rounded-md border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-cyan-500 focus:ring-cyan-500 disabled:opacity-50"
             placeholder={`.my-class {\n  border: 1px solid red;\n}`}
@@ -116,20 +133,33 @@ export const CreativeInjectStep = ({
         >
           ← Back
         </button>
-        <button
-          onClick={handleCreate}
-          disabled={isCompiling}
-          className="flex items-center gap-2 rounded-md bg-cyan-600 px-6 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-700 disabled:opacity-50"
-        >
-          {isCompiling ? (
-            <>
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
-              Compiling...
-            </>
-          ) : (
-            'Compile & Create'
+        <div className="flex gap-3">
+          {pending && (
+            <button
+              onClick={() => setPending(null)}
+              disabled={isCompiling}
+              className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-bold text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50"
+            >
+              Keep editing
+            </button>
           )}
-        </button>
+          <button
+            onClick={handleCreate}
+            disabled={isCompiling}
+            className="flex items-center gap-2 rounded-md bg-cyan-600 px-6 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-700 disabled:opacity-50"
+          >
+            {isCompiling ? (
+              <>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                Compiling...
+              </>
+            ) : pending ? (
+              'Create anyway'
+            ) : (
+              'Compile & Create'
+            )}
+          </button>
+        </div>
       </div>
     </div>
   );

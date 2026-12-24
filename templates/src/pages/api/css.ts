@@ -1,14 +1,9 @@
 import type { APIRoute } from '@/types/astro';
 import { verifySandboxToken } from '@/utils/sandboxToken';
 import { getTenantId } from '@/utils/tenantResolver';
-import { createTailwindcss } from '@mhsdesign/jit-browser-tailwindcss';
+import { compileCreativeCss } from '@/utils/creativeCss';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import postcss, { type Rule, type AtRule } from 'postcss';
-import selectorParser, {
-  type Root,
-  type ClassName,
-} from 'postcss-selector-parser';
 
 // Go's own cap on POST /api/v1/fragments/ast-preview, where the same pane goes
 // next: an image picked from disk travels in the pane's HTML until it is saved.
@@ -84,118 +79,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
       configContent + '; return module.exports;'
     )({ exports: {} }, {});
 
-    const tailwindCss = createTailwindcss({
-      tailwindConfig: {
-        ...tailwindConfig,
-        content: [{ raw: html, extension: 'html' }],
-        corePlugins: { preflight: false },
-      },
-    });
-
-    const generatedCss = await tailwindCss.generateStylesFromContent(
-      `@tailwind utilities;`,
-      [html]
-    );
-
-    const combinedCss = `${generatedCss}\n${userCss || ''}`;
-
-    const classMap: Record<string, string> = {};
-    const ruleMap: Record<string, string> = {};
-    const cssBuffer: { hash: string; body: string }[] = [];
-    const mediaBuckets: { minWidth: number; hash: string; body: string }[] = [];
-
-    const hashString = (str: string) => {
-      let hash = 5381,
-        i = str.length;
-      while (i) hash = (hash * 33) ^ str.charCodeAt(--i);
-      return (hash >>> 0).toString(16);
-    };
-
-    const hashPlugin = () => {
-      return {
-        postcssPlugin: 'hash-styles',
-        Root(root: any) {
-          root.walkRules((rule: Rule) => {
-            const ruleHash = `t8k-${hashString(rule.toString())}`;
-
-            const transformSelector = selectorParser((selectors: Root) => {
-              selectors.walkClasses((classNode: ClassName) => {
-                const rawClass = classNode.value;
-
-                if (!classMap[rawClass]) {
-                  classMap[rawClass] = ruleHash;
-                } else if (!classMap[rawClass].includes(ruleHash)) {
-                  classMap[rawClass] += ' ' + ruleHash;
-                }
-
-                classNode.value = ruleHash;
-              });
-            });
-
-            try {
-              rule.selector = transformSelector.processSync(rule.selector);
-            } catch (e) {
-              // Skip invalid selectors from user input
-              return;
-            }
-
-            ruleMap[ruleHash] = rule.toString();
-
-            let bucketWidth: number | undefined;
-            if (
-              rule.parent &&
-              rule.parent.type === 'atrule' &&
-              (rule.parent as AtRule).name === 'media'
-            ) {
-              const params = (rule.parent as AtRule).params;
-              const match = params.match(/min-width:\s*(\d+)px/);
-              if (match) bucketWidth = parseInt(match[1], 10);
-            }
-
-            const ruleEntry = {
-              hash: ruleHash,
-              body: rule.toString(),
-            };
-
-            if (bucketWidth !== undefined) {
-              mediaBuckets.push({ minWidth: bucketWidth, ...ruleEntry });
-            } else {
-              cssBuffer.push(ruleEntry);
-            }
-          });
-        },
-      };
-    };
-    hashPlugin.postcss = true;
-
-    const result = await postcss([hashPlugin()]).process(combinedCss, {
-      from: undefined,
-    });
-
-    const generateSnapshot = (targetBreakPoint: number) => {
-      const applicableMedia = mediaBuckets
-        .filter((b) => b.minWidth <= targetBreakPoint)
-        .sort((a, b) => a.minWidth - b.minWidth);
-
-      return [...cssBuffer, ...applicableMedia]
-        .map((r) => r.body)
-        .join('\n')
-        .replace(/(\d*\.?\d+)(vw|vh)/gi, (_, n) => `${n}%`);
-    };
-
-    const viewportCss = {
-      xs: generateSnapshot(0),
-      md: generateSnapshot(801),
-      xl: generateSnapshot(1367),
-    };
+    const compiled = await compileCreativeCss(html, userCss, tailwindConfig);
 
     return new Response(
       JSON.stringify({
         success: true,
-        css: result.css,
-        viewportCss,
-        classMap,
-        ruleMap,
+        css: compiled.css,
+        viewportCss: compiled.viewportCss,
+        classMap: compiled.classMap,
+        ruleMap: compiled.ruleMap,
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );

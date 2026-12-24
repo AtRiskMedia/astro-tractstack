@@ -200,10 +200,9 @@ export function createPageRecipe(id: string, title: string): PageRecipe {
     title,
     version: 1,
     source: { resourceCategory: RECIPE_RESOURCE_CATEGORY },
+    // No model is named: the site's own text service picks its default.
     llm: {
-      model: 'claude-sonnet-4-6',
       maxTokens: 2000,
-      temperature: 0.4,
       timeoutSeconds: 90,
     },
     striping: { colours: [...RECIPE_DEFAULT_STRIPING] },

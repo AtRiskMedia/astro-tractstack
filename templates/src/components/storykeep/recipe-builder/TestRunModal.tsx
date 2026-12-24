@@ -102,7 +102,11 @@ export default function TestRunModal({
         shellJson
       );
 
-      const newNodes = parseAiCopyHtml(result.html, liveTemplate.markdown.id);
+      const { nodes: newNodes } = parseAiCopyHtml(
+        result.html,
+        liveTemplate.markdown.id,
+        { container: liveTemplate.markdown.defaultClasses || {} }
+      );
       const finalPane = cloneDeep(liveTemplate);
       if (finalPane.markdown) {
         finalPane.markdown.nodes = newNodes;

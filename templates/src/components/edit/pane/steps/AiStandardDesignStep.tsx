@@ -4,7 +4,15 @@ import {
   parseAiPane,
   createDefaultShell,
 } from '@/utils/compositor/aiPaneParser';
-import { callAaiAPI } from '@/utils/compositor/aiGeneration';
+import {
+  generateCopy,
+  generateShell,
+} from '@/utils/compositor/standardGeneration';
+import {
+  ingestWarnings,
+  type IngestReport,
+} from '@/utils/compositor/ingestReport';
+import { PaneWithChanges } from '@/components/edit/pane/PaneWithChanges';
 import { markdownCopyToHtml } from '@/utils/compositor/markdownCopy';
 import { CopyInputStep, type CopyMode } from './CopyInputStep';
 import { AiDesignStep, type AiDesignConfig } from './AiDesignStep';
@@ -30,6 +38,13 @@ export const AiStandardDesignStep = ({
   onDirectInject,
 }: AiStandardDesignStepProps) => {
   const [isGenerating, setIsGenerating] = useState(false);
+  // Set while a second try is running: how many things it is fixing.
+  const [fixing, setFixing] = useState(0);
+  // A generated pane with something lost in it, waiting for the user's choice.
+  const [pending, setPending] = useState<{
+    pane: TemplatePane;
+    report: IngestReport;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showColors, setShowColors] = useState(false);
 
@@ -131,8 +146,20 @@ export const AiStandardDesignStep = ({
     }
   }, [selectedPromptId, layoutChoice]);
 
+  // Uses a finished pane at once, or holds it for the user when something in
+  // the reply could not be kept.
+  const finish = (shellResult: string, copy: string | string[]) => {
+    const { pane, report } = parseAiPane(shellResult, copy, 'Text Only');
+    if (ingestWarnings(report).length > 0) {
+      setPending({ pane: pane as TemplatePane, report });
+    } else {
+      onCreatePane(pane as TemplatePane);
+    }
+  };
+
   const handleGenerate = useCallback(async () => {
     setError(null);
+    setFixing(0);
     setIsGenerating(true);
 
     try {
@@ -143,12 +170,14 @@ export const AiStandardDesignStep = ({
 
       const layoutType = 'Text Only';
       const promptMap = prompts as any;
+      const injectTopic = (text: string) =>
+        text.split('{{TOPIC}}').join(topic.trim());
+      const isGrid = layoutChoice === 'grid';
 
-      // --- 1. Shell Generation ---
+      // --- 1. Shell ---
       let shellResult = '';
 
       if (isAiStyling) {
-        // AI Path: Generate Shell via Aai
         let designInput = `Generate a design using a **${aiDesignConfig.harmony.toLowerCase()}** color scheme with a **${aiDesignConfig.theme.toLowerCase()}** theme.`;
         if (aiDesignConfig.baseColor)
           designInput += ` Base the colors around **${aiDesignConfig.baseColor}**.`;
@@ -157,30 +186,19 @@ export const AiStandardDesignStep = ({
         if (additionalNotes)
           designInput += ` Refine with these notes: "${additionalNotes}"`;
 
-        const injectTopic = (text: string) => {
-          return text.replace('{{TOPIC}}', topic.trim());
-        };
-
-        let formattedShellPrompt = masterShellUser
-          .replace('{{DESIGN_INPUT}}', designInput)
-          .replace('{{LAYOUT_TYPE}}', layoutType);
-
-        if (layoutChoice === 'grid') {
-          const finalOverallPrompt = injectTopic(overallPrompt);
-          formattedShellPrompt = formattedShellPrompt.replace(
-            '{{COPY_INPUT}}',
-            finalOverallPrompt
-          );
-        }
-
-        shellResult = await callAaiAPI({
-          prompt: formattedShellPrompt,
-          context: masterShellSystem,
-          expectJson: true,
+        shellResult = await generateShell({
+          system: masterShellSystem,
+          userTemplate: masterShellUser,
+          values: {
+            DESIGN_INPUT: designInput,
+            LAYOUT_TYPE: layoutType,
+            COPY_INPUT: injectTopic(overallPrompt),
+          },
+          grid: isGrid,
           isSandboxMode,
+          onSecondTry: setFixing,
         });
       } else {
-        // No AI Path: Use Default Shell
         shellResult = JSON.stringify(createDefaultShell(layoutChoice));
       }
 
@@ -188,124 +206,83 @@ export const AiStandardDesignStep = ({
         ? `Using a **${aiDesignConfig.harmony.toLowerCase()}** color scheme.`
         : 'Use the provided default classes.';
 
-      // --- 2. Content Generation ---
-      if (layoutChoice === 'standard') {
-        let finalHtml = '';
-
-        if (copyMode === 'prompt') {
-          // A. Prompt Mode: AI writes copy
-          const injectTopic = (text: string) =>
-            text.replace('{{TOPIC}}', topic.trim());
-          const copyInputContent = injectTopic(promptValue);
-
-          const formattedCopyPrompt = masterCopyUser
-            .replace('{{COPY_INPUT}}', copyInputContent)
-            .replace('{{DESIGN_INPUT}}', designInputForCopy)
-            .replace('{{LAYOUT_TYPE}}', layoutType)
-            .replace('{{SHELL_JSON}}', shellResult);
-
-          finalHtml = await callAaiAPI({
-            prompt: formattedCopyPrompt,
-            context: masterCopySystem,
-            expectJson: false,
-            isSandboxMode,
-          });
-        } else {
-          // B. Raw Mode: User provided markdown
-          if (isAiStyling) {
-            // Style with AI: Use the 'style' prompt to format markdown
-            const formattedStylePrompt = masterStyleUser
-              .replace('{{SHELL_JSON}}', shellResult)
-              .replace('{{COPY_INPUT}}', copyValue);
-
-            finalHtml = await callAaiAPI({
-              prompt: formattedStylePrompt,
-              context: masterStyleSystem,
-              expectJson: false,
+      // The style prompt turns the user's own Markdown into HTML; without AI
+      // styling the same Markdown is converted here.
+      const styleMarkdown = (markdown: string) =>
+        isAiStyling
+          ? generateCopy({
+              system: masterStyleSystem,
+              userTemplate: masterStyleUser,
+              values: { SHELL_JSON: shellResult, COPY_INPUT: markdown },
+              rules: 'standard',
               isSandboxMode,
-            });
-          } else {
-            // No AI: Local conversion
-            finalHtml = markdownCopyToHtml(copyValue);
-          }
-        }
+              onSecondTry: setFixing,
+            })
+          : Promise.resolve(markdownCopyToHtml(markdown));
 
-        const finalPane = parseAiPane(shellResult, finalHtml, layoutType);
-        onCreatePane(finalPane);
-      } else if (layoutChoice === 'grid') {
-        // --- Grid Layout Path ---
-        if (copyMode === 'raw') {
-          // B. Raw Mode (Grid)
-          const rawContents = [col1Copy, col2Copy];
-          let finalContents: string[] = [];
-
-          if (isAiStyling) {
-            // Style with AI: Loop through columns and style each
-            for (const content of rawContents) {
-              const formattedStylePrompt = masterStyleUser
-                .replace('{{SHELL_JSON}}', shellResult)
-                .replace('{{COPY_INPUT}}', content);
-
-              const styledHtml = await callAaiAPI({
-                prompt: formattedStylePrompt,
-                context: masterStyleSystem,
-                expectJson: false,
+      // --- 2. Content ---
+      if (!isGrid) {
+        const html =
+          copyMode === 'prompt'
+            ? await generateCopy({
+                system: masterCopySystem,
+                userTemplate: masterCopyUser,
+                values: {
+                  COPY_INPUT: injectTopic(promptValue),
+                  DESIGN_INPUT: designInputForCopy,
+                  LAYOUT_TYPE: layoutType,
+                  SHELL_JSON: shellResult,
+                },
+                rules: 'standard',
                 isSandboxMode,
-              });
-              finalContents.push(styledHtml);
-            }
-          } else {
-            // No AI: Local conversion
-            finalContents = rawContents.map(markdownCopyToHtml);
-          }
-
-          const finalPane = parseAiPane(shellResult, finalContents, layoutType);
-          onCreatePane(finalPane);
-        } else {
-          // A. Prompt Mode (Grid): AI writes copy
-          const copyPromptKey = activeConfig.prompts.copy;
-          const copyPromptDetails = promptMap[copyPromptKey];
-          const preset =
-            copyPromptDetails.presets?.[activeConfig.variants[0]] ||
-            copyPromptDetails.presets?.heroDefault;
-          const copyResults: string[] = [];
-
-          const injectTopic = (text: string) =>
-            text.replace('{{TOPIC}}', topic.trim());
-
-          const promptsToRun = [
-            { prompt: promptValueCol1, presetKey: 'left' as ColumnPresetKey },
-            { prompt: promptValueCol2, presetKey: 'right' as ColumnPresetKey },
-          ];
-
-          for (const item of promptsToRun) {
-            const columnPreset = preset[item.presetKey];
-
-            const formattedCopyPrompt = masterCopyUser
-              .replace('{{SHELL_JSON}}', shellResult)
-              .replace('{{COPY_INPUT}}', injectTopic(overallPrompt))
-              .replace('{{COLUMN_PROMPT}}', item.prompt)
-              .replace('{{DESIGN_INPUT}}', designInputForCopy)
-              .replace('{{LAYOUT_TYPE}}', layoutType)
-              .replace('{{COLUMN_EXAMPLE}}', columnPreset.example);
-
-            const copyResult = await callAaiAPI({
-              prompt: formattedCopyPrompt,
-              context: masterCopySystem,
-              expectJson: false,
-              isSandboxMode,
-            });
-            copyResults.push(copyResult);
-          }
-          const finalPane = parseAiPane(shellResult, copyResults, layoutType);
-          onCreatePane(finalPane);
+                onSecondTry: setFixing,
+              })
+            : await styleMarkdown(copyValue);
+        finish(shellResult, html);
+      } else if (copyMode === 'raw') {
+        const columns: string[] = [];
+        for (const markdown of [col1Copy, col2Copy]) {
+          columns.push(await styleMarkdown(markdown));
         }
+        finish(shellResult, columns);
+      } else {
+        const copyPromptDetails = promptMap[activeConfig.prompts.copy];
+        const preset =
+          copyPromptDetails.presets?.[activeConfig.variants[0]] ||
+          copyPromptDetails.presets?.heroDefault;
+
+        const columns: string[] = [];
+        const promptsToRun = [
+          { prompt: promptValueCol1, presetKey: 'left' as ColumnPresetKey },
+          { prompt: promptValueCol2, presetKey: 'right' as ColumnPresetKey },
+        ];
+        for (const item of promptsToRun) {
+          columns.push(
+            await generateCopy({
+              system: masterCopySystem,
+              userTemplate: masterCopyUser,
+              values: {
+                SHELL_JSON: shellResult,
+                COPY_INPUT: injectTopic(overallPrompt),
+                COLUMN_PROMPT: item.prompt,
+                DESIGN_INPUT: designInputForCopy,
+                LAYOUT_TYPE: layoutType,
+                COLUMN_EXAMPLE: preset[item.presetKey].example,
+              },
+              rules: 'standard',
+              isSandboxMode,
+              onSecondTry: setFixing,
+            })
+          );
+        }
+        finish(shellResult, columns);
       }
     } catch (err: any) {
       console.error('AI Generation Error:', err);
       setError(err.message || 'Failed to generate AI pane.');
     } finally {
       setIsGenerating(false);
+      setFixing(0);
     }
   }, [
     aiDesignConfig,
@@ -329,7 +306,7 @@ export const AiStandardDesignStep = ({
     masterStyleUser,
     masterStyleSystem,
     topic,
-    isAiStyling, // Added dependency
+    isAiStyling,
   ]);
 
   if (isGenerating) {
@@ -342,11 +319,23 @@ export const AiStandardDesignStep = ({
             : 'Processing Content...'}
         </p>
         <p className="text-xs text-gray-500">
-          {isAiStyling
-            ? 'Creating a unique layout from scratch.'
-            : 'Applying standard formatting.'}
+          {fixing > 0
+            ? `Fixing ${fixing} ${fixing === 1 ? 'thing' : 'things'} in the first draft.`
+            : isAiStyling
+              ? 'Creating a unique layout from scratch.'
+              : 'Applying standard formatting.'}
         </p>
       </div>
+    );
+  }
+
+  if (pending) {
+    return (
+      <PaneWithChanges
+        report={pending.report}
+        onTryAgain={() => setPending(null)}
+        onConfirm={() => onCreatePane(pending.pane)}
+      />
     );
   }
 

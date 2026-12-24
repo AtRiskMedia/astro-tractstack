@@ -5,10 +5,19 @@ import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import ArrowPathRoundedSquareIcon from '@heroicons/react/24/outline/ArrowPathRoundedSquareIcon';
 import prompts from '@/constants/prompts.json';
-import { htmlToHtmlAst } from '@/utils/compositor/htmlAst';
 import type { TemplatePane } from '@/types/compositorTypes';
-import { callAaiAPI } from '@/utils/compositor/aiGeneration';
-import { sandboxTokenStore } from '@/stores/storykeep';
+import { callLLM, generateChecked } from '@/utils/compositor/aiGeneration';
+import {
+  buildPrompt,
+  promptRules,
+  withFaults,
+} from '@/utils/compositor/aiPrompts';
+import {
+  creativeTemplate,
+  ingestCreativeHtml,
+} from '@/utils/compositor/creativeIngest';
+import type { IngestReport } from '@/utils/compositor/ingestReport';
+import { IngestWarnings } from '@/components/edit/pane/IngestWarnings';
 import BooleanToggle from '@/components/form/BooleanToggle';
 import { AiDesignStep, type AiDesignConfig } from './AiDesignStep';
 
@@ -45,10 +54,13 @@ export const AiCreativeDesignStep = ({
   );
 
   const [isGenerating, setIsGenerating] = useState(false);
+  // Set while a second try is running: how many things it is fixing.
+  const [fixing, setFixing] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const [reviewMode, setReviewMode] = useState(false);
   const [previewHtml, setPreviewHtml] = useState<string>('');
+  const [report, setReport] = useState<IngestReport | null>(null);
   const [pendingTemplate, setPendingTemplate] = useState<TemplatePane | null>(
     null
   );
@@ -60,14 +72,10 @@ export const AiCreativeDesignStep = ({
     }
 
     setIsGenerating(true);
+    setFixing(0);
     setError(null);
 
     try {
-      const systemPrompt = prompts.aiPaneCreativePrompt.system;
-      let userPrompt = showAdvanced
-        ? customTemplate
-        : prompts.aiPaneCreativePrompt.user_template;
-
       let colorContext = '';
       if (showColors) {
         colorContext = `Generate a design using a **${aiDesignConfig.harmony.toLowerCase()}** color scheme with a **${aiDesignConfig.theme.toLowerCase()}** theme.`;
@@ -84,95 +92,41 @@ export const AiCreativeDesignStep = ({
         .filter(Boolean)
         .join(' ');
 
-      userPrompt = userPrompt.replace('{{TOPIC}}', topic);
-      userPrompt = userPrompt.replace('{{DESIGN_NOTES}}', combinedNotes);
+      // The rules are the system message and are always sent. Only the request
+      // can be edited (the Master Prompt Template).
+      const prompt = buildPrompt(
+        'aiPaneCreativePrompt',
+        { TOPIC: topic, DESIGN_NOTES: combinedNotes },
+        showAdvanced ? { template: customTemplate } : {}
+      );
 
-      // Use shared infrastructure utility
-      const rawHtml = await callAaiAPI({
-        prompt: userPrompt,
-        context: systemPrompt,
-        expectJson: false,
-        isSandboxMode,
-        temperature: 0.5,
-        maxTokens: 20000,
+      const { result, report: ingestReport } = await generateChecked({
+        call: (faults) =>
+          callLLM({
+            system: prompt.system,
+            user: withFaults(prompt.user, faults),
+            isSandboxMode,
+            maxTokens: 20000,
+          }),
+        ingest: async (reply) => {
+          const ingested = await ingestCreativeHtml(reply, '', 'preview-temp');
+          return { result: ingested, report: ingested.report };
+        },
+        onSecondTry: setFixing,
       });
 
-      const htmlAst = await htmlToHtmlAst(rawHtml, '');
-
-      const template: TemplatePane = {
-        id: '',
-        nodeType: 'Pane',
-        parentId: '',
-        title: `Creative: ${topic.slice(0, 20)}`,
-        slug: '',
-        isDecorative: false,
-        htmlAst,
-        markdown: {
-          id: '',
-          nodeType: 'Markdown',
-          parentId: '',
-          type: 'markdown',
-          markdownId: '',
-          defaultClasses: {},
-          parentClasses: [],
-          nodes: [],
-        },
-      };
-
-      const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
-
-      const tenantId =
-        (window as any).TRACTSTACK_CONFIG?.tenantId ||
-        import.meta.env.PUBLIC_TENANTID ||
-        'default';
-
-      // Only the /sandbox editor sets a sandbox token; it has no session, so its
-      // previews go through the sandbox proxy, as callAaiAPI does.
-      const sandboxToken = sandboxTokenStore.get();
-      const previewBody = {
-        id: 'preview-temp',
-        title: 'Editor Preview',
-        tree: htmlAst.tree,
-        simulateFrontend: true,
-      };
-      const previewResponse = sandboxToken
-        ? await fetch(`/api/sandbox`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Tenant-ID': tenantId,
-              'X-Sandbox-Token': sandboxToken,
-            },
-            credentials: 'include',
-            body: JSON.stringify({
-              action: 'ast-preview',
-              payload: previewBody,
-            }),
-          })
-        : await fetch(`${goBackend}/api/v1/fragments/ast-preview`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Tenant-ID': tenantId,
-            },
-            credentials: 'include',
-            body: JSON.stringify(previewBody),
-          });
-
-      if (!previewResponse.ok) {
-        throw new Error('Failed to generate preview HTML');
-      }
-
-      const htmlString = await previewResponse.text();
-
-      setPendingTemplate(template);
-      setPreviewHtml(htmlString);
+      setPendingTemplate(
+        creativeTemplate(result.htmlAst, `Creative: ${topic.slice(0, 20)}`)
+      );
+      setPreviewHtml(result.previewHtml);
+      setReport(ingestReport);
       setReviewMode(true);
     } catch (err: any) {
       console.error('Creative Generation Error:', err);
       setError(err.message || 'Failed to generate design.');
     } finally {
       setIsGenerating(false);
+      setFixing(0);
     }
   };
 
@@ -187,6 +141,7 @@ export const AiCreativeDesignStep = ({
     setReviewMode(false);
     setPendingTemplate(null);
     setPreviewHtml('');
+    setReport(null);
     onBack();
   };
 
@@ -194,6 +149,7 @@ export const AiCreativeDesignStep = ({
     setReviewMode(false);
     setPendingTemplate(null);
     setPreviewHtml('');
+    setReport(null);
   };
 
   // The form, the wait and the preview replace one another.
@@ -211,7 +167,9 @@ export const AiCreativeDesignStep = ({
         <div className="text-center">
           <p className="font-bold text-gray-900">Generating Design...</p>
           <p className="mt-1 text-sm text-gray-500">
-            This may take a few moments while AI codes your layout.
+            {fixing > 0
+              ? `Fixing ${fixing} ${fixing === 1 ? 'thing' : 'things'} in the first draft.`
+              : 'This may take a few moments while AI codes your layout.'}
           </p>
         </div>
       </div>
@@ -244,6 +202,8 @@ export const AiCreativeDesignStep = ({
             <CheckIcon className="h-6 w-6" />
           </button>
         </div>
+
+        <IngestWarnings report={report} className="mb-3 mr-40" />
 
         <style
           dangerouslySetInnerHTML={{
@@ -339,7 +299,7 @@ export const AiCreativeDesignStep = ({
               Master Prompt Template
             </label>
             <p className="mb-3 text-xs text-gray-600">
-              This is the raw scaffolding ruleset. Leave{' '}
+              This is the request sent with your inputs. Leave{' '}
               <code className="bg-gray-100 px-1 font-mono font-bold">
                 {`{{TOPIC}}`}
               </code>{' '}
@@ -356,6 +316,18 @@ export const AiCreativeDesignStep = ({
               value={customTemplate}
               onChange={(e) => setCustomTemplate(e.target.value)}
             />
+            <details className="mt-3">
+              <summary className="cursor-pointer text-xs font-bold text-gray-700">
+                Rules that are always sent (read only)
+              </summary>
+              <p className="mt-2 text-xs text-gray-600">
+                These keep the pane editable and servable. They are sent with
+                every request and cannot be changed here.
+              </p>
+              <pre className="mt-2 whitespace-pre-wrap rounded-md bg-white p-2 font-mono text-xs text-gray-700">
+                {promptRules('creative')}
+              </pre>
+            </details>
           </div>
         )}
       </div>

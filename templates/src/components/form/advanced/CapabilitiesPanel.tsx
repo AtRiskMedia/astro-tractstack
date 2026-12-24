@@ -69,6 +69,7 @@ const MODULE_NAMES: Record<ModuleId, string> = {
   resend: 'Resend',
   bunny: 'Bunny Stream',
   aai: 'AssemblyAI',
+  claude: 'Claude',
   youtube: 'YouTube channel',
 };
 

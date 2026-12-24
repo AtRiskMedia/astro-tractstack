@@ -26,7 +26,9 @@ export const urlParamsStore = atom<Record<string, string | boolean>>({});
 export const canonicalURLStore = atom<string>('');
 export const preferredThemeStore = atom<Theme>('light');
 
-export const hasAssemblyAIStore = atom<boolean>(false);
+// Designs and copy can be written: the site has a Claude or an AssemblyAI key
+// (HAS_LLM). Transcription asks HAS_AAI instead.
+export const hasTextGenerationStore = atom<boolean>(false);
 export const codehookMapStore = atom<string[]>([]);
 
 // The id of the page to make the home page at the next save (it follows a rename).

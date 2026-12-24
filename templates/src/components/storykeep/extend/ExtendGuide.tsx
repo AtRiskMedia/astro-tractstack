@@ -6,6 +6,7 @@ import ChevronRightIcon from '@heroicons/react/24/outline/ChevronRightIcon';
 import CircleStackIcon from '@heroicons/react/24/outline/CircleStackIcon';
 import ClipboardDocumentCheckIcon from '@heroicons/react/24/outline/ClipboardDocumentCheckIcon';
 import ClipboardDocumentIcon from '@heroicons/react/24/outline/ClipboardDocumentIcon';
+import CodeBracketSquareIcon from '@heroicons/react/24/outline/CodeBracketSquareIcon';
 import FolderArrowDownIcon from '@heroicons/react/24/outline/FolderArrowDownIcon';
 import PaintBrushIcon from '@heroicons/react/24/outline/PaintBrushIcon';
 import PuzzlePieceIcon from '@heroicons/react/24/outline/PuzzlePieceIcon';
@@ -14,6 +15,7 @@ import RocketLaunchIcon from '@heroicons/react/24/outline/RocketLaunchIcon';
 import {
   baseBlock,
   buildingBlocks,
+  creativePaneBlock,
   guideIntro,
   publishBlock,
   type GuideBlock,
@@ -30,6 +32,7 @@ const ICONS: Record<GuideBlockId, Icon> = {
   state: CircleStackIcon,
   files: FolderArrowDownIcon,
   customCss: PaintBrushIcon,
+  creativePane: CodeBracketSquareIcon,
   publish: RocketLaunchIcon,
 };
 
@@ -166,6 +169,10 @@ export default function ExtendGuide() {
           {buildingBlocks.map((block) => (
             <GuideCard key={block.id} block={block} />
           ))}
+          <p className="mb-1 text-xs text-black text-opacity-60">
+            Content for a page (not code)
+          </p>
+          <GuideCard block={creativePaneBlock} />
           <p className="mb-1 text-xs text-black text-opacity-60">
             Publish and verify
           </p>

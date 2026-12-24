@@ -11,7 +11,12 @@ import { AiDesignStep, type AiDesignConfig } from './steps/AiDesignStep';
 import { AiRefineDesignStep } from './steps/AiRefineDesignStep';
 import prompts from '@/constants/prompts.json';
 import { parseAiPane } from '@/utils/compositor/aiPaneParser';
-import { callAaiAPI } from '@/utils/compositor/aiGeneration';
+import { generateShell } from '@/utils/compositor/standardGeneration';
+import {
+  ingestWarnings,
+  type IngestReport,
+} from '@/utils/compositor/ingestReport';
+import { PaneWithChanges } from '@/components/edit/pane/PaneWithChanges';
 import type { PaneNode, TemplatePane } from '@/types/compositorTypes';
 
 interface AiRestylePaneModalProps {
@@ -27,6 +32,11 @@ export const AiRestylePaneModal = ({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A generated design with something lost in it, waiting for the user's choice.
+  const [pending, setPending] = useState<{
+    pane: TemplatePane;
+    report: IngestReport;
+  } | null>(null);
   const [additionalNotes, setAdditionalNotes] = useState('');
   const [aiDesignConfig, setAiDesignConfig] = useState<AiDesignConfig>({
     harmony: 'Analogous',
@@ -45,6 +55,7 @@ export const AiRestylePaneModal = ({
     selectionStore.setKey('isAiRestyleModalOpen', false);
     selectionStore.setKey('paneToRestyleId', null);
     setError(null);
+    setPending(null);
     setAdditionalNotes('');
   };
 
@@ -82,26 +93,31 @@ export const AiRestylePaneModal = ({
       const shellPromptKey = promptConfig.prompts.shell as keyof typeof prompts;
       const shellPromptDetails = prompts[shellPromptKey] as any;
 
-      const formattedPrompt = shellPromptDetails.user_template
-        .replace('{{DESIGN_INPUT}}', designInput)
-        .replace('{{COPY_INPUT}}', 'A generic content section')
-        .replace('{{LAYOUT_TYPE}}', 'Text Only');
-
-      const resultStr = await callAaiAPI({
-        prompt: formattedPrompt,
-        context: shellPromptDetails.system || '',
-        expectJson: true,
+      const resultStr = await generateShell({
+        system: shellPromptDetails.system || '',
+        userTemplate: shellPromptDetails.user_template,
+        values: {
+          DESIGN_INPUT: designInput,
+          COPY_INPUT: 'A generic content section',
+          LAYOUT_TYPE: 'Text Only',
+        },
+        grid: isGrid,
         isSandboxMode,
       });
 
-      let dummyCopy: string | string[] = '';
-      if (isGrid) {
-        dummyCopy = ['', ''];
+      const { pane: hydratedTemplate, report } = parseAiPane(
+        resultStr,
+        isGrid ? ['', ''] : '',
+        'Text Only'
+      );
+
+      // Something in the design could not be kept: let the user see it first.
+      if (ingestWarnings(report).length > 0) {
+        setPending({ pane: hydratedTemplate as TemplatePane, report });
+        return;
       }
 
-      const hydratedTemplate = parseAiPane(resultStr, dummyCopy, 'Text Only');
-
-      ctx.applyShellToPane(paneToRestyleId, hydratedTemplate);
+      ctx.applyShellToPane(paneToRestyleId, hydratedTemplate as TemplatePane);
       handleClose();
     } catch (err: any) {
       console.error(err);
@@ -146,8 +162,22 @@ export const AiRestylePaneModal = ({
                   paneToRestyleId ? previews[paneToRestyleId] || '' : ''
                 }
                 initialCss={node?.htmlAst?.css || ''}
+                previous={node?.htmlAst}
               />
             </div>
+          ) : pending ? (
+            <PaneWithChanges
+              report={pending.report}
+              confirmLabel="Apply design"
+              title="The design is ready, with these changes:"
+              onTryAgain={() => setPending(null)}
+              onConfirm={() => {
+                if (paneToRestyleId) {
+                  ctx.applyShellToPane(paneToRestyleId, pending.pane);
+                }
+                handleClose();
+              }}
+            />
           ) : (
             <form className="p-6" onSubmit={(e) => e.preventDefault()}>
               <div className={loading ? 'pointer-events-none opacity-50' : ''}>

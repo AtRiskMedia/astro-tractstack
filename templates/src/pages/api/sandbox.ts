@@ -20,16 +20,15 @@ const jsonError = (status: number, error: string) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-// What is wrong with an AI call's payload, or null. The editor always sends an
-// empty final_model and at most MAX_TOKENS.
+// What is wrong with an AI call's payload, or null. The editor sends a system
+// and a user message, at most MAX_TOKENS, and an optional JSON schema; it never
+// names a model, and the backend would not read one.
 function aiPayloadError(payload: any): string | null {
   if (!payload || typeof payload !== 'object') return 'Invalid payload.';
-  const { prompt, input_text, final_model, max_tokens } = payload;
-  if (typeof prompt !== 'string' || typeof input_text !== 'string') {
+  const { system, user, max_tokens } = payload;
+  if (typeof user !== 'string' || !user) return 'Invalid payload.';
+  if (system !== undefined && typeof system !== 'string') {
     return 'Invalid payload.';
-  }
-  if (final_model !== undefined && final_model !== '') {
-    return 'The sandbox does not accept a model choice.';
   }
   if (
     max_tokens !== undefined &&
@@ -37,9 +36,14 @@ function aiPayloadError(payload: any): string | null {
   ) {
     return `max_tokens may be at most ${MAX_TOKENS}.`;
   }
+  const schemaBytes =
+    payload.schema === undefined
+      ? 0
+      : Buffer.byteLength(JSON.stringify(payload.schema), 'utf-8');
   if (
-    Buffer.byteLength(prompt, 'utf-8') +
-      Buffer.byteLength(input_text, 'utf-8') >
+    Buffer.byteLength(user, 'utf-8') +
+      Buffer.byteLength(system || '', 'utf-8') +
+      schemaBytes >
     MAX_INPUT_BYTES
   ) {
     return 'The request is too large for the sandbox.';
@@ -63,13 +67,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const { action, payload } = body;
 
     // Editor previews: forwarded as they are, answered with the backend's own status,
-    // body and Content-Type (ast-preview answers HTML).
+    // body and Content-Type (ast-preview answers HTML, ast-check JSON).
     const previewPath =
       action === 'preview'
         ? '/api/v1/fragments/preview'
         : action === 'ast-preview'
           ? '/api/v1/fragments/ast-preview'
-          : null;
+          : action === 'ast-check'
+            ? '/api/v1/fragments/ast-check'
+            : null;
     if (previewPath) {
       const previewResponse = await fetch(`${goBackend}${previewPath}`, {
         method: 'POST',
@@ -89,7 +95,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       });
     }
 
-    if (action !== 'aai') {
+    if (action !== 'llm') {
       return jsonError(400, 'Invalid action.');
     }
 
@@ -105,14 +111,20 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
-    const backendResponse = await fetch(`${goBackend}/api/v1/aai/aai`, {
+    const backendResponse = await fetch(`${goBackend}/api/v1/llm/generate`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-Tenant-ID': tenantId,
         Authorization: `Bearer ${sharedSecret}`,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        system: payload.system || '',
+        user: payload.user,
+        max_tokens: payload.max_tokens,
+        schema: payload.schema,
+        schema_name: payload.schema_name,
+      }),
     });
 
     if (!backendResponse.ok) {

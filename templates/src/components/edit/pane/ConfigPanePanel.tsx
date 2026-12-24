@@ -26,6 +26,7 @@ import {
   settingsPanelStore,
   fullContentMapStore,
   brandConfigStore,
+  hasTextGenerationStore,
 } from '@/stores/storykeep';
 import { selectionStore } from '@/stores/selection';
 import { getCtx } from '@/stores/nodes';
@@ -72,6 +73,7 @@ const ConfigPanePanel = ({
     isAiRestyleModalOpen,
     isStoryRewriteModalOpen,
     paneToRewriteId,
+    paneToRestyleId,
   } = useStore(selectionStore);
 
   // A pane of a story that was written from the transcript: the intro, or a
@@ -80,10 +82,12 @@ const ConfigPanePanel = ({
   const storyEntry = storyInstance
     ? storyInstance.record.instances[storyInstance.key]
     : null;
+  // Re-Color and Re-Style open an AI step, so they need a text service.
+  const hasTextGeneration = useStore(hasTextGenerationStore);
   const canRewrite =
     !!storyInstance &&
     !isSandboxMode &&
-    Boolean(brandConfigStore.get()?.HAS_AAI);
+    Boolean(brandConfigStore.get()?.HAS_LLM);
   const sourceChanged = !!useStore(storyChangedPanes)[nodeId];
   // Once per page load: which of the story's panes have a changed source.
   useEffect(() => {
@@ -413,13 +417,15 @@ const ConfigPanePanel = ({
               </button>
             )}
 
-            <button
-              title={isHtmlAstPane ? 'Re-Style' : 'Re-Color'}
-              onClick={handleAiRestyleClick}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 p-1 shadow-sm hover:bg-purple-700"
-            >
-              <SparklesIcon className="h-3.5 w-3.5 text-white" />
-            </button>
+            {hasTextGeneration && (
+              <button
+                title={isHtmlAstPane ? 'Re-Style' : 'Re-Color'}
+                onClick={handleAiRestyleClick}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 p-1 shadow-sm hover:bg-purple-700"
+              >
+                <SparklesIcon className="h-3.5 w-3.5 text-white" />
+              </button>
+            )}
 
             {!isHtmlAstPane && (
               <button
@@ -486,11 +492,12 @@ const ConfigPanePanel = ({
           onClose={() => setIsSaveModalOpen(false)}
         />
       )}
-      {isRestyleModalOpen && <RestylePaneModal />}
+      {/* Every pane has this panel: only the pane being restyled mounts the modal. */}
+      {isRestyleModalOpen && paneToRestyleId === nodeId && <RestylePaneModal />}
       {isStoryRewriteModalOpen && paneToRewriteId === nodeId && (
         <StoryRewriteModal />
       )}
-      {isAiRestyleModalOpen && (
+      {isAiRestyleModalOpen && paneToRestyleId === nodeId && (
         <AiRestylePaneModal isSandboxMode={isSandboxMode} />
       )}
     </div>

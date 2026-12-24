@@ -1,37 +1,99 @@
 import { TractStackAPI } from '@/utils/api';
-import { sandboxTokenStore } from '@/stores/storykeep';
+import { brandConfigStore, sandboxTokenStore } from '@/stores/storykeep';
+import {
+  ingestFaults,
+  type IngestReport,
+} from '@/utils/compositor/ingestReport';
+import {
+  llmKindMessage,
+  parseLLMErrorCode,
+  type LLMErrorKind,
+  type LLMVendor,
+} from '@/utils/compositor/llmErrors';
 
-interface AiGenerationOptions {
-  prompt: string;
-  context: string;
-  expectJson: boolean;
+export interface LLMCallOptions {
+  // The rules and the role. Sent as the system message.
+  system: string;
+  // The request. Sent as the user message.
+  user: string;
   isSandboxMode: boolean;
   maxTokens?: number;
-  temperature?: number;
+  // A JSON schema the reply must match. The reply is then JSON text.
+  schema?: object;
+  schemaName?: string;
 }
 
-export const callAaiAPI = async ({
-  prompt,
-  context,
-  expectJson,
-  isSandboxMode,
-  maxTokens = 5000,
-  temperature = 0.5,
-}: AiGenerationOptions): Promise<string> => {
-  const tenantId =
-    (window as any).TRACTSTACK_CONFIG?.tenantId ||
-    import.meta.env.PUBLIC_TENANTID ||
-    'default';
+export interface LLMReply {
+  text: string;
+  vendor: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  elapsedMs: number;
+}
 
-  const requestBody = {
-    prompt,
-    input_text: context,
-    final_model: '',
-    temperature,
+// A text-generation call that gave no usable reply. Its message is ready to
+// show; kind and vendor say what happened.
+export class LLMCallError extends Error {
+  kind: LLMErrorKind;
+  vendor: LLMVendor;
+  constructor(kind: LLMErrorKind, vendor: LLMVendor) {
+    const hasAssemblyAI = Boolean(brandConfigStore.get()?.HAS_AAI);
+    super(llmKindMessage(kind, vendor, hasAssemblyAI));
+    this.name = 'LLMCallError';
+    this.kind = kind;
+    this.vendor = vendor;
+  }
+}
+
+// Fills {{NAME}} placeholders. Every occurrence of a name is replaced, and the
+// value is inserted as it is: String.replace with a string would read "$&" or
+// "$1" in a user's text as a pattern. A placeholder with no value is left alone.
+export function fillPrompt(
+  template: string,
+  values: Record<string, string>
+): string {
+  return template.replace(/\{\{([A-Z0-9_]+)\}\}/g, (whole, name: string) =>
+    Object.prototype.hasOwnProperty.call(values, name) ? values[name] : whole
+  );
+}
+
+const DEFAULT_MAX_TOKENS = 5000;
+
+const tenantIdOf = () =>
+  (window as any).TRACTSTACK_CONFIG?.tenantId ||
+  import.meta.env.PUBLIC_TENANTID ||
+  'default';
+
+function throwForError(error: string | undefined, fallback: string): never {
+  const parsed = parseLLMErrorCode(error);
+  if (parsed) throw new LLMCallError(parsed.kind, parsed.vendor);
+  throw new Error(error || fallback);
+}
+
+// Sends one system and one user message to the site's text model and returns
+// the finished reply with its vendor, model and token counts. A reply that was
+// cut off or declined never comes back: it throws an LLMCallError.
+export async function callLLMDetailed({
+  system,
+  user,
+  isSandboxMode,
+  maxTokens = DEFAULT_MAX_TOKENS,
+  schema,
+  schemaName,
+}: LLMCallOptions): Promise<LLMReply> {
+  const tenantId = tenantIdOf();
+  const requestBody: Record<string, unknown> = {
+    system,
+    user,
     max_tokens: maxTokens,
   };
+  if (schema) {
+    requestBody.schema = schema;
+    if (schemaName) requestBody.schema_name = schemaName;
+  }
 
-  let resultData: any;
+  let data: any;
 
   if (isSandboxMode) {
     const token = sandboxTokenStore.get();
@@ -43,51 +105,100 @@ export const callAaiAPI = async ({
         'X-Sandbox-Token': token || '',
       },
       credentials: 'include',
-      body: JSON.stringify({ action: 'aai', payload: requestBody }),
+      body: JSON.stringify({ action: 'llm', payload: requestBody }),
     });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Sandbox API failed: ${response.status} ${errorText}`);
-    }
-
-    const json = await response.json();
-    if (!json.success) {
-      throw new Error(json.error || 'Sandbox generation failed');
-    }
-    resultData = json.data;
-  } else {
-    const api = new TractStackAPI(tenantId);
-    const response = await api.post('/api/v1/aai/aai', requestBody);
-
-    if (!response.success) {
-      throw new Error(
-        response.error || 'Generation failed to return valid response.'
+    const json = await response.json().catch(() => null);
+    if (!response.ok || !json?.success) {
+      throwForError(
+        json?.error,
+        `Sandbox generation failed (${response.status})`
       );
     }
-    resultData = response.data;
-  }
-
-  if (!resultData?.response) {
-    throw new Error('Generation failed to return a response object.');
-  }
-
-  const rawResponseData = resultData.response;
-
-  if (expectJson && typeof rawResponseData === 'object') {
-    return JSON.stringify(rawResponseData);
-  }
-
-  if (typeof rawResponseData === 'string') {
-    let responseString = rawResponseData;
-    // Clean up markdown code blocks if present to ensure clean parsing by caller
-    if (responseString.startsWith('```json')) {
-      responseString = responseString.slice(7, -3).trim();
-    } else if (responseString.startsWith('```html')) {
-      responseString = responseString.slice(7, -3).trim();
+    data = json.data;
+  } else {
+    const api = new TractStackAPI(tenantId);
+    const response = await api.post('/api/v1/llm/generate', requestBody);
+    if (!response.success) {
+      throwForError(response.error, 'Generation failed.');
     }
-    return responseString;
+    data = response.data;
   }
 
-  throw new Error('Unexpected response format received from API.');
-};
+  if (typeof data?.response !== 'string' || !data.response) {
+    throw new Error('Generation returned no reply.');
+  }
+
+  return {
+    text: data.response,
+    vendor: data.vendor || '',
+    model: data.model || '',
+    inputTokens: data.usage?.input || 0,
+    outputTokens: data.usage?.output || 0,
+    elapsedMs: data.elapsed_ms || 0,
+  };
+}
+
+// callLLMDetailed, for callers that only want the text.
+export async function callLLM(options: LLMCallOptions): Promise<string> {
+  return (await callLLMDetailed(options)).text;
+}
+
+// What counts against a reply when two drafts are compared: everything that was
+// lost and that the model could have avoided. A link with no destination yet is
+// not one: the site owner sets it.
+export function faultCount(report: IngestReport): number {
+  return report.items
+    .filter(
+      (item) =>
+        !item.repaired &&
+        item.kind !== 'link-unset' &&
+        item.kind !== 'payload-dropped'
+    )
+    .reduce((sum, item) => sum + item.count, 0);
+}
+
+export interface CheckedResult<T> {
+  result: T;
+  report: IngestReport;
+  // How many calls were made: 1, or 2 when a second try ran.
+  calls: number;
+  // What the first draft's report was, when a second try ran.
+  firstReport?: IngestReport;
+}
+
+/**
+ * One generation with at most one second try. `call` makes the request (given
+ * the first draft's faults on the second try) and `ingest` turns the reply into
+ * a result and a report.
+ *
+ * When the first draft has faults the model could have avoided, it is asked
+ * once more with the list of them, and the draft with fewer faults is kept (the
+ * first on a tie). A second try can never make things worse: if it fails for
+ * any reason, the first draft stands. There is never a third call.
+ */
+export async function generateChecked<T>(options: {
+  call: (faults: string[]) => Promise<string>;
+  ingest: (reply: string) => Promise<{ result: T; report: IngestReport }>;
+  // Told when a second try starts: how many faults the first draft had, and
+  // the faults as the model is told them.
+  onSecondTry?: (faultCount: number, faults: string[]) => void;
+  secondTry?: boolean;
+}): Promise<CheckedResult<T>> {
+  const first = await options.ingest(await options.call([]));
+  const firstFaults = faultCount(first.report);
+  const faults = ingestFaults(first.report);
+  if (options.secondTry === false || firstFaults === 0 || faults.length === 0) {
+    return { ...first, calls: 1 };
+  }
+
+  options.onSecondTry?.(firstFaults, faults);
+  try {
+    const second = await options.ingest(await options.call(faults));
+    if (faultCount(second.report) < firstFaults) {
+      return { ...second, calls: 2, firstReport: first.report };
+    }
+  } catch (error) {
+    console.warn('The second try failed; the first draft is kept.', error);
+  }
+  return { ...first, calls: 2, firstReport: first.report };
+}

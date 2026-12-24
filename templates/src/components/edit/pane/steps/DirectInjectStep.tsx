@@ -39,8 +39,8 @@ export const DirectInjectStep = ({
     try {
       const contentPayload =
         layout === 'standard' ? columnContent[0] : columnContent;
-      const finalPane = parseAiPane(shellJson, contentPayload, 'DirectInject');
-      onCreatePane(finalPane);
+      const { pane } = parseAiPane(shellJson, contentPayload, 'DirectInject');
+      onCreatePane(pane);
     } catch (err: any) {
       console.error('Direct Inject Error:', err);
       setError(

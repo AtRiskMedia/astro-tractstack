@@ -7,7 +7,7 @@ import PaintBrushIcon from '@heroicons/react/24/outline/PaintBrushIcon';
 import CodeBracketIcon from '@heroicons/react/24/outline/CodeBracketIcon';
 import { NodesContext, getCtx } from '@/stores/nodes';
 import { cloneDeep } from '@/utils/helpers';
-import { hasAssemblyAIStore } from '@/stores/storykeep';
+import { hasTextGenerationStore } from '@/stores/storykeep';
 import type { DesignLibraryEntry } from '@/types/tractstack';
 import { PaneAddMode, type TemplatePane } from '@/types/compositorTypes';
 import { useStore } from '@nanostores/react';
@@ -54,7 +54,7 @@ const AddPaneNewPanel = ({
   isSandboxMode = false,
 }: AddPaneNewPanelProps) => {
   const ctx = providedCtx || getCtx();
-  const hasAssemblyAI = useStore(hasAssemblyAIStore);
+  const hasTextGeneration = useStore(hasTextGenerationStore);
   const isTemplate = useStore(ctx.isTemplate);
 
   const [step, setStep] = useState<Step>('initial');
@@ -214,7 +214,7 @@ const AddPaneNewPanel = ({
       </button>
     );
 
-    const standardLayoutButton = hasAssemblyAI && (
+    const standardLayoutButton = hasTextGeneration && (
       <button
         key="standard"
         onClick={() => handleInitialChoice('ai', 'standard')}
@@ -233,7 +233,7 @@ const AddPaneNewPanel = ({
       </button>
     );
 
-    const gridLayoutButton = hasAssemblyAI && (
+    const gridLayoutButton = hasTextGeneration && (
       <button
         key="grid"
         onClick={() => handleInitialChoice('ai', 'grid')}
@@ -252,7 +252,7 @@ const AddPaneNewPanel = ({
       </button>
     );
 
-    const creativeDesignButton = hasAssemblyAI && (
+    const creativeDesignButton = hasTextGeneration && (
       <button
         key="creative"
         onClick={() => handleInitialChoice('ai', 'creative')}
@@ -289,12 +289,11 @@ const AddPaneNewPanel = ({
 
     return (
       <div className="space-y-4 p-4">
-        {!hasAssemblyAI && (
+        {!hasTextGeneration && (
           <div className="rounded-lg border-l-4 border-blue-400 bg-blue-50 p-4 shadow-sm">
             <p className="text-sm text-blue-800">
-              Tract Stack uses AssemblyAI to generate designs, describe content,
-              and streamline the management of your site. We strongly recommend
-              enabling these features. See{' '}
+              Tract Stack can design panes and write copy for you. Add a Claude
+              or AssemblyAI key under Advanced settings to turn this on. See{' '}
               <a
                 href="https://freewebpress.org"
                 target="_blank"

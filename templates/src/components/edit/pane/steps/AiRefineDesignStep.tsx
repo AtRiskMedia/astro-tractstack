@@ -4,11 +4,19 @@ import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
 import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import ArrowPathRoundedSquareIcon from '@heroicons/react/24/outline/ArrowPathRoundedSquareIcon';
-import prompts from '@/constants/prompts.json';
-import { htmlToHtmlAst, cleanHtml } from '@/utils/compositor/htmlAst';
-import { callAaiAPI } from '@/utils/compositor/aiGeneration';
-import { sandboxTokenStore } from '@/stores/storykeep';
-import type { TemplatePane } from '@/types/compositorTypes';
+import { cleanHtml, restoreAssetIdentity } from '@/utils/compositor/htmlAst';
+import { callLLM, generateChecked } from '@/utils/compositor/aiGeneration';
+import { buildPrompt, withFaults } from '@/utils/compositor/aiPrompts';
+import {
+  creativeTemplate,
+  ingestRefinedHtml,
+} from '@/utils/compositor/creativeIngest';
+import type { IngestReport } from '@/utils/compositor/ingestReport';
+import { IngestWarnings } from '@/components/edit/pane/IngestWarnings';
+import type {
+  CreativePanePayload,
+  TemplatePane,
+} from '@/types/compositorTypes';
 
 interface AiRefineDesignStepProps {
   onBack: () => void;
@@ -17,6 +25,9 @@ interface AiRefineDesignStepProps {
   isSandboxMode?: boolean;
   initialHtml: string;
   initialCss: string;
+  // The pane as it is now. Each image that keeps its place in the refined pane
+  // keeps the file, artpack image or unsaved upload it had.
+  previous?: CreativePanePayload;
 }
 
 export const AiRefineDesignStep = ({
@@ -26,13 +37,17 @@ export const AiRefineDesignStep = ({
   isSandboxMode = false,
   initialHtml,
   initialCss,
+  previous,
 }: AiRefineDesignStepProps) => {
   const [prompt, setPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  // Set while a second try is running: how many things it is fixing.
+  const [fixing, setFixing] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const [reviewMode, setReviewMode] = useState(false);
   const [previewHtml, setPreviewHtml] = useState<string>('');
+  const [report, setReport] = useState<IngestReport | null>(null);
   const [pendingTemplate, setPendingTemplate] = useState<TemplatePane | null>(
     null
   );
@@ -44,110 +59,49 @@ export const AiRefineDesignStep = ({
     }
 
     setIsGenerating(true);
+    setFixing(0);
     setError(null);
 
     try {
-      const promptConfig = prompts.aiPaneCreativeRefinePrompt;
-      const systemPrompt = promptConfig.system;
-      let userPrompt = promptConfig.user_template;
-
-      userPrompt = userPrompt.replace('{{DESIGN_NOTES}}', prompt);
-      userPrompt = userPrompt.replace('{{CSS_INPUT}}', initialCss);
-      userPrompt = userPrompt.replace('{{HTML_INPUT}}', cleanHtml(initialHtml));
-
-      // 1. Get RAW output from AI
-      const resultHtml = await callAaiAPI({
-        prompt: userPrompt,
-        context: systemPrompt,
-        expectJson: false,
-        isSandboxMode,
-        temperature: 0.5,
-        maxTokens: 8000,
+      const built = buildPrompt('aiPaneCreativeRefinePrompt', {
+        DESIGN_NOTES: prompt,
+        CSS_INPUT: initialCss,
+        HTML_INPUT: cleanHtml(initialHtml),
       });
 
-      // 2. Generate AST immediately
-      const htmlAst = await htmlToHtmlAst(resultHtml, '');
-
-      // 3. Construct the candidate TemplatePane
-      const candidateTemplate: TemplatePane = {
-        id: '',
-        nodeType: 'Pane',
-        parentId: '',
-        title: 'Refined Pane',
-        slug: '',
-        isDecorative: false,
-        htmlAst,
-        markdown: {
-          id: '',
-          nodeType: 'Markdown',
-          parentId: '',
-          type: 'markdown',
-          markdownId: '',
-          defaultClasses: {},
-          parentClasses: [],
-          nodes: [],
+      const { result, report: ingestReport } = await generateChecked({
+        call: (faults) =>
+          callLLM({
+            system: built.system,
+            user: withFaults(built.user, faults),
+            isSandboxMode,
+            maxTokens: 8000,
+          }),
+        ingest: async (reply) => {
+          const ingested = await ingestRefinedHtml(
+            reply,
+            initialCss,
+            'temp-refine-preview'
+          );
+          return { result: ingested, report: ingested.report };
         },
-      };
+        onSecondTry: setFixing,
+      });
 
-      const tenantId =
-        (window as any).TRACTSTACK_CONFIG?.tenantId ||
-        import.meta.env.PUBLIC_TENANTID ||
-        'default';
+      // The model is shown the pane without its upload identities; give each
+      // image that kept its place the identity it had.
+      const htmlAst = restoreAssetIdentity(result.htmlAst, previous);
 
-      const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
-
-      // 4. Send AST to backend to get SAFE/Sanitized HTML for preview
-      // Only the /sandbox editor sets a sandbox token; it has no session, so its
-      // previews go through the sandbox proxy, as callAaiAPI does.
-      const sandboxToken = sandboxTokenStore.get();
-      const previewBody = {
-        id: 'temp-refine-preview',
-        title: 'Refine Preview',
-        tree: htmlAst.tree,
-        simulateFrontend: true,
-      };
-      const response = sandboxToken
-        ? await fetch(`/api/sandbox`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Tenant-ID': tenantId,
-              'X-Sandbox-Token': sandboxToken,
-            },
-            credentials: 'include',
-            body: JSON.stringify({
-              action: 'ast-preview',
-              payload: previewBody,
-            }),
-          })
-        : await fetch(`${goBackend}/api/v1/fragments/ast-preview`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Tenant-ID': tenantId,
-            },
-            credentials: 'include',
-            body: JSON.stringify(previewBody),
-          });
-
-      if (!response.ok) {
-        const text = await response.text();
-        throw new Error(
-          text || `Preview generation failed: ${response.status}`
-        );
-      }
-
-      const safeHtml = await response.text();
-
-      // 5. Store SAFE HTML for display and valid Template for acceptance
-      setPendingTemplate(candidateTemplate);
-      setPreviewHtml(safeHtml);
+      setPendingTemplate(creativeTemplate(htmlAst, 'Refined Pane'));
+      setPreviewHtml(result.previewHtml);
+      setReport(ingestReport);
       setReviewMode(true);
     } catch (err: any) {
       console.error('Refine Generation Error:', err);
       setError(err.message || 'Failed to refine design.');
     } finally {
       setIsGenerating(false);
+      setFixing(0);
     }
   };
 
@@ -162,6 +116,7 @@ export const AiRefineDesignStep = ({
     setReviewMode(false);
     setPendingTemplate(null);
     setPreviewHtml('');
+    setReport(null);
     onBack();
   };
 
@@ -169,6 +124,7 @@ export const AiRefineDesignStep = ({
     setReviewMode(false);
     setPendingTemplate(null);
     setPreviewHtml('');
+    setReport(null);
   };
 
   // The form, the wait and the preview replace one another.
@@ -188,7 +144,9 @@ export const AiRefineDesignStep = ({
             {reviewMode ? 'Compiling Design...' : 'Refining Design...'}
           </p>
           <p className="mt-1 text-sm text-gray-500">
-            AI is refactoring your component.
+            {fixing > 0
+              ? `Fixing ${fixing} ${fixing === 1 ? 'thing' : 'things'} in the first draft.`
+              : 'AI is refactoring your component.'}
           </p>
         </div>
       </div>
@@ -221,6 +179,8 @@ export const AiRefineDesignStep = ({
             <CheckIcon className="h-6 w-6" />
           </button>
         </div>
+
+        <IngestWarnings report={report} className="mb-3 mr-40" />
 
         <style
           dangerouslySetInnerHTML={{

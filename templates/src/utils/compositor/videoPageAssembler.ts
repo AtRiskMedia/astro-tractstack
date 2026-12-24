@@ -174,7 +174,11 @@ export function buildCopyPane(
       `Design "${entry.category} / ${entry.title}" has no single text area to write copy into.`
     );
   }
-  pane.markdown.nodes = parseAiCopyHtml(html, pane.markdown.id);
+  // The entry is the container: the copy brings no classes of its own for
+  // headings and paragraphs, so the design's defaults style them.
+  pane.markdown.nodes = parseAiCopyHtml(html, pane.markdown.id, {
+    container: pane.markdown.defaultClasses || {},
+  }).nodes;
   return pane;
 }
 
