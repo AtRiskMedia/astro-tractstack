@@ -7,11 +7,8 @@ import {
 } from '@/utils/compositor/designLibraryHelper';
 import { parseAiPane, parseAiCopyHtml } from '@/utils/compositor/aiPaneParser';
 import { generateCopy } from '@/utils/compositor/standardGeneration';
-import {
-  ingestWarnings,
-  type IngestReport,
-} from '@/utils/compositor/ingestReport';
-import { PaneWithChanges } from '@/components/edit/pane/PaneWithChanges';
+import { type IngestReport } from '@/utils/compositor/ingestReport';
+import { PaneReview } from '@/components/edit/pane/PaneReview';
 import { CopyInputStep, type CopyMode } from './CopyInputStep';
 import type { DesignLibraryEntry } from '@/types/tractstack';
 import type { TemplatePane } from '@/types/compositorTypes';
@@ -34,7 +31,7 @@ export const AiLibraryCopyStep = ({
   const [isGenerating, setIsGenerating] = useState(false);
   // Set while a second try is running: how many things it is fixing.
   const [fixing, setFixing] = useState(0);
-  // A generated pane with something lost in it, waiting for the user's choice.
+  // A generated pane, shown for review: nothing joins the page until Accept.
   const [pending, setPending] = useState<{
     pane: TemplatePane;
     report: IngestReport;
@@ -112,14 +109,9 @@ export const AiLibraryCopyStep = ({
     }
   }, [selectedPromptId, layoutChoice]);
 
-  // Uses a finished pane at once, or holds it for the user when something in
-  // the reply could not be kept.
+  // Holds a finished pane for review, with what could not be kept of it.
   const finish = (pane: TemplatePane, report: IngestReport) => {
-    if (ingestWarnings(report).length > 0) {
-      setPending({ pane, report });
-    } else {
-      onCreatePane(pane);
-    }
+    setPending({ pane, report });
   };
 
   const handleGenerate = async () => {
@@ -261,10 +253,12 @@ export const AiLibraryCopyStep = ({
 
   if (pending) {
     return (
-      <PaneWithChanges
+      <PaneReview
+        template={pending.pane}
         report={pending.report}
-        onTryAgain={() => setPending(null)}
-        onConfirm={() => onCreatePane(pending.pane)}
+        onCancel={onBack}
+        onBack={() => setPending(null)}
+        onAccept={() => onCreatePane(pending.pane)}
       />
     );
   }

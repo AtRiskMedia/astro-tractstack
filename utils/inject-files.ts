@@ -484,8 +484,8 @@ export async function injectTemplateFiles(
       dest: 'src/components/edit/pane/IngestWarnings.tsx',
     },
     {
-      src: resolve('../templates/src/components/edit/pane/PaneWithChanges.tsx'),
-      dest: 'src/components/edit/pane/PaneWithChanges.tsx',
+      src: resolve('../templates/src/components/edit/pane/PaneReview.tsx'),
+      dest: 'src/components/edit/pane/PaneReview.tsx',
     },
     {
       src: resolve(
@@ -528,12 +528,6 @@ export async function injectTemplateFiles(
         '../templates/src/components/edit/pane/steps/AiDesignStep.tsx'
       ),
       dest: 'src/components/edit/pane/steps/AiDesignStep.tsx',
-    },
-    {
-      src: resolve(
-        '../templates/src/components/edit/pane/steps/DirectInjectStep.tsx'
-      ),
-      dest: 'src/components/edit/pane/steps/DirectInjectStep.tsx',
     },
     {
       src: resolve(

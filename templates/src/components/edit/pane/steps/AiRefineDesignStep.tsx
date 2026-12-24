@@ -1,9 +1,6 @@
 import { useState } from 'react';
 import { useRevealOnChange } from '@/hooks/useRevealOnChange';
 import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
-import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
-import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
-import ArrowPathRoundedSquareIcon from '@heroicons/react/24/outline/ArrowPathRoundedSquareIcon';
 import { cleanHtml, restoreAssetIdentity } from '@/utils/compositor/htmlAst';
 import { callLLM, generateChecked } from '@/utils/compositor/aiGeneration';
 import { buildPrompt, withFaults } from '@/utils/compositor/aiPrompts';
@@ -13,6 +10,7 @@ import {
 } from '@/utils/compositor/creativeIngest';
 import type { IngestReport } from '@/utils/compositor/ingestReport';
 import { IngestWarnings } from '@/components/edit/pane/IngestWarnings';
+import { ReviewActions } from '@/components/edit/pane/PaneReview';
 import type {
   CreativePanePayload,
   TemplatePane,
@@ -156,29 +154,11 @@ export const AiRefineDesignStep = ({
   if (reviewMode && previewHtml) {
     return (
       <div ref={viewRef} className="relative flex h-full flex-col">
-        <div className="absolute right-4 top-4 z-50 flex gap-2">
-          <button
-            onClick={handleCancel}
-            className="rounded-full border border-gray-200 bg-white p-2 text-red-500 shadow-md transition-colors hover:bg-gray-100"
-            title="Cancel"
-          >
-            <XMarkIcon className="h-6 w-6" />
-          </button>
-          <button
-            onClick={handleRedo}
-            className="rounded-full border border-gray-200 bg-white p-2 text-blue-500 shadow-md transition-colors hover:bg-gray-100"
-            title="Redo with same prompt"
-          >
-            <ArrowPathRoundedSquareIcon className="h-6 w-6" />
-          </button>
-          <button
-            onClick={handleAccept}
-            className="rounded-full border border-green-600 bg-green-500 p-2 text-white shadow-md transition-colors hover:bg-green-600"
-            title="Accept"
-          >
-            <CheckIcon className="h-6 w-6" />
-          </button>
-        </div>
+        <ReviewActions
+          onCancel={handleCancel}
+          onBack={handleRedo}
+          onAccept={handleAccept}
+        />
 
         <IngestWarnings report={report} className="mb-3 mr-40" />
 

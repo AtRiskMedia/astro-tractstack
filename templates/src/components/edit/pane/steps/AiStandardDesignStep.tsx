@@ -8,11 +8,8 @@ import {
   generateCopy,
   generateShell,
 } from '@/utils/compositor/standardGeneration';
-import {
-  ingestWarnings,
-  type IngestReport,
-} from '@/utils/compositor/ingestReport';
-import { PaneWithChanges } from '@/components/edit/pane/PaneWithChanges';
+import { type IngestReport } from '@/utils/compositor/ingestReport';
+import { PaneReview } from '@/components/edit/pane/PaneReview';
 import { markdownCopyToHtml } from '@/utils/compositor/markdownCopy';
 import { CopyInputStep, type CopyMode } from './CopyInputStep';
 import { AiDesignStep, type AiDesignConfig } from './AiDesignStep';
@@ -27,7 +24,6 @@ interface AiStandardDesignStepProps {
   onBack: () => void;
   onCreatePane: (template: TemplatePane) => void;
   isSandboxMode?: boolean;
-  onDirectInject: () => void;
 }
 
 export const AiStandardDesignStep = ({
@@ -35,12 +31,11 @@ export const AiStandardDesignStep = ({
   onBack,
   onCreatePane,
   isSandboxMode = false,
-  onDirectInject,
 }: AiStandardDesignStepProps) => {
   const [isGenerating, setIsGenerating] = useState(false);
   // Set while a second try is running: how many things it is fixing.
   const [fixing, setFixing] = useState(0);
-  // A generated pane with something lost in it, waiting for the user's choice.
+  // A generated pane, shown for review: nothing joins the page until Accept.
   const [pending, setPending] = useState<{
     pane: TemplatePane;
     report: IngestReport;
@@ -146,15 +141,10 @@ export const AiStandardDesignStep = ({
     }
   }, [selectedPromptId, layoutChoice]);
 
-  // Uses a finished pane at once, or holds it for the user when something in
-  // the reply could not be kept.
+  // Holds a finished pane for review, with what could not be kept of it.
   const finish = (shellResult: string, copy: string | string[]) => {
     const { pane, report } = parseAiPane(shellResult, copy, 'Text Only');
-    if (ingestWarnings(report).length > 0) {
-      setPending({ pane: pane as TemplatePane, report });
-    } else {
-      onCreatePane(pane as TemplatePane);
-    }
+    setPending({ pane: pane as TemplatePane, report });
   };
 
   const handleGenerate = useCallback(async () => {
@@ -331,10 +321,12 @@ export const AiStandardDesignStep = ({
 
   if (pending) {
     return (
-      <PaneWithChanges
+      <PaneReview
+        template={pending.pane}
         report={pending.report}
-        onTryAgain={() => setPending(null)}
-        onConfirm={() => onCreatePane(pending.pane)}
+        onCancel={onBack}
+        onBack={() => setPending(null)}
+        onAccept={() => onCreatePane(pending.pane)}
       />
     );
   }
@@ -370,7 +362,6 @@ export const AiStandardDesignStep = ({
         isAiStyling={isAiStyling}
         onIsAiStylingChange={setIsAiStyling}
         showStyleToggle={true}
-        onDirectInject={onDirectInject}
         masterShellSystem={masterShellSystem}
         setMasterShellSystem={setMasterShellSystem}
         masterShellUser={masterShellUser}

@@ -120,7 +120,7 @@ export async function ingestCreativeHtml(
 // A refined section comes back as HTML, with one <style> block before it when
 // the section has CSS that classes cannot say (an animation's keyframes, a
 // selector that reaches another element). The block is the pane's own CSS, the
-// same thing Direct Inject takes in its second box.
+// same thing Paste HTML takes in its second box.
 export function splitReplyCss(reply: string): { html: string; css: string } {
   const blocks: string[] = [];
   const html = reply.replace(

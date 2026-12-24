@@ -5,6 +5,7 @@ import SquaresPlusIcon from '@heroicons/react/24/outline/SquaresPlusIcon';
 import DocumentIcon from '@heroicons/react/24/outline/DocumentIcon';
 import PaintBrushIcon from '@heroicons/react/24/outline/PaintBrushIcon';
 import CodeBracketIcon from '@heroicons/react/24/outline/CodeBracketIcon';
+import CodeBracketSquareIcon from '@heroicons/react/24/outline/CodeBracketSquareIcon';
 import { NodesContext, getCtx } from '@/stores/nodes';
 import { cloneDeep } from '@/utils/helpers';
 import { hasTextGenerationStore } from '@/stores/storykeep';
@@ -16,7 +17,6 @@ import { AiCreativeDesignStep } from './steps/AiCreativeDesignStep';
 import { AiStandardDesignStep } from './steps/AiStandardDesignStep';
 import { AiLibraryCopyStep } from './steps/AiLibraryCopyStep';
 import { convertStorageToLiveTemplate } from '@/utils/compositor/designLibraryHelper';
-import { DirectInjectStep } from './steps/DirectInjectStep';
 import { CreativeInjectStep } from './steps/CreativeInjectStep';
 import type { StoryFragmentNode } from '@/types/compositorTypes';
 import { useRevealOnChange } from '@/hooks/useRevealOnChange';
@@ -28,7 +28,6 @@ type Step =
   | 'library-copy'
   | 'error'
   | 'creativeInject'
-  | 'directInject'
   | 'ai-creative';
 
 type InitialChoice = 'library' | 'ai' | 'blank';
@@ -92,7 +91,6 @@ const AddPaneNewPanel = ({
     } else if (
       step === 'designLibrary' ||
       step === 'error' ||
-      step === 'directInject' ||
       step === 'creativeInject'
     ) {
       setStep('initial');
@@ -214,6 +212,24 @@ const AddPaneNewPanel = ({
       </button>
     );
 
+    // Pasting a section needs no text service: it is offered with or without a key.
+    const pasteHtmlButton = (
+      <button
+        key="paste-html"
+        onClick={() => setStep('creativeInject')}
+        className="group relative flex flex-col items-center justify-center rounded-xl border-2 border-gray-200 bg-white p-6 transition-all duration-200 hover:border-cyan-500 hover:shadow-md"
+      >
+        <div className="mb-3 rounded-full bg-cyan-50 p-3 text-cyan-600 hover:bg-cyan-100 hover:text-cyan-700">
+          <CodeBracketSquareIcon className="h-8 w-8" />
+        </div>
+        <h4 className="text-base font-bold text-gray-800">Paste HTML</h4>
+        <p className="mt-1 text-center text-xs text-gray-500">
+          Bring a section of your own: HTML with Tailwind classes, and CSS if it
+          needs any.
+        </p>
+      </button>
+    );
+
     const standardLayoutButton = hasTextGeneration && (
       <button
         key="standard"
@@ -277,6 +293,7 @@ const AddPaneNewPanel = ({
           gridLayoutButton,
           designLibraryButton,
           standardLayoutButton,
+          pasteHtmlButton,
           codeHookButton,
         ]
       : [
@@ -284,6 +301,7 @@ const AddPaneNewPanel = ({
           designLibraryButton,
           creativeDesignButton,
           gridLayoutButton,
+          pasteHtmlButton,
           codeHookButton,
         ];
 
@@ -360,7 +378,6 @@ const AddPaneNewPanel = ({
             onBack={handleBack}
             onCreatePane={handleApplyTemplate}
             isSandboxMode={isSandboxMode}
-            onDirectInject={() => setStep('directInject')}
           />
         );
       case 'designLibrary':
@@ -382,20 +399,11 @@ const AddPaneNewPanel = ({
             onCreatePane={handleApplyTemplate}
           />
         );
-      case 'directInject':
-        return (
-          <DirectInjectStep
-            onBack={handleBack}
-            onCreatePane={handleApplyTemplate}
-            layout={layoutChoice === 'grid' ? 'grid' : 'standard'}
-          />
-        );
       case 'ai-creative':
         return (
           <AiCreativeDesignStep
             onBack={handleBack}
             onSuccess={() => setParentMode(PaneAddMode.DEFAULT, true)}
-            onDirectInject={() => setStep('creativeInject')}
             onCreatePane={handleApplyTemplate}
             isSandboxMode={isSandboxMode}
           />

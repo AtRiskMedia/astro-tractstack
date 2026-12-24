@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-#### [Unreleased]
+#### [2.15.0] - 2026-12-24
 
 ### Added
 
@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - creative ingest puts right two more things with nothing lost on screen: text outside a heading, paragraph or list item is put into a paragraph (a `p` with the class `inline` where it shares a line), so the editor can reach it; a paragraph that holds a link, button or image becomes a div with its words in inline paragraphs beside the link, so the link can be set. A link inside a heading or list item is still reported
 - a creative pane keeps an inline `svg` icon made of `path` elements: the tree stores `viewBox`, `xmlns` and `preserveAspectRatio` on the svg and `d` and `fill` on a path (what the page's sanitizer keeps), and stroke attributes become classes. It was stored without its drawing before
 - Re-Style keeps a creative pane's own CSS: what Tailwind classes cannot express (keyframes, a pseudo-element, a selector that reaches another element) comes back in a style block and is stored as the pane's CSS, and the pane's CSS before and after is compared (`cssCarry.ts`): an animation, pseudo-element, condition or reaching rule that went missing gets the second try and is listed if still missing. It was dropped before
+- every generated result is reviewed before it is used, in one way: Standard Layout, Two-Column Grid, Design Library copy, Creative Design, Re-Style and Re-Color each show the result with Cancel, Back to the prompt (the form, with what was entered) and Accept (`PaneReview.tsx`). A standard pane is shown as a picture; Re-Color shows the pane's own copy in the new design and changes nothing until Apply design. Before, only creative panes were reviewed and a standard pane was inserted at once
+- Paste HTML is a card of its own under Design New, offered with or without a key. It was a small link at the foot of Creative Design, so a site with no key could not reach it
 - a design whose default text colour is plainly hard to read against what is behind it (a contrast under 3 to 1) is reported and gets the second try
 - the AssemblyAI gateway is asked for `claude-sonnet-5-5` at low reasoning effort (it was `claude-sonnet-4-6`); needs the matching tractstack-go
 - the prompt rules say what to do when a brief asks for what a pane cannot hold (the nearest thing that works, never an imitation such as a form drawn from paragraphs, never a word to the visitor about the limit), and that a `tel:` link is not served
@@ -38,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the pane CSS compile behind `POST /api/css` is a function of its own (`utils/creativeCss.ts`), unchanged in what it does
 
 Needs the matching tractstack-go, which has the new routes, the Claude key and the vendor choice.
+
+### Removed
+
+- the Shell JSON direct inject in the Standard Layout and Two-Column forms (`DirectInjectStep.tsx`): it took a model's raw design JSON, showed no warnings, and is not needed now that every generation is checked and reviewed
 
 ### Fixed
 
