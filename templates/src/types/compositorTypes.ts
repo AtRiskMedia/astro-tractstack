@@ -36,7 +36,6 @@ export enum PaneAddMode {
   BREAK = 'BREAK',
   REUSE = 'REUSE',
   CODEHOOK = 'CODEHOOK',
-  PASTE = 'PASTE',
 }
 
 export enum PaneConfigMode {

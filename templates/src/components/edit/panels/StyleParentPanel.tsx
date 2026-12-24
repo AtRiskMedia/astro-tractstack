@@ -7,7 +7,7 @@ import ArrowUturnLeftIcon from '@heroicons/react/24/outline/ArrowUturnLeftIcon';
 import ChevronLeftIcon from '@heroicons/react/24/outline/ChevronLeftIcon';
 import ChevronRightIcon from '@heroicons/react/24/outline/ChevronRightIcon';
 import { selectionStore } from '@/stores/selection';
-import { settingsPanelStore } from '@/stores/storykeep';
+import { hasTextGenerationStore, settingsPanelStore } from '@/stores/storykeep';
 import { getCtx } from '@/stores/nodes';
 import {
   isMarkdownPaneFragmentNode,
@@ -62,6 +62,8 @@ const StyleParentPanel = ({
   const activeLayer = layer || 1;
   const ctx = getCtx();
   const { isAiRestyleModalOpen } = useStore(selectionStore);
+  // Re-Color opens an AI step, so it needs a text service.
+  const hasTextGeneration = useStore(hasTextGenerationStore);
 
   // 1. Build the list of available targets (Outer Container + Columns)
   const styleTargets = useMemo(() => {
@@ -501,19 +503,21 @@ const StyleParentPanel = ({
             })}
           </div>
         </div>
-        <div className="space-y-3 border-t border-gray-200 pt-4">
-          <button
-            onClick={() => {
-              ctx.toolModeValStore.set({ value: 'text' });
-              selectionStore.setKey('paneToRestyleId', paneNode.id);
-              selectionStore.setKey('isAiRestyleModalOpen', true);
-            }}
-            className="flex w-full items-center justify-center gap-2 rounded bg-purple-600 px-4 py-2 text-sm font-bold text-white hover:bg-purple-700"
-          >
-            <SparklesIcon className="h-5 w-5" />
-            Re-Color this Pane
-          </button>
-        </div>
+        {hasTextGeneration && (
+          <div className="space-y-3 border-t border-gray-200 pt-4">
+            <button
+              onClick={() => {
+                ctx.toolModeValStore.set({ value: 'text' });
+                selectionStore.setKey('paneToRestyleId', paneNode.id);
+                selectionStore.setKey('isAiRestyleModalOpen', true);
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded bg-purple-600 px-4 py-2 text-sm font-bold text-white hover:bg-purple-700"
+            >
+              <SparklesIcon className="h-5 w-5" />
+              Re-Color this Pane
+            </button>
+          </div>
+        )}
       </div>
     );
   };

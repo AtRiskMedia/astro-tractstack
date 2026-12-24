@@ -11,7 +11,6 @@ import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import PaintBrushIcon from '@heroicons/react/24/outline/PaintBrushIcon';
 import ArchiveBoxArrowDownIcon from '@heroicons/react/24/outline/ArchiveBoxArrowDownIcon';
 import ArrowPathRoundedSquareIcon from '@heroicons/react/24/outline/ArrowPathRoundedSquareIcon';
-import ArrowDownTrayIcon from '@heroicons/react/24/outline/ArrowDownTrayIcon';
 import SparklesIcon from '@heroicons/react/24/solid/SparklesIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import ArrowUpIcon from '@heroicons/react/24/outline/ArrowUpIcon';
@@ -26,10 +25,10 @@ import {
   settingsPanelStore,
   fullContentMapStore,
   brandConfigStore,
+  hasTextGenerationStore,
 } from '@/stores/storykeep';
 import { selectionStore } from '@/stores/selection';
 import { getCtx } from '@/stores/nodes';
-import { copyPaneToClipboard } from '@/utils/compositor/designLibraryHelper';
 import { revealAfterRender } from '@/utils/compositor/domHelpers';
 import { SaveToLibraryModal } from '@/components/edit/state/SaveToLibraryModal';
 import { RestylePaneModal } from '@/components/edit/pane/RestylePaneModal';
@@ -72,6 +71,7 @@ const ConfigPanePanel = ({
     isAiRestyleModalOpen,
     isStoryRewriteModalOpen,
     paneToRewriteId,
+    paneToRestyleId,
   } = useStore(selectionStore);
 
   // A pane of a story that was written from the transcript: the intro, or a
@@ -80,10 +80,12 @@ const ConfigPanePanel = ({
   const storyEntry = storyInstance
     ? storyInstance.record.instances[storyInstance.key]
     : null;
+  // Re-Color and Re-Style open an AI step, so they need a text service.
+  const hasTextGeneration = useStore(hasTextGenerationStore);
   const canRewrite =
     !!storyInstance &&
     !isSandboxMode &&
-    Boolean(brandConfigStore.get()?.HAS_AAI);
+    Boolean(brandConfigStore.get()?.HAS_LLM);
   const sourceChanged = !!useStore(storyChangedPanes)[nodeId];
   // Once per page load: which of the story's panes have a changed source.
   useEffect(() => {
@@ -128,7 +130,6 @@ const ConfigPanePanel = ({
   );
 
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
-  const [wasCopied, setWasCopied] = useState(false);
 
   useEffect(() => {
     if (isActiveMode && activePaneMode.mode) {
@@ -214,15 +215,6 @@ const ConfigPanePanel = ({
   const handleSaveClick = (e: MouseEvent) => {
     e.stopPropagation();
     setIsSaveModalOpen(true);
-  };
-
-  const handleCopyToClipboard = async (e: MouseEvent) => {
-    e.stopPropagation();
-    const success = await copyPaneToClipboard(nodeId);
-    if (success) {
-      setWasCopied(true);
-      setTimeout(() => setWasCopied(false), 2000);
-    }
   };
 
   // Delete & Reorder Handlers
@@ -413,13 +405,15 @@ const ConfigPanePanel = ({
               </button>
             )}
 
-            <button
-              title={isHtmlAstPane ? 'Re-Style' : 'Re-Color'}
-              onClick={handleAiRestyleClick}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 p-1 shadow-sm hover:bg-purple-700"
-            >
-              <SparklesIcon className="h-3.5 w-3.5 text-white" />
-            </button>
+            {hasTextGeneration && (
+              <button
+                title={isHtmlAstPane ? 'Re-Style' : 'Re-Color'}
+                onClick={handleAiRestyleClick}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 p-1 shadow-sm hover:bg-purple-700"
+              >
+                <SparklesIcon className="h-3.5 w-3.5 text-white" />
+              </button>
+            )}
 
             {!isHtmlAstPane && (
               <button
@@ -460,21 +454,6 @@ const ConfigPanePanel = ({
                 </button>
               </>
             )}
-            {import.meta.env.DEV && !isHtmlAstPane && (
-              <button
-                title="Copy Pane Design to Clipboard"
-                onClick={handleCopyToClipboard}
-                className={`flex h-7 w-7 items-center justify-center rounded-full p-1 shadow-sm transition-colors ${
-                  wasCopied ? 'bg-green-500' : 'bg-gray-600 hover:bg-gray-700'
-                }`}
-              >
-                {wasCopied ? (
-                  <CheckIcon className="h-4 w-4 text-white" />
-                ) : (
-                  <ArrowDownTrayIcon className="h-4 w-4 text-white" />
-                )}
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -486,11 +465,12 @@ const ConfigPanePanel = ({
           onClose={() => setIsSaveModalOpen(false)}
         />
       )}
-      {isRestyleModalOpen && <RestylePaneModal />}
+      {/* Every pane has this panel: only the pane being restyled mounts the modal. */}
+      {isRestyleModalOpen && paneToRestyleId === nodeId && <RestylePaneModal />}
       {isStoryRewriteModalOpen && paneToRewriteId === nodeId && (
         <StoryRewriteModal />
       )}
-      {isAiRestyleModalOpen && (
+      {isAiRestyleModalOpen && paneToRestyleId === nodeId && (
         <AiRestylePaneModal isSandboxMode={isSandboxMode} />
       )}
     </div>

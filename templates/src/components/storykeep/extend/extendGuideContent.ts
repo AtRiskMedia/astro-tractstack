@@ -1,4 +1,5 @@
 import { featureCodeHooks } from '@/constants/codehooks';
+import prompts from '@/constants/prompts.json';
 
 export type GuideBlockId =
   | 'base'
@@ -8,6 +9,7 @@ export type GuideBlockId =
   | 'state'
   | 'files'
   | 'customCss'
+  | 'creativePane'
   | 'publish';
 
 export interface GuideBlock {
@@ -18,7 +20,7 @@ export interface GuideBlock {
 }
 
 export const guideIntro: string[] = [
-  'A TractStack site is extended through six building blocks: a codehook (pane), a collection route (pages), the custom header, state in the header, custom files at /custom/, and custom.css. Nothing else is extensible.',
+  'A TractStack site is extended through six building blocks: a codehook (pane), a collection route (pages), the custom header, state in the header, custom files at /custom/, and custom.css. Nothing else is extensible. One more block below covers HTML for a creative pane, which is content pasted into a page, not code.',
   'Each block below carries the TractStack contract as agent context. Load the base context into your agent once per session, then the block you are building, then describe what you want. The agent writes code that fits; you paste it here.',
 ];
 
@@ -54,9 +56,10 @@ You may import from @/lib, @/utils, @/stores, @/types and @/components; you may 
 Codehook ids and route names: /^[a-z][a-z0-9-]{1,62}$/ (lowercase, starts with a letter, 2–63 chars).
 
 ## Styling rule
-Always adhere to TractStack Tailwind restrictions; only when that is not enough, add custom classes in custom.css.
+Always adhere to TractStack Tailwind restrictions; only when that is not enough, add custom classes in custom.css. The restrictions for code are these three:
 - Tailwind classes must appear as complete literal strings. No string-built classes (\`bg-\${color}\`).
-- Breakpoints are xs (0), md (801px), xl (1367px). There is no sm, lg or 2xl.
+- Breakpoints are xs (0), md (801px), xl (1367px). There is no sm, lg or 2xl: a class with one of those prefixes produces no CSS.
+- Any other Tailwind class may be used in code, arbitrary values included (text-[2.5rem]). The narrower class list that TractStack's own panes are limited to applies to panes made in the editor, not to your code.
 - The build does not scan your files. A Tailwind class not already used on the site is only generated after a rebuild and then a Storykeep page save. Say so when you introduce one.
 - custom.css holds what Tailwind cannot do (keyframes, complex selectors, third-party widget overrides). Keep the existing :root brand variables and @font-face rules intact.
 
@@ -86,6 +89,7 @@ The server-side fetch sends no visitor cookies, so a blade cannot read the visit
 
 ## Rendering
 - Output HTML for the pane only — no <html>, <head>, Layout or global styles.
+- Start headings at <h2>. The page's header already renders the page title as the one <h1>.
 - Kind "astro" renders static Astro. Kind "astro+jsx" mounts a React island from src/custom with client:visible, or with client:load when it must run before it is seen (for example one that keeps asking the server). The component must render on the server: read window, document and localStorage only in an effect or a handler, so the pane's content is in the page from the start and nothing jumps when its script loads.
 - Pane visibility follows the pane's belief rules: a codehook pane stays hidden until its belief conditions show it.
 
@@ -113,6 +117,7 @@ A collection route serves /<route>/<slug> for every resource whose category is <
 - Find the current resource yourself: resources.find(r => r.slug === slug). Render a not-found state or return a 404 Response when it is missing.
 - Wrap the view in Layout from '@/layouts/Layout.astro' (required prop: title).
 - Layout provides custom.css, the Tailwind bundle, the header widget, the header, the footer and session wiring.
+- The header that Layout renders shows the title prop as the page's one <h1>. Start the view's own headings at <h2>.
 - Pass menu, ogImage, brandConfig, sessionId and storyfragmentId when you have them.
 - One URL segment after the route only (/<route>/<slug>).
 
@@ -181,6 +186,39 @@ The site stylesheet: config/<tenant>/media/css/custom.css, served at /media/css/
 - Keep the existing :root brand variables (--brand-1 … --brand-8, --font-main, --font-action, --scale) and @font-face rules. Brand color changes in Storykeep rewrite those variables.
 - Prefix your classes to avoid collisions (e.g. .x-…).
 - Return the complete file, existing content included.
+`;
+
+const creativeRules = (prompts as { rules: { creative: string } }).rules
+  .creative;
+
+const creativePane = `# Creative pane HTML
+
+You are writing one section of a web page as HTML (and optionally CSS) for a TractStack "creative pane". The site owner pastes your output into Storykeep: Add pane → Paste HTML. This is content, not code: no Astro, no JavaScript, no files, no rebuild.
+
+## What happens to your HTML
+- It is stored as a tree, and served through a sanitizer on every request. An element or attribute the sanitizer does not allow is removed from the live page without an error.
+- Its Tailwind classes are compiled for this pane alone, so a class the site has never used works at once. That is different from code in src/custom, which needs a rebuild.
+- Afterwards it is edited in Storykeep, where only some things can be reached: text inside headings, paragraphs and list items can be retyped; a link, button or image that sits beside them (not inside them) can be given its destination or its picture. Nothing can be added, removed or moved: a structural change means pasting the section again.
+- When it is pasted, Storykeep lists what will be lost or out of the editor's reach. An empty list is the goal.
+
+${creativeRules}
+
+## Custom CSS (optional)
+Give CSS only for what Tailwind cannot express: keyframes, complex selectors. Use your own class names in it; they are stored with the pane and apply to this pane's HTML.
+
+## Output contract
+1. The HTML of the section: one root element, nothing before or after it.
+2. If custom CSS is needed, a second block headed "Custom CSS" holding the CSS only.
+No explanations, no <html>, <head>, <body>, <script> or <style> tags.
+
+## Symptoms
+- An element is missing on the live page → it cannot be kept: a form, input, video, iframe or picture, or a shape inside an svg other than path (circle, rect, line, g).
+- An svg icon is there but not as drawn → only viewBox on the svg and d and fill on a path are kept. Storykeep turns stroke attributes into classes when the HTML is pasted; anything else about the icon is dropped.
+- A wrapper lost its background or spacing → it was a header, nav, main or footer. Storykeep turns these into div when pasted; write div or section yourself.
+- Text cannot be clicked into in the editor → it is not inside a heading, a p or an li. Storykeep puts such text into a p when the HTML is pasted (a p with the class inline where it shares a line); write the p yourself.
+- A link or button cannot be given a destination → it sits inside a heading or an li. Put it beside them. Inside a p, Storykeep makes the p a div when pasted and puts its words into inline paragraphs beside the link.
+- A style does nothing → it uses sm:, lg: or 2xl:. Only md: and xl: exist.
+- A second page title appears → an h1 was used. Storykeep turns it into h2 when pasted; start at h2.
 `;
 
 const publish = `# Publish and verify
@@ -272,6 +310,18 @@ export const buildingBlocks: GuideBlock[] = [
     context: customCss,
   },
 ];
+
+// HTML for a creative pane is content an agent can write, but it is not one of
+// the six building blocks: it is pasted into a page, not built into the site.
+export const creativePaneBlock: GuideBlock = {
+  id: 'creativePane',
+  title: 'Creative pane HTML',
+  summary: [
+    'HTML and CSS an agent writes for one section of a page, pasted through Add pane → Paste HTML.',
+    'Content, not code. Live when the page is saved; no rebuild.',
+  ],
+  context: creativePane,
+};
 
 export const publishBlock: GuideBlock = {
   id: 'publish',

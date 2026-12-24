@@ -10,6 +10,9 @@ import type {
   RecipeSection,
   RecipeValidation,
 } from '@/types/pageRecipe';
+import { llmErrorMessage } from '@/utils/compositor/llmErrors';
+import { parseAiCopyHtml } from '@/utils/compositor/aiPaneParser';
+import { ingestWarnings } from '@/utils/compositor/ingestReport';
 
 const getApi = () => {
   return new TractStackAPI(
@@ -108,7 +111,7 @@ export const recipeHelpers = {
       { section, llm: llm || {}, values, shellJson }
     );
     if (!response.success || !response.data) {
-      throw new Error(response.error || 'Test-run failed');
+      throw new Error(llmErrorMessage(response.error) || 'Test-run failed');
     }
     return response.data;
   },
@@ -123,11 +126,18 @@ export const recipeHelpers = {
       request
     );
     if (!response.success || !response.data) {
-      throw new Error(response.error || 'Generation failed');
+      throw new Error(llmErrorMessage(response.error) || 'Generation failed');
     }
+    const html = response.data.html || '';
+    // What the parser will not keep from this copy, said beside the backend's
+    // own warnings. A recipe's design is the container, so the copy is read the
+    // way buildCopyPane reads it.
+    const lost = ingestWarnings(
+      parseAiCopyHtml(html, 'recipe-check', { container: {} }).report
+    ).map((message) => ({ field: 'copy', message }));
     return {
-      html: response.data.html || '',
-      warnings: response.data.warnings || [],
+      html,
+      warnings: [...(response.data.warnings || []), ...lost],
       requestId: response.data.requestId || '',
       inputHash: response.data.inputHash || '',
     };

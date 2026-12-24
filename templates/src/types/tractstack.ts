@@ -199,7 +199,10 @@ export interface BrandConfig {
   GTAG?: string;
   KNOWN_RESOURCES?: KnownResourcesConfig;
   DESIGN_LIBRARY?: DesignLibraryConfig;
+  // The AssemblyAI key is set. Transcription needs it.
   HAS_AAI?: boolean;
+  // Designs and copy can be written: a Claude or an AssemblyAI key is set.
+  HAS_LLM?: boolean;
   HAS_SHOPIFY?: boolean;
   HAS_BUNNY?: boolean;
   HAS_YOUTUBE?: boolean;
@@ -258,6 +261,7 @@ export interface BrandConfigState {
   knownResources: KnownResourcesConfig;
   designLibrary?: DesignLibraryConfig;
   hasAAI: boolean;
+  hasLLM: boolean;
   hasShopify: boolean;
   showShopifyHelper: boolean;
   hasResend: boolean;
@@ -308,6 +312,9 @@ export interface AdvancedConfigStatus {
   tursoConfigured: boolean;
   tursoTokenSet: boolean;
   aaiAPIKeySet: boolean;
+  claudeAPIKeySet?: boolean;
+  // The service that writes designs and copy: 'claude', 'aai' or ''.
+  textVendor?: string;
   tursoEnabled: boolean;
   shopifyStorefrontTokenSet: boolean;
   shopifyAdminApiKeySet: boolean;
@@ -353,6 +360,7 @@ export interface YouTubeChannelStatus {
 
 export interface AdvancedConfigState {
   aaiApiKey: string;
+  claudeApiKey: string;
   shopifyStorefrontToken: string;
   shopifyAdminApiKey: string;
   shopifyApiSecret: string;
@@ -375,6 +383,9 @@ export interface AdvancedConfigState {
 
 export interface AdvancedConfigUpdateRequest {
   AAI_API_KEY?: string;
+  CLAUDE_API_KEY?: string;
+  // Clears the stored Claude key; an empty CLAUDE_API_KEY keeps it.
+  REMOVE_CLAUDE_API_KEY?: boolean;
   HOME_SLUG?: string;
   TRACTSTACK_HOME_SLUG?: string;
   SHOPIFY_STOREFRONT_TOKEN?: string;

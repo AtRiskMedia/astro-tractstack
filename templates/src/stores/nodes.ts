@@ -58,7 +58,6 @@ import type {
   MarkdownPaneFragmentNode,
   MenuNode,
   NodeType,
-  PaneFragmentNode,
   BgImageNode,
   PaneNode,
   StoryFragmentNode,
@@ -93,7 +92,6 @@ export type PaneSnapshot = {
 const blockedClickNodes = new Set<string>(['em', 'strong', 'span']);
 export const ROOT_NODE_NAME = 'root';
 export const UNDO_REDO_HISTORY_CAPACITY = 500;
-const VERBOSE = false;
 
 function strippedStyles(obj: Record<string, string[]>) {
   return Object.fromEntries(

@@ -8,7 +8,7 @@ import { useStore } from '@nanostores/react';
 import {
   viewportKeyStore,
   fullContentMapStore,
-  hasAssemblyAIStore,
+  hasTextGenerationStore,
   urlParamsStore,
   canonicalURLStore,
   preferredThemeStore,
@@ -317,7 +317,7 @@ export const Compositor = (props: CompositorProps) => {
 
   useEffect(() => {
     fullContentMapStore.set(props.fullContentMap);
-    hasAssemblyAIStore.set(props.config?.HAS_AAI || false);
+    hasTextGenerationStore.set(props.config?.HAS_LLM || false);
     urlParamsStore.set(props.urlParams);
     canonicalURLStore.set(props.fullCanonicalURL);
     preferredThemeStore.set(props.config.THEME as Theme);

@@ -1,9 +1,5 @@
 import { tailwindClasses, tailwindCoreLayoutClasses } from './tailwindClasses';
-import type {
-  TupleValue,
-  ViewportKey,
-  DefaultClassValue,
-} from '@/types/compositorTypes';
+import type { TupleValue, ViewportKey } from '@/types/compositorTypes';
 
 const tailwindModifier = ['', 'md:', 'xl:'];
 const tailwindCoreModifier = ['', 'md:', 'xl:'];

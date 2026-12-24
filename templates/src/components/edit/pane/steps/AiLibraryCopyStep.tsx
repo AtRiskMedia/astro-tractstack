@@ -6,7 +6,9 @@ import {
   convertTemplateToAIShell,
 } from '@/utils/compositor/designLibraryHelper';
 import { parseAiPane, parseAiCopyHtml } from '@/utils/compositor/aiPaneParser';
-import { callAaiAPI } from '@/utils/compositor/aiGeneration';
+import { generateCopy } from '@/utils/compositor/standardGeneration';
+import { type IngestReport } from '@/utils/compositor/ingestReport';
+import { PaneReview } from '@/components/edit/pane/PaneReview';
 import { CopyInputStep, type CopyMode } from './CopyInputStep';
 import type { DesignLibraryEntry } from '@/types/tractstack';
 import type { TemplatePane } from '@/types/compositorTypes';
@@ -27,6 +29,13 @@ export const AiLibraryCopyStep = ({
   isSandboxMode = false,
 }: AiLibraryCopyStepProps) => {
   const [isGenerating, setIsGenerating] = useState(false);
+  // Set while a second try is running: how many things it is fixing.
+  const [fixing, setFixing] = useState(0);
+  // A generated pane, shown for review: nothing joins the page until Accept.
+  const [pending, setPending] = useState<{
+    pane: TemplatePane;
+    report: IngestReport;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [copyMode, setCopyMode] = useState<CopyMode>(
@@ -100,8 +109,14 @@ export const AiLibraryCopyStep = ({
     }
   }, [selectedPromptId, layoutChoice]);
 
+  // Holds a finished pane for review, with what could not be kept of it.
+  const finish = (pane: TemplatePane, report: IngestReport) => {
+    setPending({ pane, report });
+  };
+
   const handleGenerate = async () => {
     setError(null);
+    setFixing(0);
     setIsGenerating(true);
 
     try {
@@ -118,9 +133,25 @@ export const AiLibraryCopyStep = ({
       );
       if (!activeConfig) throw new Error('Selected prompt type not found.');
 
-      const injectTopic = (text: string) => {
-        return text.replace('{{TOPIC}}', topic.trim());
-      };
+      const injectTopic = (text: string) =>
+        text.split('{{TOPIC}}').join(topic.trim());
+
+      // The design is the container: the model writes copy, and the rules it
+      // is given (and the parser) keep classes off headings, paragraphs and lists.
+      // Library copy has prompts of its own, whose examples carry no such class.
+      const copyPromptDetails = (prompts as any)[
+        isGrid ? 'aiPaneLibraryCopyPrompt_2cols' : 'aiPaneLibraryCopyPrompt'
+      ];
+      const writeCopy = (values: Record<string, string>) =>
+        generateCopy({
+          system: copyPromptDetails.system || '',
+          userTemplate: copyPromptDetails.user_template,
+          values: { SHELL_JSON: shellResult, ...values },
+          rules: 'container',
+          isSandboxMode,
+          maxTokens: 2000,
+          onSecondTry: setFixing,
+        });
 
       if (isGrid && liveTemplate.gridLayout) {
         if (copyMode === 'raw') {
@@ -132,45 +163,32 @@ export const AiLibraryCopyStep = ({
         }
 
         if (copyMode === 'prompt') {
-          const copyPromptKey = activeConfig.prompts.copy;
-          const copyPromptDetails = (prompts as any)[copyPromptKey];
-
           const preset =
             copyPromptDetails.presets?.[activeConfig.variants[0]] ||
             copyPromptDetails.presets?.heroDefault;
 
           const copyResults: string[] = [];
-
           const promptsToRun = [
             { prompt: promptValueCol1, presetKey: 'left' as ColumnPresetKey },
             { prompt: promptValueCol2, presetKey: 'right' as ColumnPresetKey },
           ];
-
           for (const item of promptsToRun) {
-            const columnPreset = preset[item.presetKey];
-            const formattedCopyPrompt = copyPromptDetails.user_template
-              .replace('{{SHELL_JSON}}', shellResult)
-              .replace('{{COPY_INPUT}}', injectTopic(overallPrompt))
-              .replace('{{COLUMN_PROMPT}}', item.prompt)
-              .replace(
-                '{{DESIGN_INPUT}}',
-                "N/A - Use the provided Shell JSON's design."
-              )
-              .replace('{{LAYOUT_TYPE}}', layoutType)
-              .replace('{{COLUMN_EXAMPLE}}', columnPreset.example);
-
-            const copyResult = await callAaiAPI({
-              prompt: formattedCopyPrompt,
-              context: copyPromptDetails.system || '',
-              expectJson: false,
-              isSandboxMode,
-              maxTokens: 2000,
-            });
-            copyResults.push(copyResult);
+            copyResults.push(
+              await writeCopy({
+                COPY_INPUT: injectTopic(overallPrompt),
+                COLUMN_PROMPT: item.prompt,
+                COLUMN_EXAMPLE: preset[item.presetKey].example,
+              })
+            );
           }
 
-          const finalPane = parseAiPane(shellResult, copyResults, layoutType);
-          onCreatePane(finalPane);
+          const { pane, report } = parseAiPane(
+            shellResult,
+            copyResults,
+            layoutType,
+            { container: {} }
+          );
+          finish(pane as TemplatePane, report);
           return;
         }
       }
@@ -189,35 +207,20 @@ export const AiLibraryCopyStep = ({
             );
           }
 
-          const copyPromptKey = activeConfig.prompts.copy;
-          const copyPromptDetails = (prompts as any)[copyPromptKey];
-
-          const formattedCopyPrompt = copyPromptDetails.user_template
-            .replace('{{COPY_INPUT}}', injectTopic(promptValue))
-            .replace(
-              '{{DESIGN_INPUT}}',
-              "N/A - Use the provided Shell JSON's design."
-            )
-            .replace('{{LAYOUT_TYPE}}', layoutType)
-            .replace('{{SHELL_JSON}}', shellResult);
-
-          const copyResult = await callAaiAPI({
-            prompt: formattedCopyPrompt,
-            context: copyPromptDetails.system || '',
-            expectJson: false,
-            isSandboxMode,
-            maxTokens: 2000,
+          const copyResult = await writeCopy({
+            COPY_INPUT: injectTopic(promptValue),
           });
 
-          const newNodes = parseAiCopyHtml(
+          const { nodes, report } = parseAiCopyHtml(
             copyResult,
-            liveTemplate.markdown.id
+            liveTemplate.markdown.id,
+            { container: liveTemplate.markdown.defaultClasses || {} }
           );
           const finalPane = cloneDeep(liveTemplate);
           if (finalPane.markdown) {
-            finalPane.markdown.nodes = newNodes;
+            finalPane.markdown.nodes = nodes;
           }
-          onCreatePane(finalPane);
+          finish(finalPane, report);
           return;
         }
       }
@@ -230,6 +233,7 @@ export const AiLibraryCopyStep = ({
       setError(err.message || 'Failed to generate content for this design.');
     } finally {
       setIsGenerating(false);
+      setFixing(0);
     }
   };
 
@@ -239,9 +243,23 @@ export const AiLibraryCopyStep = ({
         <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-cyan-600"></div>
         <p className="text-sm text-gray-600">Writing Content...</p>
         <p className="text-xs text-gray-500">
-          Adapting the design to your text.
+          {fixing > 0
+            ? `Fixing ${fixing} ${fixing === 1 ? 'thing' : 'things'} in the first draft.`
+            : 'Adapting the design to your text.'}
         </p>
       </div>
+    );
+  }
+
+  if (pending) {
+    return (
+      <PaneReview
+        template={pending.pane}
+        report={pending.report}
+        onCancel={onBack}
+        onBack={() => setPending(null)}
+        onAccept={() => onCreatePane(pending.pane)}
+      />
     );
   }
 

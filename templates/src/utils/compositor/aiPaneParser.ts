@@ -11,8 +11,15 @@ import type {
 } from '@/types/compositorTypes';
 import { isDeepEqual } from '@/utils/helpers';
 import { tailwindClasses } from '@/utils/compositor/tailwindClasses';
+import { tailwindToHex } from '@/utils/compositor/tailwindColors';
 import { paneHeadingTag } from '@/utils/compositor/markdownCopy';
 import { safeHref } from '@/utils/safeUrl';
+import {
+  emptyReport,
+  mergeReports,
+  note,
+  type IngestReport,
+} from '@/utils/compositor/ingestReport';
 
 type LLMShellLayer = {
   mobile?: string;
@@ -36,11 +43,70 @@ type LLMDefaultClasses = {
   };
 };
 
-type ShellJson = {
+export type ShellJson = {
   bgColour: string;
   parentClasses: LLMShellLayer[];
   defaultClasses: LLMDefaultClasses;
   columns?: LLMColumnLayer[];
+};
+
+// The shape of a shell reply, as a JSON schema the model's reply is held to.
+// It says what parseAiPane reads; a schema cannot limit which classes a string
+// holds, so those are still checked class by class.
+//
+// All three sizes are required in every layer (an empty string says "nothing
+// changes here"). Claude refuses a schema with more than 24 optional fields,
+// and optional sizes in every layer passed that: the two-column shell had 26.
+// A test counts them.
+const SHELL_LAYER_SCHEMA = {
+  type: 'object',
+  properties: {
+    mobile: { type: 'string' },
+    tablet: { type: 'string' },
+    desktop: { type: 'string' },
+  },
+  required: ['mobile', 'tablet', 'desktop'],
+  additionalProperties: false,
+};
+
+const SHELL_DEFAULT_TAGS = ['h2', 'h3', 'h4', 'p', 'ul', 'ol', 'li', 'a'];
+
+const shellSchemaProperties = {
+  bgColour: { type: 'string' },
+  parentClasses: { type: 'array', items: SHELL_LAYER_SCHEMA },
+  defaultClasses: {
+    type: 'object',
+    properties: Object.fromEntries(
+      SHELL_DEFAULT_TAGS.map((tag) => [tag, SHELL_LAYER_SCHEMA])
+    ),
+    required: ['h2', 'p'],
+    additionalProperties: false,
+  },
+};
+
+export const SHELL_SCHEMA = {
+  type: 'object',
+  properties: shellSchemaProperties,
+  required: ['bgColour', 'parentClasses', 'defaultClasses'],
+  additionalProperties: false,
+};
+
+export const SHELL_SCHEMA_2COLS = {
+  type: 'object',
+  properties: {
+    ...shellSchemaProperties,
+    columns: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { gridClasses: SHELL_LAYER_SCHEMA },
+        required: ['gridClasses'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['bgColour', 'parentClasses', 'defaultClasses', 'columns'],
+  additionalProperties: false,
 };
 
 type ParsedNode = {
@@ -64,7 +130,7 @@ let RESPONSIVE_CLASS_LOOKUP: Map<string, ClassLookupValue> | null = null;
 let BUTTON_CLASS_LOOKUP: Map<string, { key: string; value: string }> | null =
   null;
 
-const ALLOWED_TAGS = new Set([
+export const ALLOWED_TAGS = new Set([
   'ul',
   'ol',
   'li',
@@ -79,7 +145,45 @@ const ALLOWED_TAGS = new Set([
   'a',
 ]);
 
-function buildResponsiveClassLookup(): Map<string, ClassLookupValue> {
+// Tags that open a block. Text and inline tags that reach the top of a pane
+// without one are put in a paragraph.
+const BLOCK_TAGS = new Set(['ul', 'ol', 'li', 'h2', 'h3', 'h4', 'p']);
+
+// Tags a standard pane cannot hold and that carry nothing to keep: dropped with
+// whatever is inside them.
+const DROPPED_TAGS = new Set([
+  'img',
+  'picture',
+  'iframe',
+  'video',
+  'audio',
+  'svg',
+  'canvas',
+  'script',
+  'style',
+  'input',
+  'select',
+  'textarea',
+]);
+
+// Tags a standard pane cannot hold but whose text is kept: unwrapped, and
+// reported, because their structure is lost.
+const LOSSY_UNWRAPPED_TAGS = new Set(['table', 'form']);
+
+// A pane's background colour is written straight into a style attribute, so it
+// must be a colour and nothing else: a hex colour, an rgb() or hsl() call, a
+// CSS variable, or a named colour. The Go renderer applies the same rule.
+const BG_COLOUR = new RegExp(
+  '^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})' +
+    '|(?:rgb|rgba|hsl|hsla)\\([0-9.,%/ ]+\\)' +
+    '|var\\(--[a-zA-Z0-9-]+\\)' +
+    '|[a-zA-Z]{1,30})$'
+);
+
+export const isPaneColour = (value: unknown): value is string =>
+  typeof value === 'string' && BG_COLOUR.test(value.trim());
+
+export function buildResponsiveClassLookup(): Map<string, ClassLookupValue> {
   if (RESPONSIVE_CLASS_LOOKUP) {
     return RESPONSIVE_CLASS_LOOKUP;
   }
@@ -129,7 +233,10 @@ function buildResponsiveClassLookup(): Map<string, ClassLookupValue> {
   return classMap;
 }
 
-function buildButtonClassLookup(): Map<string, { key: string; value: string }> {
+export function buildButtonClassLookup(): Map<
+  string,
+  { key: string; value: string }
+> {
   if (BUTTON_CLASS_LOOKUP) {
     return BUTTON_CLASS_LOOKUP;
   }
@@ -164,7 +271,8 @@ function buildButtonClassLookup(): Map<string, { key: string; value: string }> {
 }
 
 function sanitizeResponsiveClasses(
-  classString: string | null | undefined
+  classString: string | null | undefined,
+  report: IngestReport
 ): ResponsiveClasses {
   const responsive: ResponsiveClasses = {};
 
@@ -182,6 +290,8 @@ function sanitizeResponsiveClasses(
         responsive[lookup.viewport] = {};
       }
       responsive[lookup.viewport]![lookup.key] = lookup.value;
+    } else {
+      note(report, 'class-dropped', className);
     }
   });
 
@@ -189,7 +299,8 @@ function sanitizeResponsiveClasses(
 }
 
 function sanitizeButtonClasses(
-  classString: string | null | undefined
+  classString: string | null | undefined,
+  report: IngestReport
 ): ButtonPayload {
   const buttonPayload: ButtonPayload = {
     buttonClasses: {},
@@ -219,18 +330,49 @@ function sanitizeButtonClasses(
         targetClasses[lookup.key] = [];
       }
       targetClasses[lookup.key]!.push(lookup.value);
+    } else {
+      // A button takes base and hover: classes only, so md: and xl: land here too.
+      note(report, 'class-dropped', className);
     }
   });
 
   return buttonPayload;
 }
 
-function walkDom(
-  domNode: Node,
-  parentId: string,
-  parsedNodes: ParsedNode[],
-  markdownId: string
-) {
+// What one walk of a reply carries: the nodes so far, the report, and the
+// paragraph that loose text at the top of the pane is being gathered into.
+type Walk = {
+  parsedNodes: ParsedNode[];
+  markdownId: string;
+  report: IngestReport;
+  looseParagraphId: string | null;
+};
+
+// The parent for text or an inline tag. At the top of the pane that is a
+// paragraph made for it (shared by what follows, until a block starts), so no
+// text is stored bare under the pane.
+function inlineParent(walk: Walk, parentId: string): string {
+  if (parentId !== walk.markdownId) return parentId;
+  if (!walk.looseParagraphId) {
+    const paragraphId = ulid();
+    walk.parsedNodes.push({
+      flatNode: {
+        id: paragraphId,
+        nodeType: 'TagElement',
+        parentId: walk.markdownId,
+        tagName: 'p',
+      },
+      responsiveClasses: {},
+    });
+    walk.looseParagraphId = paragraphId;
+    note(walk.report, 'text-wrapped');
+  }
+  return walk.looseParagraphId;
+}
+
+function walkDom(domNode: Node, parentId: string, walk: Walk) {
+  const { parsedNodes, markdownId, report } = walk;
+
   if (domNode.nodeType === Node.TEXT_NODE) {
     const copy = domNode.textContent || '';
     const trimmedCopy = copy.replace(/\s+/g, ' ').trim();
@@ -243,28 +385,18 @@ function walkDom(
       if (copy.endsWith(' ') && domNode.nextSibling) {
         finalCopy = finalCopy.trimEnd() + ' ';
       }
-      if (
-        trimmedCopy.length === 0 &&
-        copy.length > 0 &&
-        domNode.previousSibling &&
-        domNode.nextSibling
-      ) {
-        finalCopy = ' ';
-      }
 
-      if (finalCopy.trim().length > 0 || finalCopy === ' ') {
-        const textNode: TemplateNode = {
-          id: ulid(),
-          nodeType: 'TagElement',
-          parentId: parentId,
-          tagName: 'text',
-          copy: finalCopy,
-        };
-        parsedNodes.push({
-          flatNode: textNode,
-          responsiveClasses: {},
-        });
-      }
+      const textNode: TemplateNode = {
+        id: ulid(),
+        nodeType: 'TagElement',
+        parentId: inlineParent(walk, parentId),
+        tagName: 'text',
+        copy: finalCopy,
+      };
+      parsedNodes.push({
+        flatNode: textNode,
+        responsiveClasses: {},
+      });
     }
     return;
   }
@@ -281,9 +413,16 @@ function walkDom(
     : el.tagName.toLowerCase();
 
   if (!ALLOWED_TAGS.has(tagName)) {
-    el.childNodes.forEach((child) =>
-      walkDom(child, parentId, parsedNodes, markdownId)
-    );
+    if (DROPPED_TAGS.has(tagName)) {
+      note(report, 'tag-dropped', tagName);
+      return;
+    }
+    if (LOSSY_UNWRAPPED_TAGS.has(tagName)) {
+      note(report, 'tag-dropped', tagName);
+    } else if (tagName !== 'br') {
+      note(report, 'tag-unwrapped', tagName);
+    }
+    el.childNodes.forEach((child) => walkDom(child, parentId, walk));
     return;
   }
 
@@ -306,9 +445,14 @@ function walkDom(
         responsiveClasses: {},
       });
       finalParentId = pNodeId;
+      // A button has a paragraph of its own; loose text after it starts another.
+      if (parentId === markdownId) walk.looseParagraphId = null;
     }
 
-    const buttonPayload = sanitizeButtonClasses(el.getAttribute('class'));
+    const buttonPayload = sanitizeButtonClasses(
+      el.getAttribute('class'),
+      report
+    );
 
     const flatNode: TemplateNode = {
       id: ulid(),
@@ -327,18 +471,22 @@ function walkDom(
       responsiveClasses: {},
     });
 
-    el.childNodes.forEach((child) =>
-      walkDom(child, flatNode.id, parsedNodes, markdownId)
-    );
+    el.childNodes.forEach((child) => walkDom(child, flatNode.id!, walk));
     return;
   }
 
-  const responsive = sanitizeResponsiveClasses(el.getAttribute('class'));
+  const responsive = sanitizeResponsiveClasses(
+    el.getAttribute('class'),
+    report
+  );
+
+  const isBlock = BLOCK_TAGS.has(tagName);
+  if (isBlock && parentId === markdownId) walk.looseParagraphId = null;
 
   const flatNode: TemplateNode = {
     id: ulid(),
     nodeType: 'TagElement',
-    parentId: parentId,
+    parentId: isBlock ? parentId : inlineParent(walk, parentId),
     tagName: tagName,
   };
 
@@ -354,9 +502,7 @@ function walkDom(
     responsiveClasses: responsive,
   });
 
-  el.childNodes.forEach((child) =>
-    walkDom(child, flatNode.id, parsedNodes, markdownId)
-  );
+  el.childNodes.forEach((child) => walkDom(child, flatNode.id!, walk));
 }
 
 function findMostCommonClasses(nodes: ParsedNode[]): ResponsiveClasses {
@@ -541,133 +687,296 @@ function mergeResponsive(
   return result;
 }
 
+type Viewport = 'mobile' | 'tablet' | 'desktop';
+
+const VIEWPORT_PREFIX: Record<Viewport, string> = {
+  mobile: '',
+  tablet: 'md:',
+  desktop: 'xl:',
+};
+
+// Reads one class string of a shell, which is written for one viewport. The
+// classes are meant to be plain (the viewport's prefix is added here), but a
+// model often writes the prefix anyway: "md:px-8" under tablet. That prefix is
+// read once. A class written for a different viewport than its string is dropped.
+function shellLayerClasses(
+  classString: string | undefined,
+  viewport: Viewport,
+  report: IngestReport
+): Record<string, string> {
+  if (typeof classString !== 'string') return {};
+  const prefix = VIEWPORT_PREFIX[viewport];
+  const classMap = buildResponsiveClassLookup();
+  const result: Record<string, string> = {};
+
+  classString
+    .split(/\s+/)
+    .filter(Boolean)
+    .forEach((className) => {
+      let plain = className;
+      if (prefix && className.startsWith(prefix)) {
+        plain = className.slice(prefix.length);
+        note(report, 'shell-prefix', className);
+      }
+      const lookup = classMap.get(plain);
+      // Only an unprefixed class is right here: the prefix is the string's own.
+      if (lookup && lookup.viewport === 'mobile') {
+        result[lookup.key] = lookup.value;
+      } else {
+        note(report, 'class-dropped', className);
+      }
+    });
+
+  return result;
+}
+
+function shellLayer(
+  layer: LLMShellLayer | undefined,
+  report: IngestReport
+): DefaultClassValue {
+  const source = layer && typeof layer === 'object' ? layer : {};
+  return {
+    mobile: shellLayerClasses(source.mobile, 'mobile', report),
+    tablet: shellLayerClasses(source.tablet, 'tablet', report),
+    desktop: shellLayerClasses(source.desktop, 'desktop', report),
+  };
+}
+
 function parseDefaultClassesFromShell(
-  llmDefaults: LLMDefaultClasses | undefined
+  llmDefaults: LLMDefaultClasses,
+  report: IngestReport
 ): DefaultClasses {
   const sanitizedDefaults: DefaultClasses = {};
-  if (!llmDefaults) return sanitizedDefaults;
-
-  for (const tagName in llmDefaults) {
-    if (Object.prototype.hasOwnProperty.call(llmDefaults, tagName)) {
-      const tagClasses = llmDefaults[tagName];
-      let responsiveForTag: ResponsiveClasses = {};
-
-      if (tagClasses.mobile) {
-        responsiveForTag = mergeResponsive(
-          responsiveForTag,
-          sanitizeResponsiveClasses(tagClasses.mobile)
-        );
-      }
-      if (tagClasses.tablet) {
-        const tabletClasses = sanitizeResponsiveClasses(tagClasses.tablet);
-        if (tabletClasses.mobile) {
-          responsiveForTag.tablet = {
-            ...responsiveForTag.tablet,
-            ...tabletClasses.mobile,
-          };
-        }
-      }
-      if (tagClasses.desktop) {
-        const desktopClasses = sanitizeResponsiveClasses(tagClasses.desktop);
-        if (desktopClasses.mobile) {
-          responsiveForTag.desktop = {
-            ...responsiveForTag.desktop,
-            ...desktopClasses.mobile,
-          };
-        }
-      }
-      sanitizedDefaults[tagName] = ensureRequiredViewports(responsiveForTag);
-    }
+  for (const tagName of Object.keys(llmDefaults)) {
+    sanitizedDefaults[tagName] = shellLayer(llmDefaults[tagName], report);
   }
   return sanitizedDefaults;
 }
 
+// How a reply's own classes are treated.
+// - 'free': the reply styles the pane. Every class it wrote is kept, and where a
+//   pane has one text area the commonest set per tag becomes that tag's default.
+// - a DefaultClasses: the design is the container (a design-library entry). The
+//   reply writes copy only: block elements keep no classes, a span keeps its own.
+export type CopyClassMode = 'free' | { container: DefaultClasses };
+
 /**
- * Parses a raw HTML string from the AI into a structured array of TemplateNodes.
- * @param copyHtml The raw HTML string.
+ * Parses a model's HTML into the nodes of a standard pane, and reports what was
+ * repaired and what could not be kept.
+ * @param copyHtml The HTML.
  * @param markdownId The parent ID for the top-level nodes.
- * @returns An array of TemplateNodes representing the structured content.
+ * @param mode How the reply's classes are treated; see CopyClassMode.
  */
 export function parseAiCopyHtml(
   copyHtml: string,
-  markdownId: string
-): TemplateNode[] {
+  markdownId: string,
+  mode: CopyClassMode = 'free'
+): { nodes: TemplateNode[]; report: IngestReport } {
+  const report = emptyReport();
   const parser = new DOMParser();
   const doc = parser.parseFromString(copyHtml, 'text/html');
 
-  const allParsedNodes: ParsedNode[] = [];
-  walkDom(doc.body, markdownId, allParsedNodes, markdownId);
+  const walk: Walk = {
+    parsedNodes: [],
+    markdownId,
+    report,
+    looseParagraphId: null,
+  };
+  doc.body.childNodes.forEach((child) => walkDom(child, markdownId, walk));
 
-  return allParsedNodes.map((pNode) => {
-    if (
-      Object.keys(pNode.responsiveClasses).length > 0 &&
-      pNode.flatNode.tagName !== 'span'
-    ) {
+  const nodes = walk.parsedNodes.map((pNode) => {
+    if (pNode.flatNode.tagName === 'span') return pNode.flatNode;
+    if (Object.keys(pNode.responsiveClasses).length === 0) {
+      return pNode.flatNode;
+    }
+    if (mode === 'free') {
       pNode.flatNode.overrideClasses = pNode.responsiveClasses;
+    } else {
+      note(report, 'block-classes-removed', pNode.flatNode.tagName);
     }
     return pNode.flatNode;
   });
+
+  return { nodes, report };
 }
 
-function transformClassesFromShellLayer(
-  layer: LLMShellLayer | LLMColumnLayer['gridClasses']
-): DefaultClassValue {
-  const mobileClasses = sanitizeResponsiveClasses(layer.mobile);
+// Reads a shell reply into the shape parseAiPane uses. A reply that is not JSON
+// is the one thing that cannot be used at all. Anything missing or misshapen
+// inside it is treated as empty, and a background colour that is not a colour
+// becomes white.
+function readShell(shellJson: string, report: IngestReport): ShellJson {
+  let raw: any;
+  try {
+    raw = JSON.parse(shellJson);
+  } catch {
+    raw = null;
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error(
+      'The design came back in a form that could not be read. Try again.'
+    );
+  }
 
-  const tabletString = layer.tablet
-    ? layer.tablet
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((c) => `md:${c}`)
-        .join(' ')
-    : undefined;
-  const tabletClasses = sanitizeResponsiveClasses(tabletString);
+  const isObject = (value: unknown) =>
+    !!value && typeof value === 'object' && !Array.isArray(value);
 
-  const desktopString = layer.desktop
-    ? layer.desktop
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((c) => `xl:${c}`)
-        .join(' ')
-    : undefined;
-  const desktopClasses = sanitizeResponsiveClasses(desktopString);
+  const shell: ShellJson = {
+    bgColour: '#ffffff',
+    parentClasses: [],
+    defaultClasses: {},
+  };
 
-  let merged = mergeResponsive(mobileClasses, tabletClasses);
-  merged = mergeResponsive(merged, desktopClasses);
+  if (isPaneColour(raw.bgColour)) {
+    shell.bgColour = raw.bgColour.trim();
+  } else {
+    note(report, 'bg-colour');
+  }
 
-  return ensureRequiredViewports(merged);
+  if (Array.isArray(raw.parentClasses)) {
+    shell.parentClasses = raw.parentClasses.filter(isObject);
+    if (shell.parentClasses.length !== raw.parentClasses.length) {
+      note(report, 'shell-shape', 'parentClasses');
+    }
+  } else if (raw.parentClasses !== undefined) {
+    note(report, 'shell-shape', 'parentClasses');
+  }
+
+  if (isObject(raw.defaultClasses)) {
+    for (const tagName of Object.keys(raw.defaultClasses)) {
+      if (isObject(raw.defaultClasses[tagName])) {
+        shell.defaultClasses[tagName] = raw.defaultClasses[tagName];
+      } else {
+        note(report, 'shell-shape', `defaultClasses.${tagName}`);
+      }
+    }
+  } else if (raw.defaultClasses !== undefined) {
+    note(report, 'shell-shape', 'defaultClasses');
+  }
+
+  if (Array.isArray(raw.columns)) {
+    shell.columns = raw.columns.map((column: any) => {
+      if (isObject(column) && isObject(column.gridClasses)) {
+        return { gridClasses: column.gridClasses };
+      }
+      note(report, 'shell-shape', 'columns');
+      return { gridClasses: {} };
+    });
+  } else if (raw.columns !== undefined) {
+    note(report, 'shell-shape', 'columns');
+  }
+
+  return shell;
 }
 
-function transformParentClassesFromShell(
-  llmParentClasses: LLMShellLayer[]
-): ParentClassesPayload {
-  return llmParentClasses.map((layer) => transformClassesFromShellLayer(layer));
+// Relative luminance of a six-digit hex colour (WCAG 2), or null.
+function luminance(colour: string): number | null {
+  const match = /^#([0-9a-f]{6})$/i.exec(colour.trim());
+  if (!match) return null;
+  const channel = (i: number) => {
+    const v = parseInt(match[1].slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
 }
 
+const paletteHex = (colour: string | undefined): string =>
+  colour ? tailwindToHex(colour, null) || '' : '';
+
+/**
+ * Notes each default text colour of a design that is plainly hard to read
+ * against what is behind it: a contrast under 3 to 1, the least WCAG AA allows
+ * for any text. (AA asks 4.5 to 1 of body text; that stricter line is not
+ * enforced here, because the default design's own link colour does not meet
+ * it.) What is behind the text is the element's own background colour, or the
+ * innermost wrapper layer that has one, or else the pane's. Nothing is changed.
+ * Text over a gradient is not judged, and neither is a colour that is not in
+ * the palette.
+ */
+const MIN_CONTRAST = 3;
+
+function noteLowContrast(
+  bgColour: string,
+  parentClasses: ParentClassesPayload,
+  defaults: DefaultClasses,
+  report: IngestReport
+): void {
+  const layers = parentClasses.map((layer) => layer.mobile || {});
+  const hasGradient = layers.some((layer) =>
+    Object.keys(layer).some((key) => /^(bgGradient|gradient)/.test(key))
+  );
+  if (hasGradient) return;
+  const layerColour = [...layers].reverse().find((layer) => layer.bgCOLOR);
+  const background = layerColour ? paletteHex(layerColour.bgCOLOR) : bgColour;
+  const bg = luminance(background);
+  if (bg === null) return;
+
+  for (const [tagName, classes] of Object.entries(defaults)) {
+    const own = classes?.mobile || {};
+    if (Object.keys(own).some((key) => /^(bgGradient|gradient)/.test(key)))
+      continue;
+    const behind = own.bgCOLOR ? luminance(paletteHex(own.bgCOLOR)) : bg;
+    const fg = luminance(paletteHex(own.textCOLOR));
+    if (fg === null || behind === null) continue;
+    const ratio = (Math.max(behind, fg) + 0.05) / (Math.min(behind, fg) + 0.05);
+    if (ratio < MIN_CONTRAST) {
+      note(
+        report,
+        'low-contrast',
+        `${tagName} text-${own.textCOLOR} (${ratio.toFixed(1)} to 1)`
+      );
+    }
+  }
+}
+
+export type ParsedAiPane = Omit<TemplatePane, 'nodes'> & {
+  nodes?: (TemplateMarkdown | GridLayoutNode)[];
+};
+
+// Builds a standard pane from a shell (JSON) and copy (HTML): one text area for
+// a string of copy, a two-column grid for an array of two. Returns the pane and
+// the report of what ingest repaired or could not keep.
 export const parseAiPane = (
   shellJson: string,
   copyHtml: string | string[],
-  layout: string
-): Omit<TemplatePane, 'nodes'> & {
-  nodes?: (TemplateMarkdown | GridLayoutNode)[];
-} => {
-  //console.log('--- ENTERING parseAiPane ---', { shellJson, copyHtml, layout });
-
-  const shell: ShellJson = JSON.parse(shellJson);
+  layout: string,
+  mode: CopyClassMode = 'free'
+): { pane: ParsedAiPane; report: IngestReport } => {
+  const shellReport = emptyReport();
+  const shell = readShell(shellJson, shellReport);
   const paneId = ulid();
 
+  const shellDefaults = parseDefaultClassesFromShell(
+    shell.defaultClasses,
+    shellReport
+  );
+  const parentClasses: ParentClassesPayload = shell.parentClasses.map((layer) =>
+    shellLayer(layer, shellReport)
+  );
+  noteLowContrast(shell.bgColour, parentClasses, shellDefaults, shellReport);
+
   // --- GRID LAYOUT PATH ---
+  // Copy for two columns makes a grid, whatever the shell says about columns: a
+  // shell with too few gets plain ones, and one with too many loses the extra.
+  if (Array.isArray(copyHtml)) {
+    const columns = shell.columns || [];
+    if (columns.length !== copyHtml.length) {
+      note(shellReport, 'shell-shape', 'columns');
+    }
+    shell.columns = copyHtml.map(
+      (_, index) => columns[index] || { gridClasses: {} }
+    );
+  }
   if (shell.columns && Array.isArray(copyHtml)) {
     const gridLayoutId = ulid();
-    const shellDefaults = parseDefaultClassesFromShell(shell.defaultClasses);
-    const transformedParentClasses = transformParentClassesFromShell(
-      shell.parentClasses || []
-    );
+    const copyReports: IngestReport[] = [];
+    const allNodes: TemplateNode[] = [];
 
     const childMarkdownNodes = shell.columns.map((column, index) => {
       const markdownId = ulid();
-      const gridClasses = transformClassesFromShellLayer(column.gridClasses);
-      const templateNodes = parseAiCopyHtml(copyHtml[index] || '', markdownId);
+      const gridClasses = shellLayer(column.gridClasses, shellReport);
+      const parsed = parseAiCopyHtml(copyHtml[index] || '', markdownId, mode);
+      copyReports.push(parsed.report);
+      allNodes.push(...parsed.nodes);
 
       const markdownNode: TemplateMarkdown = {
         id: markdownId,
@@ -676,17 +985,21 @@ export const parseAiPane = (
         type: 'markdown',
         markdownId: ulid(),
         gridClasses,
-        nodes: templateNodes,
+        nodes: parsed.nodes,
       };
       return markdownNode;
     });
+
+    // The columns share one set of defaults, so they are reconciled together.
+    // A container's defaults are the design's own and are never rewritten.
+    if (mode === 'free') reconcileClasses(allNodes, shellDefaults);
 
     const gridLayoutNode: GridLayoutNode & { nodes: TemplateMarkdown[] } = {
       id: gridLayoutId,
       nodeType: 'GridLayoutNode',
       parentId: paneId,
       type: 'grid-layout',
-      parentClasses: transformedParentClasses,
+      parentClasses,
       defaultClasses: shellDefaults,
       gridColumns: {
         mobile: 1,
@@ -706,28 +1019,18 @@ export const parseAiPane = (
       isDecorative: false,
       gridLayout: gridLayoutNode,
     };
-    /*
-    console.log({
-      shellDefaults: shellDefaults,
-      transformedParentClasses: transformedParentClasses,
-      childMarkdownNodes: childMarkdownNodes,
-      gridLayoutNode: gridLayoutNode,
-      templatePane: templatePane,
-    });
-    */
-    return templatePane;
+    return {
+      pane: templatePane,
+      report: mergeReports(shellReport, ...copyReports),
+    };
   }
 
   // --- SINGLE-COLUMN LAYOUT PATH ---
   if (typeof copyHtml === 'string') {
     const markdownId = ulid();
-    const shellDefaults = parseDefaultClassesFromShell(shell.defaultClasses);
-    const transformedParentClasses = transformParentClassesFromShell(
-      shell.parentClasses || []
-    );
-    const templateNodes = parseAiCopyHtml(copyHtml, markdownId);
+    const parsed = parseAiCopyHtml(copyHtml, markdownId, mode);
 
-    reconcileClasses(templateNodes, shellDefaults);
+    if (mode === 'free') reconcileClasses(parsed.nodes, shellDefaults);
 
     const markdownNode: TemplateMarkdown = {
       id: markdownId,
@@ -735,9 +1038,9 @@ export const parseAiPane = (
       parentId: paneId,
       type: 'markdown',
       markdownId: ulid(),
-      parentClasses: transformedParentClasses,
+      parentClasses,
       defaultClasses: shellDefaults,
-      nodes: templateNodes,
+      nodes: parsed.nodes,
     };
 
     const templatePane = {
@@ -750,16 +1053,23 @@ export const parseAiPane = (
       isDecorative: false,
       markdown: markdownNode,
     };
-    return templatePane;
+    return {
+      pane: templatePane,
+      report: mergeReports(shellReport, parsed.report),
+    };
   }
 
-  // Fallback for invalid input
-  throw new Error('Invalid input for parseAiPane');
+  // Neither a string of copy nor an array of it.
+  throw new Error(
+    `The design and the copy do not match (${layout}). Try again.`
+  );
 };
 
 /**
  * Generates a default design shell when AI styling is disabled.
  * Provides a clean, white-label structure compatible with the parser.
+ * It holds only classes the parser keeps (a test checks this): a default takes
+ * no hover: or focus-visible: class, so none is written here.
  */
 export function createDefaultShell(layout: 'standard' | 'grid'): ShellJson {
   const baseDefaults: LLMDefaultClasses = {
@@ -780,11 +1090,11 @@ export function createDefaultShell(layout: 'standard' | 'grid'): ShellJson {
       mobile: 'mb-2',
     },
     a: {
-      mobile: 'text-cyan-600 hover:text-cyan-500 font-bold',
+      mobile: 'text-cyan-600 font-bold',
     },
     button: {
       mobile:
-        'rounded-md bg-cyan-600 px-3.5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-cyan-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600',
+        'rounded-md bg-cyan-600 px-3.5 py-2.5 text-sm font-bold text-white shadow-sm',
     },
   };
 

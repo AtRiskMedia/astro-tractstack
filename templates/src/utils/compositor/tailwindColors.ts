@@ -55,16 +55,16 @@ export type ColorStyle = (typeof COLOR_STYLES)[number];
 export const customColors = colorConfig.customColors;
 export const tailwindColors: TailwindColorPalette = colorConfig.tailwindColors;
 
+// The shades of a palette colour, in the order its row of the colour table
+// holds them.
+const PALETTE_SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+
 export const getTailwindColorOptions = () => {
-  const shades = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
   const standardColors = Object.entries(tailwindColors).flatMap(
     ([colorName, colorShades]) =>
-      shades
-        .filter((shade) => {
-          const index = shade === 50 ? 0 : shade === 950 ? 10 : shade / 100 - 1;
-          return colorShades[index] !== undefined;
-        })
-        .map((shade) => `${colorName}-${shade}`)
+      PALETTE_SHADES.filter((_, index) => colorShades[index] !== undefined).map(
+        (shade) => `${colorName}-${shade}`
+      )
   );
   const customColorOptions = Object.keys(customColors).map((color) => color);
   return [...standardColors, ...customColorOptions];
@@ -98,8 +98,7 @@ export const tailwindToHex = (
   }
   const [color, shade] = tailwindColor.split('-');
   if (color in tailwindColors) {
-    const shadeIndex =
-      shade === '50' ? 0 : shade === '950' ? 10 : parseInt(shade) / 100 - 1;
+    const shadeIndex = PALETTE_SHADES.indexOf(parseInt(shade));
     return tailwindColors[color as keyof typeof tailwindColors][shadeIndex];
   }
   console.log(`getTailwindColor miss`, tailwindColor, brand);
@@ -129,8 +128,7 @@ export const hexToTailwind = (
       (shade) => shade.toLowerCase() === hexColor.toLowerCase()
     );
     if (index !== -1) {
-      const shade = index === 0 ? 50 : index === 10 ? 950 : (index + 1) * 100;
-      return `${colorName}-${shade}`;
+      return `${colorName}-${PALETTE_SHADES[index]}`;
     }
   }
   return null;

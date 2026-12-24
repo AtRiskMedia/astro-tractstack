@@ -44,7 +44,6 @@ export const GhostInsertBlock = memo((props: GhostInsertBlockProps) => {
   const lastChildNode = lastChildId
     ? (getCtx(props).allNodes.get().get(lastChildId) as FlatNode)
     : null;
-  const toolModeVal = getCtx(props).toolModeValStore.get().value;
 
   const allowedModes = useMemo(() => {
     if (isEmpty) {

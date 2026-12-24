@@ -445,12 +445,6 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/edit/pane/AddPanePanel_paste.tsx'
-      ),
-      dest: 'src/components/edit/pane/AddPanePanel_paste.tsx',
-    },
-    {
-      src: resolve(
         '../templates/src/components/edit/pane/AddPanePanel_break.tsx'
       ),
       dest: 'src/components/edit/pane/AddPanePanel_break.tsx',
@@ -478,6 +472,14 @@ export async function injectTemplateFiles(
         '../templates/src/components/edit/pane/StoryRewriteModal.tsx'
       ),
       dest: 'src/components/edit/pane/StoryRewriteModal.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/edit/pane/IngestWarnings.tsx'),
+      dest: 'src/components/edit/pane/IngestWarnings.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/edit/pane/PaneReview.tsx'),
+      dest: 'src/components/edit/pane/PaneReview.tsx',
     },
     {
       src: resolve(
@@ -520,12 +522,6 @@ export async function injectTemplateFiles(
         '../templates/src/components/edit/pane/steps/AiDesignStep.tsx'
       ),
       dest: 'src/components/edit/pane/steps/AiDesignStep.tsx',
-    },
-    {
-      src: resolve(
-        '../templates/src/components/edit/pane/steps/DirectInjectStep.tsx'
-      ),
-      dest: 'src/components/edit/pane/steps/DirectInjectStep.tsx',
     },
     {
       src: resolve(
@@ -698,6 +694,38 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/utils/compositor/htmlAst.ts'),
       dest: 'src/utils/compositor/htmlAst.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/aiPrompts.ts'),
+      dest: 'src/utils/compositor/aiPrompts.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/creativeIngest.ts'),
+      dest: 'src/utils/compositor/creativeIngest.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/ingestReport.ts'),
+      dest: 'src/utils/compositor/ingestReport.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/cssCarry.ts'),
+      dest: 'src/utils/compositor/cssCarry.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/llmErrors.ts'),
+      dest: 'src/utils/compositor/llmErrors.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/pageMeta.ts'),
+      dest: 'src/utils/compositor/pageMeta.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/creativeCss.ts'),
+      dest: 'src/utils/creativeCss.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/standardGeneration.ts'),
+      dest: 'src/utils/compositor/standardGeneration.ts',
     },
     {
       src: resolve(

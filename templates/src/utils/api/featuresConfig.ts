@@ -7,6 +7,7 @@ export type ModuleId =
   | 'resend'
   | 'bunny'
   | 'aai'
+  | 'claude'
   | 'youtube';
 
 // Something the owner enables.

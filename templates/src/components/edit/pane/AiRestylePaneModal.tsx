@@ -4,15 +4,47 @@ import { useStore } from '@nanostores/react';
 import { Dialog } from '@ark-ui/react';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
-import { getCtx } from '@/stores/nodes';
+import { getCtx, NodesContext } from '@/stores/nodes';
 import { selectionStore } from '@/stores/selection';
 import { renderedPreviews } from '@/stores/previews';
 import { AiDesignStep, type AiDesignConfig } from './steps/AiDesignStep';
 import { AiRefineDesignStep } from './steps/AiRefineDesignStep';
 import prompts from '@/constants/prompts.json';
 import { parseAiPane } from '@/utils/compositor/aiPaneParser';
-import { callAaiAPI } from '@/utils/compositor/aiGeneration';
-import type { PaneNode, TemplatePane } from '@/types/compositorTypes';
+import { generateShell } from '@/utils/compositor/standardGeneration';
+import { type IngestReport } from '@/utils/compositor/ingestReport';
+import { PaneReview } from '@/components/edit/pane/PaneReview';
+import type { PanePreviewRequest } from '@/components/compositor/preview/PanesPreviewGenerator';
+import { createEmptyStorykeep } from '@/utils/compositor/nodesHelper';
+import { cloneDeep } from '@/utils/helpers';
+import type { BaseNode, PaneNode, TemplatePane } from '@/types/compositorTypes';
+
+// A pane of the page as it would be with a new design, built aside from the
+// page: a copy of the pane and everything in it, in the page's order, with the
+// design applied to the copy. The page itself is not touched.
+function restylePreview(
+  paneId: string,
+  shell: TemplatePane
+): PanePreviewRequest | null {
+  const live = getCtx();
+  if (!live.allNodes.get().get(paneId)) return null;
+  const copies: BaseNode[] = [];
+  const copy = (id: string) => {
+    const node = live.allNodes.get().get(id);
+    if (!node) return;
+    copies.push(cloneDeep(node));
+    live.getChildNodeIDs(id).forEach(copy);
+  };
+  copy(paneId);
+  copies[0].parentId = 'tmp';
+
+  const aside = new NodesContext();
+  aside.isTemplate.set(true);
+  aside.addNode(createEmptyStorykeep('tmp'));
+  aside.addNodes(copies);
+  aside.applyShellToPane(paneId, shell);
+  return { id: paneId, ctx: aside };
+}
 
 interface AiRestylePaneModalProps {
   isSandboxMode?: boolean;
@@ -27,6 +59,12 @@ export const AiRestylePaneModal = ({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A generated design, shown for review: the pane is unchanged until Accept.
+  const [pending, setPending] = useState<{
+    shell: TemplatePane;
+    preview: PanePreviewRequest | null;
+    report: IngestReport;
+  } | null>(null);
   const [additionalNotes, setAdditionalNotes] = useState('');
   const [aiDesignConfig, setAiDesignConfig] = useState<AiDesignConfig>({
     harmony: 'Analogous',
@@ -45,6 +83,7 @@ export const AiRestylePaneModal = ({
     selectionStore.setKey('isAiRestyleModalOpen', false);
     selectionStore.setKey('paneToRestyleId', null);
     setError(null);
+    setPending(null);
     setAdditionalNotes('');
   };
 
@@ -82,27 +121,31 @@ export const AiRestylePaneModal = ({
       const shellPromptKey = promptConfig.prompts.shell as keyof typeof prompts;
       const shellPromptDetails = prompts[shellPromptKey] as any;
 
-      const formattedPrompt = shellPromptDetails.user_template
-        .replace('{{DESIGN_INPUT}}', designInput)
-        .replace('{{COPY_INPUT}}', 'A generic content section')
-        .replace('{{LAYOUT_TYPE}}', 'Text Only');
-
-      const resultStr = await callAaiAPI({
-        prompt: formattedPrompt,
-        context: shellPromptDetails.system || '',
-        expectJson: true,
+      const resultStr = await generateShell({
+        system: shellPromptDetails.system || '',
+        userTemplate: shellPromptDetails.user_template,
+        values: {
+          DESIGN_INPUT: designInput,
+          COPY_INPUT: 'A generic content section',
+          LAYOUT_TYPE: 'Text Only',
+        },
+        grid: isGrid,
         isSandboxMode,
       });
 
-      let dummyCopy: string | string[] = '';
-      if (isGrid) {
-        dummyCopy = ['', ''];
-      }
+      const { pane: hydratedTemplate, report } = parseAiPane(
+        resultStr,
+        isGrid ? ['', ''] : '',
+        'Text Only'
+      );
 
-      const hydratedTemplate = parseAiPane(resultStr, dummyCopy, 'Text Only');
-
-      ctx.applyShellToPane(paneToRestyleId, hydratedTemplate);
-      handleClose();
+      // Shown for review on the pane's own copy; the pane changes on Accept.
+      const shell = hydratedTemplate as TemplatePane;
+      setPending({
+        shell,
+        preview: restylePreview(paneToRestyleId, shell),
+        report,
+      });
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to restyle pane');
@@ -146,8 +189,24 @@ export const AiRestylePaneModal = ({
                   paneToRestyleId ? previews[paneToRestyleId] || '' : ''
                 }
                 initialCss={node?.htmlAst?.css || ''}
+                previous={node?.htmlAst}
               />
             </div>
+          ) : pending ? (
+            <PaneReview
+              template={pending.preview ? undefined : pending.shell}
+              preview={pending.preview || undefined}
+              report={pending.report}
+              acceptTitle="Apply design"
+              onCancel={handleClose}
+              onBack={() => setPending(null)}
+              onAccept={() => {
+                if (paneToRestyleId) {
+                  ctx.applyShellToPane(paneToRestyleId, pending.shell);
+                }
+                handleClose();
+              }}
+            />
           ) : (
             <form className="p-6" onSubmit={(e) => e.preventDefault()}>
               <div className={loading ? 'pointer-events-none opacity-50' : ''}>

@@ -15,6 +15,7 @@ export function convertToLocalState(
   if (!status) {
     return {
       aaiApiKey: '',
+      claudeApiKey: '',
       shopifyStorefrontToken: '',
       shopifyAdminApiKey: '',
       shopifyApiSecret: '',
@@ -39,6 +40,7 @@ export function convertToLocalState(
   // but never expose actual values
   return {
     aaiApiKey: '',
+    claudeApiKey: '',
     shopifyStorefrontToken: '',
     shopifyAdminApiKey: '',
     shopifyApiSecret: '',
@@ -70,6 +72,10 @@ export function convertToBackendFormat(
   // Only include fields that have been filled in
   if (state.aaiApiKey?.trim()) {
     request.AAI_API_KEY = state.aaiApiKey.trim();
+  }
+
+  if (state.claudeApiKey?.trim()) {
+    request.CLAUDE_API_KEY = state.claudeApiKey.trim();
   }
 
   if (state.shopifyStorefrontToken?.trim()) {

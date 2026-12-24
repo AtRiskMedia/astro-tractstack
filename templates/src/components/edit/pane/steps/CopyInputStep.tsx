@@ -43,7 +43,6 @@ interface CopyInputStepProps {
   isAiStyling: boolean;
   onIsAiStylingChange: (checked: boolean) => void;
   showStyleToggle?: boolean;
-  onDirectInject?: () => void;
 
   masterShellSystem?: string;
   setMasterShellSystem?: (val: string) => void;
@@ -86,7 +85,6 @@ export const CopyInputStep = ({
   isAiStyling,
   onIsAiStylingChange,
   showStyleToggle = true,
-  onDirectInject,
   masterShellSystem,
   setMasterShellSystem,
   masterShellUser,
@@ -427,17 +425,6 @@ export const CopyInputStep = ({
           <p className="text-sm">
             The original text saved with this design will be used.
           </p>
-        </div>
-      )}
-
-      {onDirectInject && (
-        <div className="mt-4 text-center">
-          <button
-            onClick={onDirectInject}
-            className="text-xs text-gray-400 underline hover:text-gray-600"
-          >
-            Direct Inject HTML+CSS
-          </button>
         </div>
       )}
     </>

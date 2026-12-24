@@ -2,6 +2,7 @@ import {
   useState,
   useEffect,
   useRef,
+  useMemo,
   type ChangeEvent,
   type MouseEventHandler,
 } from 'react';
@@ -17,7 +18,14 @@ import {
   setPendingImageOperation,
   getPendingImageOperation,
   storyFragmentTopicsStore,
+  hasTextGenerationStore,
+  sandboxTokenStore,
 } from '@/stores/storykeep';
+import {
+  DESCRIPTION_LIMIT,
+  pageTextOf,
+  writePageMeta,
+} from '@/utils/compositor/pageMeta';
 import { getCtx } from '@/stores/nodes';
 import { cloneDeep, findUniqueSlug, titleToSlug } from '@/utils/helpers';
 import { isStoryFragmentNode } from '@/utils/compositor/typeGuards';
@@ -75,6 +83,16 @@ const StoryFragmentOpenGraphPanel = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [hasChanges, setHasChanges] = useState(false);
+  // Writing the description and tags from the page's own text.
+  const hasTextGeneration = useStore(hasTextGenerationStore);
+  const isSandbox = Boolean(useStore(sandboxTokenStore));
+  const [isWritingMeta, setIsWritingMeta] = useState(false);
+  const [metaError, setMetaError] = useState<string | null>(null);
+  // The description as it was before the last "Write from this page".
+  const [descriptionBefore, setDescriptionBefore] = useState<string | null>(
+    null
+  );
+  const [suggestedTopics, setSuggestedTopics] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Track initial state for change detection
@@ -436,6 +454,51 @@ const StoryFragmentOpenGraphPanel = ({
     setDraftDetails(e.target.value);
   };
 
+  // The page does not change while this panel is open.
+  const pageText = useMemo(() => pageTextOf(ctx, nodeId), [nodeId]);
+
+  // One call: the model reads the page's title and text and returns a
+  // description and up to five tags. The description goes into the box (Undo
+  // puts the old one back); the tags are offered, never added by themselves.
+  // Nothing is saved until this panel's own Apply.
+  const handleWriteMeta = async () => {
+    setMetaError(null);
+    setIsWritingMeta(true);
+    try {
+      const existing = (
+        Array.isArray(existingTopics) ? existingTopics : []
+      ).map((topic) => topic.title);
+      const meta = await writePageMeta({
+        title: draftTitle,
+        pageText,
+        existingTags: existing,
+        isSandboxMode: isSandbox,
+      });
+      setDescriptionBefore(draftDetails);
+      setDraftDetails(meta.description);
+      setSuggestedTopics(meta.topics);
+    } catch (err) {
+      setMetaError(
+        err instanceof Error ? err.message : 'Could not write the description.'
+      );
+    } finally {
+      setIsWritingMeta(false);
+    }
+  };
+
+  const handleUndoDescription = () => {
+    if (descriptionBefore === null) return;
+    setDraftDetails(descriptionBefore);
+    setDescriptionBefore(null);
+  };
+
+  const openSuggestions = suggestedTopics.filter(
+    (title) =>
+      !draftTopics.some(
+        (topic) => topic.title.toLowerCase() === title.toLowerCase()
+      )
+  );
+
   const handleApplyChanges = () => {
     let currentNode = storyfragmentNode; // Track the current node state
 
@@ -603,12 +666,27 @@ const StoryFragmentOpenGraphPanel = ({
           </div>
 
           <div>
-            <label
-              htmlFor="description"
-              className="mb-1 block text-sm font-bold text-gray-700"
-            >
-              Page Description
-            </label>
+            <div className="mb-1 flex items-center justify-between gap-3">
+              <label
+                htmlFor="description"
+                className="block text-sm font-bold text-gray-700"
+              >
+                Page Description
+              </label>
+              {hasTextGeneration && !isSandbox && (
+                <button
+                  type="button"
+                  onClick={handleWriteMeta}
+                  disabled={isWritingMeta || !pageText}
+                  title={
+                    pageText ? undefined : 'Add content to the page first.'
+                  }
+                  className="rounded-md bg-purple-600 px-3 py-1 text-xs font-bold text-white shadow-sm hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isWritingMeta ? 'Writing...' : 'Write from this page'}
+                </button>
+              )}
+            </div>
             <textarea
               id="description"
               rows={3}
@@ -616,7 +694,39 @@ const StoryFragmentOpenGraphPanel = ({
               placeholder="Add a description for this page..."
               value={draftDetails}
               onChange={handleDescriptionChange}
+              disabled={isWritingMeta}
             />
+            <div className="mt-1 flex items-center justify-between text-xs">
+              <span
+                className={
+                  draftDetails.length > DESCRIPTION_LIMIT
+                    ? 'text-yellow-600'
+                    : 'text-gray-500'
+                }
+              >
+                {draftDetails.length}/{DESCRIPTION_LIMIT}
+              </span>
+              {descriptionBefore !== null && (
+                <button
+                  type="button"
+                  onClick={handleUndoDescription}
+                  className="font-bold text-blue-700 underline hover:text-violet-700"
+                >
+                  Undo
+                </button>
+              )}
+            </div>
+            {hasTextGeneration && !isSandbox && !pageText && (
+              <p className="mt-1 text-xs text-gray-500">
+                Add content to the page first to have the description written
+                from it.
+              </p>
+            )}
+            {metaError && (
+              <p className="mt-1 rounded-md bg-red-50 p-2 text-sm text-red-700">
+                {metaError}
+              </p>
+            )}
             <p className="mt-1 text-sm text-gray-500">
               This description helps with SEO and may appear in search results.
             </p>
@@ -784,6 +894,25 @@ const StoryFragmentOpenGraphPanel = ({
                   <PlusIcon className="h-5 w-5" />
                 </button>
               </div>
+
+              {openSuggestions.length > 0 && (
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-gray-700">
+                    Suggested from this page:
+                  </span>
+                  {openSuggestions.map((title) => (
+                    <button
+                      key={`suggested-${title}`}
+                      type="button"
+                      onClick={() => addTopic(title)}
+                      className="flex items-center rounded-full border border-purple-300 bg-purple-50 px-3 py-1 text-sm text-purple-800 hover:bg-purple-100"
+                    >
+                      <PlusIcon className="mr-1 h-4 w-4" />
+                      {title}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="flex flex-wrap gap-2">
                 {draftTopics.map((topic) => (

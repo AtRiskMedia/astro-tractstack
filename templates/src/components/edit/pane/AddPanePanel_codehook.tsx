@@ -1,10 +1,8 @@
 import { useState, useMemo } from 'react';
 import { useStore } from '@nanostores/react';
 import { ulid } from 'ulid';
-import { Combobox } from '@ark-ui/react';
-import { createListCollection } from '@ark-ui/react/collection';
-import ChevronUpDownIcon from '@heroicons/react/20/solid/ChevronUpDownIcon';
 import CheckIcon from '@heroicons/react/20/solid/CheckIcon';
+import CodeBracketIcon from '@heroicons/react/24/outline/CodeBracketIcon';
 import { codehookMapStore, fullContentMapStore } from '@/stores/storykeep';
 import { getCtx } from '@/stores/nodes';
 import { findUniqueSlug } from '@/utils/helpers';
@@ -51,15 +49,6 @@ const AddPaneCodeHookPanel = ({
           ),
     [availableCodeHooks, query]
   );
-
-  // Create collection for Ark UI Combobox
-  const collection = useMemo(() => {
-    return createListCollection({
-      items: filteredHooks,
-      itemToValue: (item) => item,
-      itemToString: (item) => getDisplayName(item),
-    });
-  }, [filteredHooks]);
 
   const isHookAvailable = (hookName: string) => {
     if (
@@ -132,146 +121,99 @@ const AddPaneCodeHookPanel = ({
     setMode(PaneAddMode.DEFAULT);
   };
 
-  // Handle the combobox selection with validation
-  const handleSelection = (details: { value: string[] }) => {
-    const hookName = details.value[0] || '';
-    if (hookName && isHookAvailable(hookName)) {
-      setSelected(hookName);
-    } else {
-      // Don't set if not available
-      setSelected(null);
-    }
-  };
-
-  // Handle when an item is clicked manually
-  const handleItemClick = (hookName: string) => {
-    if (isHookAvailable(hookName)) {
-      setSelected(hookName);
-    }
-  };
-
-  // CSS to properly style the combobox items with hover and selection
-  const comboboxItemStyles = `
-    .hook-item[data-highlighted] {
-      background-color: #0891b2; /* bg-cyan-600 */
-      color: white;
-    }
-    .hook-item[data-highlighted] .hook-indicator {
-      color: white !important;
-    }
-    .hook-item[data-state="checked"] .hook-indicator {
-      display: flex;
-    }
-    .hook-item .hook-indicator {
-      display: none;
-    }
-    .hook-item[data-state="checked"] {
-      font-weight: bold;
-    }
-    .hook-item-available:hover {
-      background-color: #0891b2;
-      color: #fff;
-    }
-    .hook-item-disabled {
-      background-color: #f9fafb; /* bg-gray-50 */
-      color: #9ca3af; /* text-gray-400 */
-      cursor: not-allowed;
-    }
-  `;
-
+  // The same frame as the other ways to add a pane: a header line, then a body
+  // tall enough to hold the choice. Every hook is on screen as a tile, the
+  // chosen one is marked, and the button below is always there, so choosing
+  // moves nothing.
   return (
-    <div className="p-0.5 shadow-inner">
-      <style>{comboboxItemStyles}</style>
-      <div className="w-full rounded-md bg-white p-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-w-48 flex-wrap items-center gap-2">
-            <button
-              onClick={() => setMode(PaneAddMode.DEFAULT)}
-              className="w-fit flex-none rounded bg-gray-100 px-3 py-1 text-sm text-gray-700 transition-colors hover:bg-gray-200 focus:bg-gray-200"
-            >
-              ← Go Back
-            </button>
+    <div className="bg-white p-2 shadow-inner">
+      <div className="mb-2 flex w-full items-center gap-1 rounded-md bg-white p-1.5">
+        <button
+          onClick={() => setMode(PaneAddMode.NEW)}
+          className="w-fit rounded bg-gray-100 px-3 py-1 text-sm text-gray-700 transition-colors hover:bg-gray-200"
+        >
+          ← All options
+        </button>
+        <div className="ml-4 flex-none rounded px-2 py-2.5 font-action text-sm font-bold text-cyan-700 shadow-sm">
+          + Add Code Hook
+        </div>
+      </div>
 
-            <div className="flex-none rounded px-2 py-2.5 font-action text-sm font-bold text-cyan-700 shadow-sm">
-              Add Code Hook
-            </div>
-          </div>
+      <div className="flex min-h-96 flex-col rounded-md border bg-gray-50 p-4">
+        <input
+          type="text"
+          autoComplete="off"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search for a code hook..."
+          className="w-full max-w-xl rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-cyan-500 focus:ring-cyan-500"
+        />
 
-          <div className="min-w-72 flex-1">
-            <Combobox.Root
-              collection={collection}
-              value={selected ? [selected] : []}
-              onValueChange={handleSelection}
-              loopFocus={true}
-              openOnKeyPress={true}
-              composite={true}
-            >
-              <div className="relative">
-                <div className="relative w-full cursor-default overflow-hidden rounded-lg border border-gray-200 bg-white text-left transition-colors">
-                  <Combobox.Input
-                    autoComplete="off"
-                    className="w-full border-none py-2 pl-3 pr-10 text-sm leading-5 text-gray-900 focus:ring-0"
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search for a code hook..."
-                  />
-                  <Combobox.Trigger className="absolute inset-y-0 right-0 flex items-center pr-2">
-                    <ChevronUpDownIcon
-                      className="h-5 w-5 text-gray-400"
-                      aria-hidden="true"
-                    />
-                  </Combobox.Trigger>
-                </div>
-
-                <Combobox.Content className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none md:text-sm">
-                  {collection.items.length === 0 ? (
-                    <div className="relative cursor-default select-none px-4 py-2 text-gray-700">
-                      Nothing found.
+        <div className="mt-4 flex-1">
+          {filteredHooks.length === 0 ? (
+            <p className="text-sm text-gray-600">Nothing found.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+              {filteredHooks.map((hook) => {
+                const isAvailable = isHookAvailable(hook);
+                const isSelected = selected === hook;
+                return (
+                  <button
+                    key={hook}
+                    disabled={!isAvailable}
+                    aria-pressed={isSelected}
+                    onClick={() => setSelected(isSelected ? null : hook)}
+                    className={`flex items-center gap-3 rounded-lg border bg-white p-3 text-left transition-all duration-200 ${
+                      !isAvailable
+                        ? 'cursor-not-allowed border-gray-200 opacity-50'
+                        : isSelected
+                          ? 'border-cyan-600 shadow-md'
+                          : 'border-gray-200 hover:border-cyan-500 hover:shadow-md'
+                    }`}
+                  >
+                    <div
+                      className={`flex-none rounded-full p-2 ${
+                        isSelected
+                          ? 'bg-cyan-600 text-white'
+                          : 'bg-cyan-50 text-cyan-600'
+                      }`}
+                    >
+                      {isSelected ? (
+                        <CheckIcon className="h-5 w-5" aria-hidden="true" />
+                      ) : (
+                        <CodeBracketIcon
+                          className="h-5 w-5"
+                          aria-hidden="true"
+                        />
+                      )}
                     </div>
-                  ) : (
-                    collection.items.map((hook) => {
-                      const isAvailable = isHookAvailable(hook);
-                      return (
-                        <Combobox.Item
-                          key={hook}
-                          item={hook}
-                          className={`relative cursor-default select-none py-2 pl-10 pr-4 ${
-                            !isAvailable
-                              ? 'hook-item-disabled'
-                              : 'hook-item hook-item-available text-gray-900'
-                          }`}
-                          onClick={() => isAvailable && handleItemClick(hook)}
-                        >
-                          <span className="block truncate">
-                            {getDisplayName(hook)}
-                          </span>
-                          <span className="hook-indicator absolute inset-y-0 left-0 flex items-center pl-3 text-cyan-600">
-                            <CheckIcon className="h-5 w-5" aria-hidden="true" />
-                          </span>
-                        </Combobox.Item>
-                      );
-                    })
-                  )}
-                </Combobox.Content>
-              </div>
-            </Combobox.Root>
-          </div>
-
-          {selected && (
-            <div className="flex min-w-48 flex-wrap gap-2">
-              <button
-                onClick={handleUseCodeHook}
-                className="rounded bg-cyan-600 px-3 py-2 text-sm text-white transition-colors hover:bg-cyan-700 focus:bg-cyan-700"
-              >
-                Use Selected Hook
-              </button>
-              <button
-                onClick={() => setSelected(null)}
-                className="rounded bg-gray-100 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-200 focus:bg-gray-200"
-              >
-                Clear Selection
-              </button>
+                    <span className="text-sm font-bold text-gray-800">
+                      {getDisplayName(hook)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
+        </div>
+
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-gray-200 pt-4">
+          <p className="text-sm text-gray-600">
+            {selected ? (
+              <>
+                Selected: <span className="font-bold">{selected}</span>
+              </>
+            ) : (
+              'Choose a code hook.'
+            )}
+          </p>
+          <button
+            onClick={handleUseCodeHook}
+            disabled={!selected}
+            className="rounded bg-cyan-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Use Selected Hook
+          </button>
         </div>
       </div>
     </div>

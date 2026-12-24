@@ -66,6 +66,7 @@ export async function getBrandConfig(tenantId: string): Promise<BrandConfig> {
           KNOWN_RESOURCES: {},
           DESIGN_LIBRARY: [],
           HAS_AAI: false,
+          HAS_LLM: false,
           ADMIN_EMAIL: '',
           ADMIN_EMAIL_NAME: '',
         } as BrandConfig;
@@ -102,6 +103,7 @@ export async function getBrandConfig(tenantId: string): Promise<BrandConfig> {
         KNOWN_RESOURCES: {},
         DESIGN_LIBRARY: [],
         HAS_AAI: false,
+        HAS_LLM: false,
         ADMIN_EMAIL: '',
         ADMIN_EMAIL_NAME: '',
       } as BrandConfig;

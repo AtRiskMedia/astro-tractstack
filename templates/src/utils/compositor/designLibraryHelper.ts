@@ -650,29 +650,6 @@ export async function savePaneToLibrary(
   }
 }
 
-export async function copyPaneToClipboard(paneId: string): Promise<boolean> {
-  const ctx = getCtx();
-  const paneNode = ctx.allNodes.get().get(paneId) as PaneNode;
-
-  const storagePane = convertLivePaneToStoragePane(paneId, ctx, {
-    title: paneNode?.title || 'Pasted Pane',
-    copyMode: 'retain',
-  });
-
-  if (!storagePane) {
-    return false;
-  }
-
-  try {
-    const jsonPayload = JSON.stringify(storagePane, null, 2);
-    await navigator.clipboard.writeText(jsonPayload);
-    return true;
-  } catch (error) {
-    console.error('Failed to copy pane to clipboard:', error);
-    return false;
-  }
-}
-
 function buildIdMap(node: any, map: Map<string, string>) {
   if (!node || typeof node !== 'object') return;
 

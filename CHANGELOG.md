@@ -5,6 +5,55 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.15.0] - 2026-12-24
+
+### Added
+
+- a Claude key: Advanced > API Integrations has a "Claude (designs and copy)" section. With a key, designs and copy are written through the site owner's own Claude account; without one they go through AssemblyAI as before. The key is checked with Claude when it is saved, "Remove key" clears it, and a line says which service writes designs and copy. Transcription still needs the AssemblyAI key
+- `HAS_LLM` in the brand config says designs and copy can be written (either key). `HAS_AAI` keeps meaning the AssemblyAI key, which transcription needs. The three "Design with AI" cards, Re-Color, Re-Style and "Write it again" read `HAS_LLM`; Re-Color and Re-Style are now hidden with no key
+- what was changed in a reply: the standard parser and the creative ingest return a report of what they repaired and what was lost (`ingestReport.ts`). Loose text is put in a paragraph, a class the model prefixed inside a shell's tablet or desktop string is read once, `header`, `nav`, `main` and `footer` become `div` and `h1` becomes `h2` in a creative pane. Anything lost is listed before the pane is used: above the preview for Creative Design and Refine, on a "The pane is ready, with these changes:" screen for standard panes, Re-Color and library copy, and with "Create anyway" and "Keep editing" for pasted HTML
+- a second try: when a reply has faults the model could have avoided, it is asked once more with the list of them and the better reply is kept. Never a third call
+- creative ingest puts right two more things with nothing lost on screen: text outside a heading, paragraph or list item is put into a paragraph (a `p` with the class `inline` where it shares a line), so the editor can reach it; a paragraph that holds a link, button or image becomes a div with its words in inline paragraphs beside the link, so the link can be set. A link inside a heading or list item is still reported
+- a creative pane keeps an inline `svg` icon made of `path` elements: the tree stores `viewBox`, `xmlns` and `preserveAspectRatio` on the svg and `d` and `fill` on a path (what the page's sanitizer keeps), and stroke attributes become classes. It was stored without its drawing before
+- Re-Style keeps a creative pane's own CSS: what Tailwind classes cannot express (keyframes, a pseudo-element, a selector that reaches another element) comes back in a style block and is stored as the pane's CSS, and the pane's CSS before and after is compared (`cssCarry.ts`): an animation, pseudo-element, condition or reaching rule that went missing gets the second try and is listed if still missing. It was dropped before
+- every generated result is reviewed before it is used, in one way: Standard Layout, Two-Column Grid, Design Library copy, Creative Design, Re-Style and Re-Color each show the result with Cancel, Back to the prompt (the form, with what was entered) and Accept (`PaneReview.tsx`). A standard pane is shown as a picture; Re-Color shows the pane's own copy in the new design and changes nothing until Apply design. Before, only creative panes were reviewed and a standard pane was inserted at once
+- the + between panes opens one menu of compact tiles, on one level: Standard Layout, Two-Column Grid, Creative Design, Design Library, Paste HTML, Code Hook, Visual Break and Re-use Pane, with Blank Slate under them. It was a row of text chips, one of which (Design New) opened a second menu of cards. Inside a tile's own screen, "All options" returns to the tiles
+- Code Hook has a screen of its own in the same frame as the other ways to add a pane: a header line, a search box, every hook as a tile with the chosen one marked, and a button that is always in the same place. It was one thin row with a dropdown, and choosing a hook moved the page
+- Paste HTML is a tile of its own, offered with or without a key. It was a small link at the foot of Creative Design, so a site with no key could not reach it
+- a design whose default text colour is plainly hard to read against what is behind it (a contrast under 3 to 1) is reported and gets the second try
+- the AssemblyAI gateway is asked for `claude-sonnet-5-5` at low reasoning effort (it was `claude-sonnet-4-6`); needs the matching tractstack-go
+- the prompt rules say what to do when a brief asks for what a pane cannot hold (the nearest thing that works, never an imitation such as a form drawn from paragraphs, never a word to the visitor about the limit), and that a `tel:` link is not served
+- a check before a creative pane is used: the backend serves the tree through its real sanitizer and says what will be removed or out of the editor's reach (`POST /api/v1/fragments/ast-check`)
+- Page SEO: "Write from this page" writes the page description (at most 155 characters, with a counter and Undo) and suggests up to five tags from the page's own text, with the model instructed as an SEO and SEM specialist
+- Extend guide: a "Creative pane HTML" block for an agent that writes HTML to paste into a creative pane; the styling rule lists every restriction; codehooks and route views are told to start at `h2`
+- `pnpm test` (vitest, jsdom) runs tests of the parser, the creative ingest, the prompts and the guide. `pnpm eval` runs the measurement of the prompts against real, paid calls; it is not part of `pnpm test`
+
+### Changed
+
+- text calls go to `POST /api/v1/llm/generate` with `system` and `user` as two messages; `/api/v1/aai/aai` is gone. No model name and no temperature are sent from the browser. JSON replies (the design shell, pane titles, page description) are held to a schema
+- a reply cut off at the length limit, or declined by the model, is an error and is never used. Failures show plain messages (a rejected key, no credit, a busy service, a timeout) in place of the service's raw error
+- prompts: the rules of each pane type are a shared text sent as the system message (`rules.standard`, `rules.container`, `rules.shell`, `rules.creative` in `prompts.json`); a prompt's request no longer carries rules. "Advanced: Edit Full Prompt" edits the request; the rules are always sent and can be read under it. Every example in a prompt passes the parser with nothing lost, and tests keep it so
+- copy written into a design-library entry or by a page recipe carries no classes on headings, paragraphs and lists: the design is the container. A `span` and a `button` keep theirs
+- a pane's background colour from a model is used only when it is a colour; anything else becomes white and is reported
+- Refine: an image that keeps its place in the pane keeps its uploaded file, artpack image or unsaved upload
+- placeholders in prompts are filled without reading `$&` or `$1` in the user's text as patterns
+- a new page recipe names no model and no temperature: the site's text service uses its default model
+- the two-column design shell is now accepted by Claude: every screen size is required in each layer of the shell schema (an empty string where nothing changes), which keeps the schema under Claude's limit of optional fields
+- the pane CSS compile behind `POST /api/css` is a function of its own (`utils/creativeCss.ts`), unchanged in what it does
+
+Needs the matching tractstack-go, which has the new routes, the Claude key and the vendor choice.
+
+### Removed
+
+- pasting a pane as JSON (`AddPanePanel_paste.tsx`, the Paste Pane chip) and the development-only button that copied a pane's JSON to the clipboard (`copyPaneToClipboard`)
+- ten unused imports and constants the compiler reports with `--noUnusedLocals`
+- the Shell JSON direct inject in the Standard Layout and Two-Column forms (`DirectInjectStep.tsx`): it took a model's raw design JSON, showed no warnings, and is not needed now that every generation is checked and reviewed
+
+### Fixed
+
+- a palette colour picked by name was one shade too light: `cyan-600` gave the hex of cyan-500, for every shade from 100 to 900, and a hex was named one shade too dark (`tailwindToHex`, `hexToTailwind`). Colours already stored are stored as they were; a colour picked from now on is the one its name says
+- the Re-Color, Re-Style and Restyle-from-library modals were mounted once for every pane on the page, one over the other. Only the pane being restyled mounts one now
+
 #### [2.14.0] - 2026-12-21
 
 ### Added

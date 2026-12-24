@@ -17,11 +17,7 @@ import {
   YOUTUBE_VIDEO_GRID_HOOK,
 } from '@/utils/youtubeViews';
 import { PaneOverlay } from '@/components/compositor/tools/PaneOverlay';
-import type {
-  PaneNode,
-  BgImageNode,
-  ArtpackImageNode,
-} from '@/types/compositorTypes';
+import type { BgImageNode, ArtpackImageNode } from '@/types/compositorTypes';
 import type { NodeProps } from '@/types/nodeProps';
 
 const TARGETS = ['list-content', 'featured-article'];

@@ -5,6 +5,11 @@ import type {
   EditableElementMetadata,
 } from '@/types/compositorTypes';
 import { sandboxTokenStore } from '@/stores/storykeep';
+import {
+  emptyReport,
+  note,
+  type IngestReport,
+} from '@/utils/compositor/ingestReport';
 
 const VERBOSE = false;
 
@@ -232,6 +237,257 @@ export function serializeAstToHtml(nodes: HtmlAstNode[]): string {
     .join('');
 }
 
+// A video button's settings, or undefined when the attribute is missing or is
+// not JSON. prepareCreativeHtml removes a payload that is not JSON before a tree
+// is built; this guard covers trees built from stored HTML.
+function readBunnyPayload(el: HTMLElement): any {
+  const raw = el.getAttribute('data-bunny-payload');
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+// Layout wrappers the page's sanitizer removes with their classes. As a div
+// each keeps its classes and its place.
+const WRAPPER_TAGS = ['header', 'nav', 'main', 'footer'];
+
+const DEAD_BREAKPOINT = /^(sm|lg|2xl):/;
+
+// What the page's sanitizer keeps on an inline icon: these attributes, on svg
+// and path, and no other. The tree stores the same and nothing more.
+const SVG_ATTRIBUTES = ['viewBox', 'xmlns', 'preserveAspectRatio', 'd', 'fill'];
+
+const keepsSvgAttribute = (el: Element, name: string): boolean =>
+  ['svg', 'path'].includes(el.tagName.toLowerCase()) &&
+  SVG_ATTRIBUTES.includes(name);
+
+// How an icon is drawn, when written as attributes the sanitizer does not keep.
+// Each is also a CSS property, so it can be carried by a class instead.
+const SVG_STYLE_ATTRIBUTES = [
+  'stroke',
+  'stroke-width',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'fill-rule',
+  'clip-rule',
+];
+
+// The elements whose text the editor can reach. The tree builder gives each an
+// id, and the backend's renderer makes the same ones editable.
+const TEXT_EDITABLE_TAGS = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li'];
+
+// Elements that only mark up words within a line of text.
+const PHRASING_TAGS = [
+  'span',
+  'strong',
+  'em',
+  'b',
+  'i',
+  'u',
+  's',
+  'small',
+  'sub',
+  'sup',
+  'mark',
+  'code',
+  'abbr',
+  'del',
+  'ins',
+  'br',
+];
+
+// An unprefixed class that sets how an element is laid out.
+const DISPLAY_CLASS =
+  /^(block|inline|inline-block|flex|inline-flex|grid|inline-grid|contents|hidden|flow-root|table|inline-table|list-item)$/;
+
+const tagOf = (node: Node): string =>
+  node.nodeType === 1 ? (node as Element).tagName.toLowerCase() : '';
+
+const isBlankText = (node: Node): boolean =>
+  node.nodeType === 3 && !(node.textContent || '').trim();
+
+// Text, or an element that holds nothing but text and other such elements.
+function isPhrasing(node: Node): boolean {
+  if (node.nodeType === 3) return true;
+  if (node.nodeType !== 1) return false;
+  if (!PHRASING_TAGS.includes(tagOf(node))) return false;
+  return Array.from(node.childNodes).every(
+    (child) => child.nodeType === 8 || isPhrasing(child)
+  );
+}
+
+// The children of an element, cut into runs of phrasing content and the
+// elements between them.
+function phrasingRuns(el: Element): Node[][] {
+  const runs: Node[][] = [];
+  let run: Node[] = [];
+  for (const child of Array.from(el.childNodes)) {
+    if (isPhrasing(child)) {
+      run.push(child);
+    } else {
+      if (run.length) runs.push(run);
+      run = [];
+    }
+  }
+  if (run.length) runs.push(run);
+  return runs;
+}
+
+const hasWords = (run: Node[]): boolean =>
+  run.some((node) => (node.textContent || '').trim() !== '');
+
+// A paragraph that sits in a line the way a span does.
+function withInline(el: Element): Element {
+  const classes = (el.getAttribute('class') || '').split(/\s+/).filter(Boolean);
+  if (!classes.some((cls) => DISPLAY_CLASS.test(cls))) {
+    el.setAttribute('class', [...classes, 'inline'].join(' '));
+  }
+  return el;
+}
+
+/**
+ * Puts text the editor could not reach into paragraphs, changing nothing a
+ * visitor sees. The page resets a paragraph's margins, so a paragraph with the
+ * same classes is drawn as the div or span it replaces was.
+ * - A div or span that holds only words becomes a p (a span keeps its place in
+ *   the line through the class `inline`).
+ * - Words that share a parent with other elements are wrapped in a p with the
+ *   class `inline`.
+ * Text inside a heading, paragraph or list item is already reachable, and the
+ * label of a link or button is final by the editor's own rule: neither is
+ * touched.
+ */
+function makeTextEditable(el: Element, report: IngestReport): void {
+  const tag = tagOf(el);
+  if (TEXT_EDITABLE_TAGS.includes(tag)) return;
+  if (['a', 'button', 'script', 'style', 'svg'].includes(tag)) return;
+
+  const runs = phrasingRuns(el).filter(hasWords);
+  const elementChildren = Array.from(el.children);
+  const onlyWords =
+    runs.length === 1 && elementChildren.every((child) => isPhrasing(child));
+
+  if (onlyWords && (tag === 'div' || tag === 'span')) {
+    const paragraph = renameElement(el, 'p');
+    if (tag === 'span') withInline(paragraph);
+    note(report, 'text-made-editable');
+    return;
+  }
+
+  for (const run of runs) {
+    const words = run.filter((node) => !isBlankText(node));
+    if (words.length === 1 && tagOf(words[0]) === 'span') {
+      withInline(renameElement(words[0] as Element, 'p'));
+    } else {
+      const paragraph = el.ownerDocument.createElement('p');
+      paragraph.setAttribute('class', 'inline');
+      run[0].parentNode!.insertBefore(paragraph, run[0]);
+      for (const node of run) paragraph.appendChild(node);
+    }
+    note(report, 'text-made-editable');
+  }
+
+  for (const child of Array.from(el.children)) makeTextEditable(child, report);
+}
+
+// A link, button or image somewhere inside an element.
+const holdsLink = (el: Element): boolean =>
+  el.querySelector('a, button, img') !== null;
+
+function renameElement(el: Element, tagName: string): Element {
+  const replacement = el.ownerDocument.createElement(tagName);
+  for (const attr of Array.from(el.attributes)) {
+    replacement.setAttribute(attr.name, attr.value);
+  }
+  while (el.firstChild) replacement.appendChild(el.firstChild);
+  el.replaceWith(replacement);
+  return replacement;
+}
+
+/**
+ * Repairs HTML on its way into a creative pane, before the tree is built, and
+ * reports what it did. Every repair here loses nothing:
+ * - header, nav, main and footer become div, so their classes survive the page's
+ *   sanitizer;
+ * - h1 becomes h2, because the page title is the page's one h1;
+ * - a paragraph that holds a link, button or image becomes a div, so the editor
+ *   can reach the link;
+ * - text outside a heading, paragraph or list item is put into a paragraph, so
+ *   the editor can reach it.
+ * - an icon's stroke attributes become classes, so its outline survives the
+ *   page's sanitizer.
+ * Two things are reported as lost: a video button whose settings are not JSON
+ * (the settings are removed) and classes for a screen size the site does not
+ * have (they are kept, and do nothing).
+ */
+export function prepareCreativeHtml(html: string): {
+  html: string;
+  report: IngestReport;
+} {
+  const report = emptyReport();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+
+  for (const tag of WRAPPER_TAGS) {
+    for (const el of Array.from(doc.body.querySelectorAll(tag))) {
+      renameElement(el, 'div');
+      note(report, 'wrapper-renamed', tag);
+    }
+  }
+  for (const el of Array.from(doc.body.querySelectorAll('h1'))) {
+    renameElement(el, 'h2');
+    note(report, 'h1-renamed');
+  }
+
+  // An icon's outline is usually drawn with stroke attributes, which the page's
+  // sanitizer removes. Each becomes a class that says the same thing in CSS
+  // (stroke-width="1.5" becomes [stroke-width:1.5]), so the icon is drawn as
+  // it was written. A value a class cannot carry is left for the sanitizer.
+  for (const el of Array.from(doc.body.querySelectorAll('svg, svg path'))) {
+    for (const name of SVG_STYLE_ATTRIBUTES) {
+      const value = (el.getAttribute(name) || '').trim();
+      if (!/^[#\w.%-]+$/.test(value)) continue;
+      el.classList.add(`[${name}:${value}]`);
+      el.removeAttribute(name);
+      note(report, 'svg-restyled', name);
+    }
+  }
+
+  // A link, button or image inside a paragraph has no handle in the editor.
+  // The paragraph becomes a div with the same classes; the pass below puts its
+  // words back into paragraphs that sit in the same line, beside the link.
+  // A heading or a list item is left alone: neither can become a div without
+  // changing what it is.
+  for (const el of Array.from(doc.body.querySelectorAll('p'))) {
+    if (!holdsLink(el)) continue;
+    renameElement(el, 'div');
+    note(report, 'link-freed');
+  }
+
+  for (const el of Array.from(doc.body.children)) makeTextEditable(el, report);
+
+  for (const el of Array.from(
+    doc.body.querySelectorAll('[data-bunny-payload]')
+  )) {
+    try {
+      JSON.parse(el.getAttribute('data-bunny-payload') || '');
+    } catch {
+      el.removeAttribute('data-bunny-payload');
+      note(report, 'payload-dropped');
+    }
+  }
+
+  for (const el of Array.from(doc.body.querySelectorAll('[class]'))) {
+    for (const cls of (el.getAttribute('class') || '').split(/\s+/)) {
+      if (DEAD_BREAKPOINT.test(cls)) note(report, 'dead-breakpoint', cls);
+    }
+  }
+
+  return { html: doc.body.innerHTML, report };
+}
+
 /**
  * Scanner: Detects Assets based on Tags or Background Image URLs.
  */
@@ -278,9 +534,7 @@ function extractMetadataFromNode(
       buttonPayload: {
         callbackPayload: el.getAttribute('data-callback') || '',
         isExternalUrl: el.getAttribute('data-external') === 'true',
-        bunnyPayload: el.getAttribute('data-bunny-payload')
-          ? JSON.parse(el.getAttribute('data-bunny-payload')!)
-          : undefined,
+        bunnyPayload: readBunnyPayload(el),
       },
     };
     logger.log(`[Discovery] MATCH: <a> tag`, meta);
@@ -295,9 +549,7 @@ function extractMetadataFromNode(
       buttonPayload: {
         callbackPayload: el.getAttribute('data-callback') || '',
         isExternalUrl: el.getAttribute('data-external') === 'true',
-        bunnyPayload: el.getAttribute('data-bunny-payload')
-          ? JSON.parse(el.getAttribute('data-bunny-payload')!)
-          : undefined,
+        bunnyPayload: readBunnyPayload(el),
       },
     };
     logger.log(`[Discovery] MATCH: <button> tag`, meta);
@@ -366,16 +618,7 @@ function processNode(
 ): HtmlAstNode {
   const tagName = el.tagName.toLowerCase();
 
-  const isTextEditable = [
-    'p',
-    'h1',
-    'h2',
-    'h3',
-    'h4',
-    'h5',
-    'h6',
-    'li',
-  ].includes(tagName);
+  const isTextEditable = TEXT_EDITABLE_TAGS.includes(tagName);
 
   const metadataCheck = extractMetadataFromNode(el, 'temp', registry);
   const isIdentifiableAsset = !!metadataCheck;
@@ -423,7 +666,8 @@ function processNode(
         attrs['class'] = Array.from(new Set(tokens.filter(Boolean))).join(' ');
       } else if (
         allowedAttributes.includes(attr.name) ||
-        /^aria-[a-z]+$/.test(attr.name)
+        /^aria-[a-z]+$/.test(attr.name) ||
+        keepsSvgAttribute(el, attr.name)
       ) {
         logger.log(
           `Keeping attribute on <${tagName}>:`,
@@ -509,7 +753,8 @@ function processRehydratedNode(
     for (const attr of Array.from(el.attributes)) {
       if (
         allowedAttributes.includes(attr.name) ||
-        /^aria-[a-z]+$/.test(attr.name)
+        /^aria-[a-z]+$/.test(attr.name) ||
+        keepsSvgAttribute(el, attr.name)
       ) {
         attrs[attr.name] = attr.value;
       }
@@ -655,6 +900,92 @@ export async function regenerateCreativePane(
   }
 
   return newPayload;
+}
+
+// The parts of an element's identity that are not in the HTML a model is shown:
+// cleanHtml takes out data-file-id and replaces unsaved image data with
+// /static.jpg, so a refined pane comes back without them.
+const PLACEHOLDER_SRC = '/static.jpg';
+
+/**
+ * After a refine: gives every image that kept its data-ast-id the identity it
+ * had before (uploaded file, artpack image, unsaved image data, source), unless
+ * the reply gave it a different source of its own.
+ */
+export function restoreAssetIdentity(
+  refined: CreativePanePayload,
+  previous: CreativePanePayload | undefined
+): CreativePanePayload {
+  const before = previous?.editableElements;
+  if (!before) return refined;
+
+  const result = JSON.parse(JSON.stringify(refined)) as CreativePanePayload;
+  const previousAttrs: Record<string, Record<string, string>> = {};
+  const collect = (nodes: HtmlAstNode[]) => {
+    for (const node of nodes) {
+      if (node.id) previousAttrs[node.id] = node.attrs || {};
+      if (node.children) collect(node.children);
+    }
+  };
+  collect(previous.tree || []);
+
+  const restore = (nodes: HtmlAstNode[]) => {
+    for (const node of nodes) {
+      const was = node.id ? before[node.id] : undefined;
+      const now = node.id ? result.editableElements?.[node.id] : undefined;
+      if (
+        node.id &&
+        was &&
+        now &&
+        node.tag === 'img' &&
+        was.tagName === 'img'
+      ) {
+        const src = node.attrs?.src || '';
+        if (src === PLACEHOLDER_SRC || src === was.src) {
+          const attrs = (node.attrs = node.attrs || {});
+          const old = previousAttrs[node.id] || {};
+          for (const name of [
+            'src',
+            'srcset',
+            'data-file-id',
+            'data-collection',
+            'data-image',
+          ]) {
+            if (old[name] !== undefined) attrs[name] = old[name];
+            else if (name !== 'src') delete attrs[name];
+          }
+          result.editableElements[node.id] = {
+            ...now,
+            src: was.src,
+            srcSet: was.srcSet,
+            fileId: was.fileId,
+            collection: was.collection,
+            image: was.image,
+            base64Data: was.base64Data,
+          };
+        }
+      } else if (
+        node.id &&
+        was &&
+        now &&
+        was.isCssBackground &&
+        now.isCssBackground
+      ) {
+        if (now.src === was.src) {
+          result.editableElements[node.id] = {
+            ...now,
+            fileId: was.fileId,
+            collection: was.collection,
+            image: was.image,
+            base64Data: was.base64Data,
+          };
+        }
+      }
+      if (node.children) restore(node.children);
+    }
+  };
+  restore(result.tree || []);
+  return result;
 }
 
 /**

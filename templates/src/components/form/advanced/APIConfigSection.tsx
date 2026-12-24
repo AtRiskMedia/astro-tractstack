@@ -6,6 +6,7 @@ import EnumSelect from '../EnumSelect';
 import YouTubePrivacyPolicy from './YouTubePrivacyPolicy';
 import CapabilitiesPanel, { CAPABILITIES_PANEL_ID } from './CapabilitiesPanel';
 import type { ModuleId } from '@/utils/api/featuresConfig';
+import { saveAdvancedConfig } from '@/utils/api/advancedConfig';
 import {
   subscribeYouTubePush,
   type YouTubePushState,
@@ -76,6 +77,7 @@ const GOOGLE_RETURN_ERRORS: Record<string, string> = {
 };
 // The sections whose setup needs keys only the main admin may change.
 const MAIN_ONLY_SETUP = new Set([
+  'claude',
   'aai',
   'bunny',
   'shopify',
@@ -92,6 +94,8 @@ export default function APIConfigSection({
   const { state, updateField, errors, isDirty, saveState } = formState;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isRemovingClaudeKey, setIsRemovingClaudeKey] = useState(false);
+  const [removeClaudeKeyError, setRemoveClaudeKeyError] = useState('');
   const [isYouTubePolicyOpen, setIsYouTubePolicyOpen] = useState(false);
   const [isGoogleConnecting, setIsGoogleConnecting] = useState(false);
   const [isGoogleDisconnecting, setIsGoogleDisconnecting] = useState(false);
@@ -386,6 +390,10 @@ export default function APIConfigSection({
 
   // Status flags
   const aaiConfigured = status?.aaiAPIKeySet;
+  const claudeConfigured = status?.claudeAPIKeySet;
+  // Which service writes designs and copy: Claude when its key is set, else
+  // AssemblyAI when its key is set, else nothing.
+  const textVendor = status?.textVendor || '';
   const shopifyStorefrontConfigured = status?.shopifyStorefrontTokenSet;
   const shopifySecretConfigured = status?.shopifyApiSecretSet;
   const shopifyDomainConfigured = status?.shopifyStoreDomainSet;
@@ -477,6 +485,7 @@ export default function APIConfigSection({
   const googleClientSaved = youtubeCredentialsSaved;
   // An unset section is collapsed behind its switch; a set one is always shown.
   const sectionSet: Record<string, boolean> = {
+    claude: Boolean(claudeConfigured),
     aai: Boolean(aaiConfigured),
     bunny: Boolean(bunnyKeyConfigured || bunnyLibraryConfigured),
     shopify: Boolean(
@@ -531,6 +540,29 @@ export default function APIConfigSection({
       );
     }
     return renderStatusBadge(false);
+  };
+
+  // Removes the stored Claude key at once (it is not part of the form's save:
+  // an empty key field keeps what is stored). Designs and copy then go through
+  // AssemblyAI when its key is set, or are off.
+  const handleRemoveClaudeKey = async () => {
+    const confirmed = window.confirm(
+      aaiConfigured
+        ? 'Remove the Claude key? Designs and copy will be written through AssemblyAI.'
+        : 'Remove the Claude key? Designs and copy will be turned off.'
+    );
+    if (!confirmed) return;
+    setIsRemovingClaudeKey(true);
+    setRemoveClaudeKeyError('');
+    try {
+      await saveAdvancedConfig(tenantId, { REMOVE_CLAUDE_API_KEY: true });
+      window.location.reload();
+    } catch (error) {
+      setRemoveClaudeKeyError(
+        error instanceof Error ? error.message : 'The key could not be removed.'
+      );
+      setIsRemovingClaudeKey(false);
+    }
   };
 
   const renderStatusBadge = (isConfigured: boolean | undefined) => {
@@ -718,6 +750,94 @@ export default function APIConfigSection({
             }}
           />
 
+          <p className="text-sm text-gray-700">
+            Designs and copy are written by:{' '}
+            <strong>
+              {status === null
+                ? '...'
+                : textVendor === 'claude'
+                  ? 'Claude'
+                  : textVendor === 'aai'
+                    ? 'AssemblyAI'
+                    : 'nothing yet: add a Claude or AssemblyAI key'}
+            </strong>
+          </p>
+
+          {/* Claude Section */}
+          <div
+            id={sectionElementId('claude')}
+            className="border-t border-gray-100 pt-6"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h4 className="text-sm font-bold text-gray-900">
+                Claude (designs and copy)
+              </h4>
+              {renderStatusBadge(claudeConfigured)}
+            </div>
+            {!sectionSet.claude && (
+              <>
+                <BooleanToggle
+                  label="Set up Claude"
+                  size="sm"
+                  value={isSectionOpen('claude')}
+                  onChange={(value) => setSectionOpen('claude', value)}
+                  disabled={!isMain}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+              </>
+            )}
+            {isSectionOpen('claude') && (
+              <>
+                <StringInput
+                  label="API Key"
+                  value={state.claudeApiKey}
+                  onChange={(value) => updateField('claudeApiKey', value)}
+                  type="password"
+                  placeholder={
+                    claudeConfigured
+                      ? '••••••••••••••••'
+                      : 'Enter Claude API key'
+                  }
+                  disabled={!isMain}
+                  error={errors.claudeApiKey}
+                />
+                {!isMain && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Only the main admin can change this.
+                  </p>
+                )}
+                <p className="mt-2 text-xs text-gray-500">
+                  Optional. With a Claude key, designs and copy are written
+                  through your own Claude account. Without one they are written
+                  through AssemblyAI. The key is checked with Claude when you
+                  save.
+                  {claudeConfigured && ' Leave blank to keep the existing key.'}
+                </p>
+                {claudeConfigured && isMain && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleRemoveClaudeKey}
+                      disabled={isRemovingClaudeKey}
+                      className="mt-2 text-xs font-bold text-red-700 underline hover:text-red-900 disabled:opacity-50"
+                    >
+                      {isRemovingClaudeKey ? 'Removing...' : 'Remove key'}
+                    </button>
+                    {removeClaudeKeyError && (
+                      <p className="mt-1 text-xs text-red-700">
+                        {removeClaudeKeyError}
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+
           {/* AssemblyAI Section */}
           <div
             id={sectionElementId('aai')}
@@ -725,7 +845,7 @@ export default function APIConfigSection({
           >
             <div className="mb-4 flex items-center justify-between">
               <h4 className="text-sm font-bold text-gray-900">
-                AssemblyAI (Audio Intelligence)
+                AssemblyAI (transcription)
               </h4>
               {renderStatusBadge(aaiConfigured)}
             </div>
@@ -766,9 +886,9 @@ export default function APIConfigSection({
                   </p>
                 )}
                 <p className="mt-2 text-xs text-gray-500">
-                  {aaiConfigured
-                    ? 'Leave blank to keep existing key.'
-                    : 'Required for audio transcription and analysis.'}
+                  Needed for transcripts. Also writes designs and copy when no
+                  Claude key is set.
+                  {aaiConfigured && ' Leave blank to keep the existing key.'}
                 </p>
               </>
             )}
