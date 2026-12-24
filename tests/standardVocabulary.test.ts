@@ -6,13 +6,14 @@ import {
   buildResponsiveClassLookup,
 } from '@/utils/compositor/aiPaneParser';
 
-// What a standard pane can hold, as the parser itself decides it. The counts are
-// the ones the audit of 2026-12-19 recorded (plans/LLM/02-pane-contracts.md).
+// What a standard pane can hold, as the parser itself decides it. The counts
+// pin the size of the class table: a change to the table changes them, and the
+// prompt rules that describe the table are then due a look.
 describe('standard pane vocabulary', () => {
   const responsive = buildResponsiveClassLookup();
   const button = buildButtonClassLookup();
 
-  it('has the class table the audit counted', () => {
+  it('has a class table of the expected size', () => {
     expect(Object.keys(tailwindClasses).length).toBe(152);
     expect(responsive.size).toBe(20229);
   });
@@ -26,7 +27,7 @@ describe('standard pane vocabulary', () => {
     }
   });
 
-  it('cannot express what the audit listed', () => {
+  it('cannot express what the prompt rules say it cannot', () => {
     const notExpressible = [
       'font-semibold',
       'font-extrabold',
