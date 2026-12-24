@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useStore } from '@nanostores/react';
-import { classNames } from '@/utils/helpers';
 import {
   epinetCustomFilters,
   setEpinetCustomFilters,

@@ -183,8 +183,6 @@ const BG_COLOUR = new RegExp(
 export const isPaneColour = (value: unknown): value is string =>
   typeof value === 'string' && BG_COLOUR.test(value.trim());
 
-const DEAD_BREAKPOINT = /^(sm|lg|2xl):/;
-
 export function buildResponsiveClassLookup(): Map<string, ClassLookupValue> {
   if (RESPONSIVE_CLASS_LOOKUP) {
     return RESPONSIVE_CLASS_LOOKUP;

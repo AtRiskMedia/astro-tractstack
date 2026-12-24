@@ -33,10 +33,6 @@ interface RecipeBuilderProps {
   onClose: () => void;
 }
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500';
-const labelClass = 'mb-1 block text-xs font-bold text-gray-700';
-
 export default function RecipeBuilder({
   category,
   recipeName,

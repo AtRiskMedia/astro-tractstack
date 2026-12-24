@@ -298,10 +298,10 @@ const AddPaneBreakPanel = ({
       <style>{comboboxItemStyles}</style>
       <div className="group flex w-full gap-1 rounded-md bg-white p-1.5">
         <button
-          onClick={() => setMode(PaneAddMode.DEFAULT)}
+          onClick={() => setMode(PaneAddMode.NEW)}
           className="w-fit rounded bg-gray-100 px-3 py-1 text-sm text-gray-700 transition-colors hover:bg-gray-200 focus:bg-gray-200"
         >
-          ← Go Back
+          ← All options
         </button>
 
         <div className="ml-4 flex flex-wrap items-center gap-x-6 gap-y-2 py-2">

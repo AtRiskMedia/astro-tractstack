@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - a creative pane keeps an inline `svg` icon made of `path` elements: the tree stores `viewBox`, `xmlns` and `preserveAspectRatio` on the svg and `d` and `fill` on a path (what the page's sanitizer keeps), and stroke attributes become classes. It was stored without its drawing before
 - Re-Style keeps a creative pane's own CSS: what Tailwind classes cannot express (keyframes, a pseudo-element, a selector that reaches another element) comes back in a style block and is stored as the pane's CSS, and the pane's CSS before and after is compared (`cssCarry.ts`): an animation, pseudo-element, condition or reaching rule that went missing gets the second try and is listed if still missing. It was dropped before
 - every generated result is reviewed before it is used, in one way: Standard Layout, Two-Column Grid, Design Library copy, Creative Design, Re-Style and Re-Color each show the result with Cancel, Back to the prompt (the form, with what was entered) and Accept (`PaneReview.tsx`). A standard pane is shown as a picture; Re-Color shows the pane's own copy in the new design and changes nothing until Apply design. Before, only creative panes were reviewed and a standard pane was inserted at once
-- Paste HTML is a card of its own under Design New, offered with or without a key. It was a small link at the foot of Creative Design, so a site with no key could not reach it
+- the + between panes opens one menu of compact tiles, on one level: Standard Layout, Two-Column Grid, Creative Design, Design Library, Paste HTML, Code Hook, Visual Break and Re-use Pane, with Blank Slate under them. It was a row of text chips, one of which (Design New) opened a second menu of cards. Inside a tile's own screen, "All options" returns to the tiles
+- Code Hook has a screen of its own in the same frame as the other ways to add a pane: a header line, a search box, every hook as a tile with the chosen one marked, and a button that is always in the same place. It was one thin row with a dropdown, and choosing a hook moved the page
+- Paste HTML is a tile of its own, offered with or without a key. It was a small link at the foot of Creative Design, so a site with no key could not reach it
 - a design whose default text colour is plainly hard to read against what is behind it (a contrast under 3 to 1) is reported and gets the second try
 - the AssemblyAI gateway is asked for `claude-sonnet-5-5` at low reasoning effort (it was `claude-sonnet-4-6`); needs the matching tractstack-go
 - the prompt rules say what to do when a brief asks for what a pane cannot hold (the nearest thing that works, never an imitation such as a form drawn from paragraphs, never a word to the visitor about the limit), and that a `tel:` link is not served
@@ -43,6 +45,8 @@ Needs the matching tractstack-go, which has the new routes, the Claude key and t
 
 ### Removed
 
+- pasting a pane as JSON (`AddPanePanel_paste.tsx`, the Paste Pane chip) and the development-only button that copied a pane's JSON to the clipboard (`copyPaneToClipboard`)
+- ten unused imports and constants the compiler reports with `--noUnusedLocals`
 - the Shell JSON direct inject in the Standard Layout and Two-Column forms (`DirectInjectStep.tsx`): it took a model's raw design JSON, showed no warnings, and is not needed now that every generation is checked and reviewed
 
 ### Fixed

@@ -193,7 +193,7 @@ const creativeRules = (prompts as { rules: { creative: string } }).rules
 
 const creativePane = `# Creative pane HTML
 
-You are writing one section of a web page as HTML (and optionally CSS) for a TractStack "creative pane". The site owner pastes your output into Storykeep: Add pane → Design New → Paste HTML. This is content, not code: no Astro, no JavaScript, no files, no rebuild.
+You are writing one section of a web page as HTML (and optionally CSS) for a TractStack "creative pane". The site owner pastes your output into Storykeep: Add pane → Paste HTML. This is content, not code: no Astro, no JavaScript, no files, no rebuild.
 
 ## What happens to your HTML
 - It is stored as a tree, and served through a sanitizer on every request. An element or attribute the sanitizer does not allow is removed from the live page without an error.
@@ -317,7 +317,7 @@ export const creativePaneBlock: GuideBlock = {
   id: 'creativePane',
   title: 'Creative pane HTML',
   summary: [
-    'HTML and CSS an agent writes for one section of a page, pasted through Add pane → Design New → Paste HTML.',
+    'HTML and CSS an agent writes for one section of a page, pasted through Add pane → Paste HTML.',
     'Content, not code. Live when the page is saved; no rebuild.',
   ],
   context: creativePane,

@@ -11,7 +11,6 @@ import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import PaintBrushIcon from '@heroicons/react/24/outline/PaintBrushIcon';
 import ArchiveBoxArrowDownIcon from '@heroicons/react/24/outline/ArchiveBoxArrowDownIcon';
 import ArrowPathRoundedSquareIcon from '@heroicons/react/24/outline/ArrowPathRoundedSquareIcon';
-import ArrowDownTrayIcon from '@heroicons/react/24/outline/ArrowDownTrayIcon';
 import SparklesIcon from '@heroicons/react/24/solid/SparklesIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import ArrowUpIcon from '@heroicons/react/24/outline/ArrowUpIcon';
@@ -30,7 +29,6 @@ import {
 } from '@/stores/storykeep';
 import { selectionStore } from '@/stores/selection';
 import { getCtx } from '@/stores/nodes';
-import { copyPaneToClipboard } from '@/utils/compositor/designLibraryHelper';
 import { revealAfterRender } from '@/utils/compositor/domHelpers';
 import { SaveToLibraryModal } from '@/components/edit/state/SaveToLibraryModal';
 import { RestylePaneModal } from '@/components/edit/pane/RestylePaneModal';
@@ -132,7 +130,6 @@ const ConfigPanePanel = ({
   );
 
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
-  const [wasCopied, setWasCopied] = useState(false);
 
   useEffect(() => {
     if (isActiveMode && activePaneMode.mode) {
@@ -218,15 +215,6 @@ const ConfigPanePanel = ({
   const handleSaveClick = (e: MouseEvent) => {
     e.stopPropagation();
     setIsSaveModalOpen(true);
-  };
-
-  const handleCopyToClipboard = async (e: MouseEvent) => {
-    e.stopPropagation();
-    const success = await copyPaneToClipboard(nodeId);
-    if (success) {
-      setWasCopied(true);
-      setTimeout(() => setWasCopied(false), 2000);
-    }
   };
 
   // Delete & Reorder Handlers
@@ -465,21 +453,6 @@ const ConfigPanePanel = ({
                   <DocumentTextIcon className="h-4 w-4" />
                 </button>
               </>
-            )}
-            {import.meta.env.DEV && !isHtmlAstPane && (
-              <button
-                title="Copy Pane Design to Clipboard"
-                onClick={handleCopyToClipboard}
-                className={`flex h-7 w-7 items-center justify-center rounded-full p-1 shadow-sm transition-colors ${
-                  wasCopied ? 'bg-green-500' : 'bg-gray-600 hover:bg-gray-700'
-                }`}
-              >
-                {wasCopied ? (
-                  <CheckIcon className="h-4 w-4 text-white" />
-                ) : (
-                  <ArrowDownTrayIcon className="h-4 w-4 text-white" />
-                )}
-              </button>
             )}
           </div>
         </div>

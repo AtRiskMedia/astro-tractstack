@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import SwatchIcon from '@heroicons/react/24/outline/SwatchIcon';
 import SquaresPlusIcon from '@heroicons/react/24/outline/SquaresPlusIcon';
 import DocumentIcon from '@heroicons/react/24/outline/DocumentIcon';
 import PaintBrushIcon from '@heroicons/react/24/outline/PaintBrushIcon';
 import CodeBracketIcon from '@heroicons/react/24/outline/CodeBracketIcon';
 import CodeBracketSquareIcon from '@heroicons/react/24/outline/CodeBracketSquareIcon';
+import ArrowsUpDownIcon from '@heroicons/react/24/outline/ArrowsUpDownIcon';
+import DocumentDuplicateIcon from '@heroicons/react/24/outline/DocumentDuplicateIcon';
 import { NodesContext, getCtx } from '@/stores/nodes';
 import { cloneDeep } from '@/utils/helpers';
 import { hasTextGenerationStore } from '@/stores/storykeep';
@@ -31,6 +33,17 @@ type Step =
   | 'ai-creative';
 
 type InitialChoice = 'library' | 'ai' | 'blank';
+
+// The colour of a tile: the kinds that write with a model stand apart.
+type Tone = 'cyan' | 'purple' | 'pink';
+const TONES: Record<Tone, { border: string; icon: string }> = {
+  cyan: { border: 'hover:border-cyan-500', icon: 'bg-cyan-50 text-cyan-600' },
+  purple: {
+    border: 'hover:border-purple-500',
+    icon: 'bg-purple-50 text-purple-600',
+  },
+  pink: { border: 'hover:border-pink-500', icon: 'bg-pink-50 text-pink-600' },
+};
 type LayoutChoice = 'standard' | 'grid' | 'creative';
 
 interface AddPaneNewPanelProps {
@@ -55,6 +68,7 @@ const AddPaneNewPanel = ({
   const ctx = providedCtx || getCtx();
   const hasTextGeneration = useStore(hasTextGenerationStore);
   const isTemplate = useStore(ctx.isTemplate);
+  const hasPanes = useStore(ctx.hasPanes);
 
   const [step, setStep] = useState<Step>('initial');
   const rootRef = useRevealOnChange<HTMLDivElement>(step);
@@ -179,136 +193,114 @@ const AddPaneNewPanel = ({
     setStep('library-copy');
   };
 
+  // One tile of the menu: an icon, a name and a line of what it is.
+  const tile = (
+    key: string,
+    title: string,
+    text: string,
+    icon: ReactNode,
+    tone: Tone,
+    onClick: () => void
+  ) => (
+    <button
+      key={key}
+      onClick={onClick}
+      className={`flex items-start gap-3 rounded-lg border border-gray-200 bg-white p-3 text-left transition-all duration-200 hover:shadow-md ${TONES[tone].border}`}
+    >
+      <div className={`flex-none rounded-full p-2 ${TONES[tone].icon}`}>
+        {icon}
+      </div>
+      <div>
+        <h4 className="text-sm font-bold text-gray-800">{title}</h4>
+        <p className="mt-0.5 text-xs text-gray-500">{text}</p>
+      </div>
+    </button>
+  );
+
+  // Everything a pane can be made from, on one level. The three that write
+  // with a model need a text service; a context page has no breaks and no
+  // re-use; a template has no library, re-use or code hook.
   const renderInitialStep = () => {
-    const designLibraryButton = !isTemplate && (
-      <button
-        key="library"
-        onClick={() => handleInitialChoice('library')}
-        className="group relative flex flex-col items-center justify-center rounded-xl border-2 border-gray-200 bg-white p-6 transition-all duration-200 hover:border-cyan-500 hover:shadow-md"
-      >
-        <div className="mb-3 rounded-full bg-cyan-50 p-3 text-cyan-600 hover:bg-cyan-100 hover:text-cyan-700">
-          <SwatchIcon className="h-8 w-8" />
-        </div>
-        <h4 className="text-base font-bold text-gray-800">Design Library</h4>
-        <p className="mt-1 text-center text-xs text-gray-500">
-          Browse pre-built templates and saved designs.
-        </p>
-      </button>
-    );
-
-    const codeHookButton = !isTemplate && (
-      <button
-        key="codehook"
-        onClick={() => setParentMode(PaneAddMode.CODEHOOK, false)}
-        className="group relative flex flex-col items-center justify-center rounded-xl border-2 border-gray-200 bg-white p-6 transition-all duration-200 hover:border-cyan-500 hover:shadow-md"
-      >
-        <div className="mb-3 rounded-full bg-cyan-50 p-3 text-cyan-600 hover:bg-cyan-100 hover:text-cyan-700">
-          <CodeBracketIcon className="h-8 w-8" />
-        </div>
-        <h4 className="text-base font-bold text-gray-800">Code Hook</h4>
-        <p className="mt-1 text-center text-xs text-gray-500">
-          Add a ready-made block: content lists, videos, products and more.
-        </p>
-      </button>
-    );
-
-    // Pasting a section needs no text service: it is offered with or without a key.
-    const pasteHtmlButton = (
-      <button
-        key="paste-html"
-        onClick={() => setStep('creativeInject')}
-        className="group relative flex flex-col items-center justify-center rounded-xl border-2 border-gray-200 bg-white p-6 transition-all duration-200 hover:border-cyan-500 hover:shadow-md"
-      >
-        <div className="mb-3 rounded-full bg-cyan-50 p-3 text-cyan-600 hover:bg-cyan-100 hover:text-cyan-700">
-          <CodeBracketSquareIcon className="h-8 w-8" />
-        </div>
-        <h4 className="text-base font-bold text-gray-800">Paste HTML</h4>
-        <p className="mt-1 text-center text-xs text-gray-500">
-          Bring a section of your own: HTML with Tailwind classes, and CSS if it
-          needs any.
-        </p>
-      </button>
-    );
-
-    const standardLayoutButton = hasTextGeneration && (
-      <button
-        key="standard"
-        onClick={() => handleInitialChoice('ai', 'standard')}
-        className="group relative flex flex-col items-center justify-center rounded-xl border-2 border-gray-200 bg-white p-6 transition-all duration-200 hover:border-purple-500 hover:shadow-md"
-      >
-        <div className="absolute right-3 top-3 rounded-full bg-purple-100 px-2 py-0.5 text-base font-bold text-purple-700">
-          Design with AI
-        </div>
-        <div className="mb-3 rounded-full bg-purple-50 p-3 text-purple-600 hover:bg-purple-100 hover:text-purple-700">
-          <DocumentIcon className="h-8 w-8" />
-        </div>
-        <h4 className="text-base font-bold text-gray-800">Standard Layout</h4>
-        <p className="mt-1 text-center text-xs text-gray-500">
-          Single column flow. Perfect for articles and intros.
-        </p>
-      </button>
-    );
-
-    const gridLayoutButton = hasTextGeneration && (
-      <button
-        key="grid"
-        onClick={() => handleInitialChoice('ai', 'grid')}
-        className="group relative flex flex-col items-center justify-center rounded-xl border-2 border-gray-200 bg-white p-6 transition-all duration-200 hover:border-purple-500 hover:shadow-md"
-      >
-        <div className="absolute right-3 top-3 rounded-full bg-purple-100 px-2 py-0.5 text-base font-bold text-purple-700">
-          Design with AI
-        </div>
-        <div className="mb-3 rounded-full bg-purple-50 p-3 text-purple-600 hover:bg-purple-100 hover:text-purple-700">
-          <SquaresPlusIcon className="h-8 w-8" />
-        </div>
-        <h4 className="text-base font-bold text-gray-800">Two-Column Grid</h4>
-        <p className="mt-1 text-center text-xs text-gray-500">
-          Split content. Great for features and comparisons.
-        </p>
-      </button>
-    );
-
-    const creativeDesignButton = hasTextGeneration && (
-      <button
-        key="creative"
-        onClick={() => handleInitialChoice('ai', 'creative')}
-        className="group relative flex flex-col items-center justify-center rounded-xl border-2 border-gray-200 bg-white p-6 transition-all duration-200 hover:border-pink-500 hover:shadow-md"
-      >
-        <div className="absolute right-3 top-3 rounded-full bg-pink-100 px-2 py-0.5 text-base font-bold text-pink-700">
-          Design with AI
-        </div>
-        <div className="mb-3 rounded-full bg-pink-50 p-3 text-pink-600 hover:bg-pink-100 hover:text-pink-700">
-          <PaintBrushIcon className="h-8 w-8" />
-        </div>
-        <h4 className="text-base font-bold text-gray-800">Creative Design</h4>
-        <p className="mt-1 text-center text-xs text-gray-500">
-          Free-form HTML/CSS generation. Unique layouts.
-        </p>
-      </button>
-    );
-
-    const buttonList = first
-      ? [
-          creativeDesignButton,
-          gridLayoutButton,
-          designLibraryButton,
-          standardLayoutButton,
-          pasteHtmlButton,
-          codeHookButton,
-        ]
-      : [
-          standardLayoutButton,
-          designLibraryButton,
-          creativeDesignButton,
-          gridLayoutButton,
-          pasteHtmlButton,
-          codeHookButton,
-        ];
+    const iconClass = 'h-5 w-5';
+    const tiles = [
+      hasTextGeneration &&
+        tile(
+          'standard',
+          'Standard Layout',
+          'One column, written and styled by AI.',
+          <DocumentIcon className={iconClass} />,
+          'purple',
+          () => handleInitialChoice('ai', 'standard')
+        ),
+      hasTextGeneration &&
+        tile(
+          'grid',
+          'Two-Column Grid',
+          'Two columns, written and styled by AI.',
+          <SquaresPlusIcon className={iconClass} />,
+          'purple',
+          () => handleInitialChoice('ai', 'grid')
+        ),
+      hasTextGeneration &&
+        tile(
+          'creative',
+          'Creative Design',
+          'A free-form section, coded by AI.',
+          <PaintBrushIcon className={iconClass} />,
+          'pink',
+          () => handleInitialChoice('ai', 'creative')
+        ),
+      !isTemplate &&
+        tile(
+          'library',
+          'Design Library',
+          'Ready-made and saved designs.',
+          <SwatchIcon className={iconClass} />,
+          'cyan',
+          () => handleInitialChoice('library')
+        ),
+      tile(
+        'paste-html',
+        'Paste HTML',
+        'A section of your own, with CSS if it needs any.',
+        <CodeBracketSquareIcon className={iconClass} />,
+        'cyan',
+        () => setStep('creativeInject')
+      ),
+      !isTemplate &&
+        tile(
+          'codehook',
+          'Code Hook',
+          'Content lists, videos, products and more.',
+          <CodeBracketIcon className={iconClass} />,
+          'cyan',
+          () => setParentMode(PaneAddMode.CODEHOOK, false)
+        ),
+      !isContextPane &&
+        tile(
+          'break',
+          'Visual Break',
+          'A shaped divider between two panes.',
+          <ArrowsUpDownIcon className={iconClass} />,
+          'cyan',
+          () => setParentMode(PaneAddMode.BREAK, false)
+        ),
+      !isContextPane &&
+        !isTemplate &&
+        tile(
+          'reuse',
+          'Re-use Pane',
+          'A pane this site already has.',
+          <DocumentDuplicateIcon className={iconClass} />,
+          'cyan',
+          () => setParentMode(PaneAddMode.REUSE, false)
+        ),
+    ];
 
     return (
-      <div className="space-y-4 p-4">
+      <div className="space-y-3 p-3">
         {!hasTextGeneration && (
-          <div className="rounded-lg border-l-4 border-blue-400 bg-blue-50 p-4 shadow-sm">
+          <div className="rounded-lg border-l-4 border-blue-400 bg-blue-50 p-3 shadow-sm">
             <p className="text-sm text-blue-800">
               Tract Stack can design panes and write copy for you. Add a Claude
               or AssemblyAI key under Advanced settings to turn this on. See{' '}
@@ -325,24 +317,27 @@ const AddPaneNewPanel = ({
           </div>
         )}
 
-        <div className="mx-auto mb-6 max-w-xl text-center">
-          <h3 className="text-lg font-bold text-gray-800">
-            {isContextPane
-              ? 'One focused page for in-context links.'
-              : "Don't publish a page. Stack your story."}
-          </h3>
-          <p className="text-sm text-gray-500">
-            {isContextPane
-              ? 'Readers open this URL from links on your Smart Tract—definitions, offers, FAQs, or anything that needs its own address without breaking the flow. Design this single pane for that job; they close the page and return to where they came from.'
-              : 'A static page is a wall of text. A Smart Tract is a series of beats. Build one Pane at a time and give each one a single job. Every Pane acts as a listening device—telling you exactly when your audience leans in, and when they drift away.'}
-          </p>
+        {/* The welcome is for an empty page; between panes the menu is all. */}
+        {!hasPanes && (
+          <div className="mx-auto max-w-xl py-2 text-center">
+            <h3 className="text-lg font-bold text-gray-800">
+              {isContextPane
+                ? 'One focused page for in-context links.'
+                : "Don't publish a page. Stack your story."}
+            </h3>
+            <p className="text-sm text-gray-500">
+              {isContextPane
+                ? 'Readers open this URL from links on your Smart Tract—definitions, offers, FAQs, or anything that needs its own address without breaking the flow. Design this single pane for that job; they close the page and return to where they came from.'
+                : 'A static page is a wall of text. A Smart Tract is a series of beats. Build one Pane at a time and give each one a single job. Every Pane acts as a listening device—telling you exactly when your audience leans in, and when they drift away.'}
+            </p>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+          {tiles}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {buttonList}
-        </div>
-
-        <div className="mt-4 flex justify-center border-t border-gray-100 pt-4">
+        <div className="flex justify-center">
           <button
             onClick={() => handleBlankSlate()}
             className="text-sm text-gray-500 underline transition-colors hover:text-gray-800"
@@ -418,17 +413,29 @@ const AddPaneNewPanel = ({
   return (
     <div ref={rootRef} className="bg-white p-2 shadow-inner">
       <div className="group mb-2 flex w-full items-center gap-1 rounded-md bg-white p-1.5">
-        <button
-          onClick={() => setParentMode(PaneAddMode.DEFAULT, first)}
-          className="w-fit rounded bg-gray-100 px-3 py-1 text-sm text-gray-700 transition-colors hover:bg-gray-200"
-        >
-          ← Go Back
-        </button>
-        <div className="ml-4 flex-none rounded px-2 py-2.5 font-action text-sm font-bold text-cyan-700 shadow-sm">
-          + Design New Pane
+        {step !== 'initial' && (
+          <button
+            onClick={() => {
+              setError(null);
+              if (step === 'library-copy') {
+                setStep('designLibrary');
+                setSelectedLibraryEntry(null);
+              } else {
+                setStep('initial');
+              }
+            }}
+            className="w-fit rounded bg-gray-100 px-3 py-1 text-sm text-gray-700 transition-colors hover:bg-gray-200"
+          >
+            ← All options
+          </button>
+        )}
+        <div className="flex-none rounded px-2 py-2.5 font-action text-sm font-bold text-cyan-700 shadow-sm">
+          + Add a Pane
         </div>
       </div>
-      <div className="min-h-96 rounded-md border bg-gray-50">
+      <div
+        className={`rounded-md border bg-gray-50 ${step === 'initial' ? '' : 'min-h-96'}`}
+      >
         {renderStep()}
       </div>
     </div>

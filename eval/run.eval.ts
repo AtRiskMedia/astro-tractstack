@@ -44,7 +44,6 @@ import {
 import {
   emptyReport,
   ingestWarnings,
-  mergeReports,
   type IngestReport,
 } from '@/utils/compositor/ingestReport';
 import { compileCreativeCss } from '@/utils/creativeCss';

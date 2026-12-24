@@ -445,12 +445,6 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/edit/pane/AddPanePanel_paste.tsx'
-      ),
-      dest: 'src/components/edit/pane/AddPanePanel_paste.tsx',
-    },
-    {
-      src: resolve(
         '../templates/src/components/edit/pane/AddPanePanel_break.tsx'
       ),
       dest: 'src/components/edit/pane/AddPanePanel_break.tsx',
