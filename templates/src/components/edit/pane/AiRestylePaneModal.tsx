@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { madeRecorder, withMade } from '@/utils/compositor/paneMade';
 import { useStore } from '@nanostores/react';
 import { Dialog } from '@ark-ui/react';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
@@ -87,6 +88,9 @@ export const AiRestylePaneModal = ({
     setAdditionalNotes('');
   };
 
+  // Gathers which model answered a Re-Color, until it is applied.
+  const madeRef = useRef<ReturnType<typeof madeRecorder> | null>(null);
+
   const handleCreativeUpdate = (template: TemplatePane) => {
     if (!paneToRestyleId) return;
     ctx.applyShellToPane(paneToRestyleId, template);
@@ -121,6 +125,10 @@ export const AiRestylePaneModal = ({
       const shellPromptKey = promptConfig.prompts.shell as keyof typeof prompts;
       const shellPromptDetails = prompts[shellPromptKey] as any;
 
+      // Which model answered, for the record of what made the pane.
+      const made = madeRecorder('re-color');
+      madeRef.current = made;
+
       const resultStr = await generateShell({
         system: shellPromptDetails.system || '',
         userTemplate: shellPromptDetails.user_template,
@@ -131,6 +139,7 @@ export const AiRestylePaneModal = ({
         },
         grid: isGrid,
         isSandboxMode,
+        onReply: made.generation(String(shellPromptKey)),
       });
 
       const { pane: hydratedTemplate, report } = parseAiPane(
@@ -202,7 +211,15 @@ export const AiRestylePaneModal = ({
               onBack={() => setPending(null)}
               onAccept={() => {
                 if (paneToRestyleId) {
-                  ctx.applyShellToPane(paneToRestyleId, pending.shell);
+                  ctx.applyShellToPane(
+                    paneToRestyleId,
+                    madeRef.current
+                      ? withMade(
+                          pending.shell,
+                          madeRef.current.record(pending.report)
+                        )
+                      : pending.shell
+                  );
                 }
                 handleClose();
               }}

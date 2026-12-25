@@ -1,8 +1,12 @@
 import type { NodesContext } from '@/stores/nodes';
-import type { PaneNode, StoryFragmentNode } from '@/types/compositorTypes';
+import type {
+  HtmlAstNode,
+  PaneNode,
+  StoryFragmentNode,
+} from '@/types/compositorTypes';
 import { MarkdownGenerator } from '@/utils/compositor/nodesMarkdownGenerator';
 import { extractTextFromAst } from '@/utils/compositor/htmlAst';
-import { callLLM } from '@/utils/compositor/aiGeneration';
+import { callLLM, type LLMReply } from '@/utils/compositor/aiGeneration';
 import { buildPrompt } from '@/utils/compositor/aiPrompts';
 
 // A page's search description and tags, written from the page's own text.
@@ -60,6 +64,42 @@ export function pageTextOf(ctx: NodesContext, storyFragmentId: string): string {
     }
   }
 
+  return parts.join('\n\n').trim();
+}
+
+/**
+ * The text of a stored page, for the same writer, from the page payload the
+ * backend serves (GET .../storyfragments/slug/:slug/full-payload, or a context
+ * page's own payload): no editor is open on the page.
+ *
+ * Each pane gives its stored markdown body, or the text of its tree when it is
+ * a creative pane. The panes are taken in the page's own order: the payload
+ * lists them in another (cached panes first). A payload with no page (a
+ * context page's) gives its panes as they come.
+ */
+export function storedPageText(payload: {
+  storyfragmentNodes?: { paneIds?: string[] }[];
+  paneNodes?: {
+    id: string;
+    markdownBody?: string;
+    htmlAst?: { tree?: HtmlAstNode[] };
+  }[];
+}): string {
+  const panes = payload.paneNodes || [];
+  const order = payload.storyfragmentNodes?.[0]?.paneIds;
+  const inOrder = Array.isArray(order)
+    ? order
+        .map((id) => panes.find((pane) => pane.id === id))
+        .filter((pane): pane is NonNullable<typeof pane> => !!pane)
+    : panes;
+
+  const parts: string[] = [];
+  for (const pane of inOrder) {
+    const text = pane.htmlAst?.tree
+      ? extractTextFromAst(pane.htmlAst.tree)
+      : (pane.markdownBody || '').trim();
+    if (text) parts.push(text);
+  }
   return parts.join('\n\n').trim();
 }
 
@@ -121,6 +161,8 @@ export async function writePageMeta(options: {
   pageText: string;
   existingTags: string[];
   isSandboxMode: boolean;
+  // Told of the reply: its model and the tokens it used.
+  onReply?: (reply: LLMReply) => void;
 }): Promise<PageMeta> {
   const prompt = buildPrompt('pageMetaPrompt', {
     PAGE_TITLE: options.title.trim() || '(untitled)',
@@ -136,6 +178,7 @@ export async function writePageMeta(options: {
     maxTokens: 600,
     schema: PAGE_META_SCHEMA,
     schemaName: 'page_meta',
+    onReply: options.onReply,
   });
   return readPageMeta(reply, options.existingTags);
 }

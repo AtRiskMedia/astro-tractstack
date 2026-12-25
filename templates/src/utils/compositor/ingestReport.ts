@@ -17,15 +17,15 @@ export type IngestKind =
   | 'wrapper-renamed'
   | 'h1-renamed'
   | 'text-made-editable'
-  | 'link-freed'
+  | 'commentary-dropped'
   | 'svg-restyled'
   | 'payload-dropped'
   | 'css-dropped'
   | 'dead-breakpoint'
   | 'element-removed'
   | 'text-not-editable'
-  | 'link-not-configurable'
-  | 'link-unset';
+  | 'link-unset'
+  | 'link-action-lost';
 
 export type IngestItem = {
   kind: IngestKind;
@@ -47,8 +47,8 @@ const REPAIRS: IngestKind[] = [
   'wrapper-renamed',
   'h1-renamed',
   'text-made-editable',
-  'link-freed',
   'svg-restyled',
+  'commentary-dropped',
 ];
 
 export const emptyReport = (): IngestReport => ({ items: [] });
@@ -161,13 +161,13 @@ export function ingestMessages(item: IngestItem): string[] {
       return [
         "Some text is not in a heading, paragraph or list item. It can't be edited later.",
       ];
-    case 'link-not-configurable':
-      return [
-        `${n} ${plural(n, 'link or button sits', 'links or buttons sit')} inside a heading or list item. ${plural(n, 'Its', 'Their')} destination can't be set in the editor.`,
-      ];
     case 'link-unset':
       return [
         `${n} ${plural(n, 'link has', 'links have')} no destination yet. Set ${plural(n, 'it', 'each one')} in the editor.`,
+      ];
+    case 'link-action-lost':
+      return [
+        `${n} ${plural(n, 'link or button that did something is', 'links or buttons that did something are')} not in the new version. Check that this is what you asked for.`,
       ];
     default:
       return [];
@@ -210,10 +210,6 @@ export function ingestFaults(report: IngestReport): string[] {
       case 'text-not-editable':
         return [
           'Put all text inside a heading (h2 to h6), a <p> or an <li>. Text directly inside a <div> or a <span> that is not within one of those cannot be edited. The label of a link or button is the one exception.',
-        ];
-      case 'link-not-configurable':
-        return [
-          'Do not put an <a>, <button> or <img> inside a heading, a <p> or an <li>. Place it beside them, as a sibling.',
         ];
       default:
         return [];

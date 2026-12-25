@@ -198,13 +198,13 @@ You are writing one section of a web page as HTML (and optionally CSS) for a Tra
 ## What happens to your HTML
 - It is stored as a tree, and served through a sanitizer on every request. An element or attribute the sanitizer does not allow is removed from the live page without an error.
 - Its Tailwind classes are compiled for this pane alone, so a class the site has never used works at once. That is different from code in src/custom, which needs a rebuild.
-- Afterwards it is edited in Storykeep, where only some things can be reached: text inside headings, paragraphs and list items can be retyped; a link, button or image that sits beside them (not inside them) can be given its destination or its picture. Nothing can be added, removed or moved: a structural change means pasting the section again.
+- Afterwards it is edited in Storykeep, where only some things can be reached: text inside headings, paragraphs and list items can be retyped; a link, button or image, beside them or inside them, can be given its destination or its picture, and a link's or button's words can be changed. Nothing can be added, removed or moved: a structural change means pasting the section again.
 - When it is pasted, Storykeep lists what will be lost or out of the editor's reach. An empty list is the goal.
 
 ${creativeRules}
 
 ## Custom CSS (optional)
-Give CSS only for what Tailwind cannot express: keyframes, complex selectors. Use your own class names in it; they are stored with the pane and apply to this pane's HTML.
+Give CSS only for what Tailwind cannot express: keyframes, complex selectors. Use your own class names in it; they are stored with the pane and apply to this pane's HTML. The CSS applies inside this pane only: a rule such as h2 { … } reaches this pane's headings and no others, and an animation's name is this pane's own. An @font-face is the exception: it is site-wide.
 
 ## Output contract
 1. The HTML of the section: one root element, nothing before or after it.
@@ -215,8 +215,7 @@ No explanations, no <html>, <head>, <body>, <script> or <style> tags.
 - An element is missing on the live page → it cannot be kept: a form, input, video, iframe or picture, or a shape inside an svg other than path (circle, rect, line, g).
 - An svg icon is there but not as drawn → only viewBox on the svg and d and fill on a path are kept. Storykeep turns stroke attributes into classes when the HTML is pasted; anything else about the icon is dropped.
 - A wrapper lost its background or spacing → it was a header, nav, main or footer. Storykeep turns these into div when pasted; write div or section yourself.
-- Text cannot be clicked into in the editor → it is not inside a heading, a p or an li. Storykeep puts such text into a p when the HTML is pasted (a p with the class inline where it shares a line); write the p yourself.
-- A link or button cannot be given a destination → it sits inside a heading or an li. Put it beside them. Inside a p, Storykeep makes the p a div when pasted and puts its words into inline paragraphs beside the link.
+- Text cannot be clicked into in the editor → it is not inside a heading, a p or an li. Storykeep puts such text into a p when the HTML is pasted: each loose piece gets a p of its own, with the class inline where it shares a line, and a loose sentence with a marked-up word in it becomes more than one piece. Write the p yourself.
 - A style does nothing → it uses sm:, lg: or 2xl:. Only md: and xl: exist.
 - A second page title appears → an h1 was used. Storykeep turns it into h2 when pasted; start at h2.
 `;

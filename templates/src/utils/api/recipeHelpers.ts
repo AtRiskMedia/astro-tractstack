@@ -140,6 +140,8 @@ export const recipeHelpers = {
       warnings: [...(response.data.warnings || []), ...lost],
       requestId: response.data.requestId || '',
       inputHash: response.data.inputHash || '',
+      vendor: response.data.vendor || '',
+      model: response.data.model || '',
     };
   },
 

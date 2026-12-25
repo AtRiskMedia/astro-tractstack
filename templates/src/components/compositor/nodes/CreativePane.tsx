@@ -16,6 +16,8 @@ import {
 } from '@/stores/storykeep';
 import { getCtx } from '@/stores/nodes';
 import type { CreativePanePayload } from '@/types/compositorTypes';
+import { scopedPaneCss } from '@/utils/compositor/scopeCss';
+import { editedHtmlOf, removedNotice } from '@/utils/compositor/htmlAst';
 
 export interface CreativePaneProps {
   nodeId: string;
@@ -82,6 +84,16 @@ function createProxyIcon(
   icon.style.cursor = 'pointer';
   icon.style.pointerEvents = 'auto';
   icon.innerHTML = '✎';
+  // Inside editable text the handle is not text: it cannot be typed into, and
+  // a text edit is saved without it (editedHtmlOf).
+  icon.contentEditable = 'false';
+  icon.onmousedown = (e) => {
+    // The click must not move the caret or select the handle. If a text field
+    // is being edited, it is saved first, so the panel opens on what is stored.
+    e.preventDefault();
+    const active = document.activeElement as HTMLElement | null;
+    if (active?.isContentEditable) active.blur();
+  };
 
   icon.onmouseenter = () => {
     htmlEl.style.outline = '3px solid #06b6d4';
@@ -90,6 +102,10 @@ function createProxyIcon(
     htmlEl.style.outline = '2px dotted #06b6d4';
   };
   icon.onclick = (e) => {
+    // A link's handle sits inside the link. Without this the browser follows
+    // the link when the handle is clicked: stopPropagation keeps the click from
+    // the link's own onclick="return false", which is what would have stopped it.
+    e.preventDefault();
     e.stopPropagation();
     const meta = htmlAst.editableElements?.[astId];
     if (!meta) return;
@@ -127,10 +143,14 @@ function syncEditProxies(
 
   container.querySelectorAll('[data-ast-id]').forEach((el) => {
     const htmlEl = el as HTMLElement;
-    if (htmlEl.isContentEditable) return;
+    // A text element is edited in place and has no handle. A link, button or
+    // image inside one has: it is only editable because its parent is.
+    if (htmlEl.getAttribute('contenteditable') === 'true') return;
 
     const astId = htmlEl.getAttribute('data-ast-id');
     if (!astId) return;
+    // Only elements the editor keeps a record of are given a handle.
+    if (!htmlAst.editableElements?.[astId]) return;
 
     htmlEl.style.outline = '2px dotted #06b6d4';
     htmlEl.style.outlineOffset = '2px';
@@ -166,6 +186,14 @@ export const CreativePane = ({
   const { value: toolModeVal } = useStore(ctx.toolModeValStore);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Said to the user when a text edit took a link, button or image out of the
+  // text. It goes after a while, or with the next edit.
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 12000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const contentRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const htmlAstRef = useRef(htmlAst);
@@ -324,8 +352,14 @@ export const CreativePane = ({
     const astId = target.getAttribute('data-ast-id');
 
     if (astId && target.isContentEditable) {
-      const content = target.innerHTML;
-      ctx.updateCreativePane(nodeId, astId, content);
+      // Saved without what the editor put on the element for its own use:
+      // the handles, their outlines, and the click guard on a link.
+      const removed = ctx.updateCreativePane(
+        nodeId,
+        astId,
+        editedHtmlOf(target)
+      );
+      setNotice(removedNotice(removed));
     }
   };
 
@@ -350,21 +384,34 @@ export const CreativePane = ({
 
   if (!htmlContent) return null;
   const activeCss = htmlAst.viewportCss?.[activeViewport] || htmlAst.css;
+  // Every pane on the canvas shares one document. Each pane's CSS is rewritten
+  // for a class only its own wrapper has, as the backend does on the live page,
+  // so one pane's rules cannot reach another's.
+  const scoped = scopedPaneCss(activeCss, nodeId);
 
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: activeCss }} />
+      <style dangerouslySetInnerHTML={{ __html: scoped.css }} />
       <div
         ref={contentRef}
         onKeyDown={handleKeyDown}
         onBlur={handleBlur}
-        className="creative-pane-wrapper relative h-full w-full"
+        className={`creative-pane-wrapper relative h-full w-full ${scoped.className}`}
       >
         {isProtected && (
           <div
             className="absolute inset-0 z-50 bg-transparent"
             style={{ cursor: 'crosshair' }}
           />
+        )}
+        {notice && (
+          <div
+            role="status"
+            className="compositor-chrome absolute right-2 top-2 max-w-sm rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 shadow"
+            style={{ zIndex: 1004 }}
+          >
+            {notice}
+          </div>
         )}
         <div ref={previewRef} />
       </div>

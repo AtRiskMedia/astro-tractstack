@@ -149,24 +149,6 @@ const StoryFragmentOpenGraphPanel = ({
     }
   }, [nodeId]);
 
-  // Handle color changes from OgImagePreview
-  const handleColorChange = (newTextColor: string, newBgColor: string) => {
-    if (!initialState.current) return;
-
-    if (
-      (newTextColor !== initialState.current.textColor ||
-        newBgColor !== initialState.current.bgColor) &&
-      draftImagePath?.includes('--')
-    ) {
-      setPendingImageOperation(nodeId, {
-        type: 'remove',
-        path: draftImagePath,
-      });
-      setDraftImagePath(null);
-      setDraftImageData(null);
-    }
-  };
-
   const handleTitleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const newTitle = e.target.value;
     if (newTitle.length <= 70) {
@@ -797,7 +779,6 @@ const StoryFragmentOpenGraphPanel = ({
                   nodeId={nodeId}
                   title={draftTitle}
                   socialImagePath={draftImagePath}
-                  onColorChange={handleColorChange}
                 />
                 <div className="mt-4 flex space-x-4">
                   <div

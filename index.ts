@@ -3,9 +3,22 @@ import { createResolver } from './utils/create-resolver.js';
 import { goBackendCheck, validateConfig } from './utils/validate-config.js';
 import { injectTemplateFiles } from './utils/inject-files.js';
 import { resolve } from 'path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 // For bin/create-tractstack.js, which asks for the address.
 export { checkGoBackend } from './utils/validate-config.js';
+
+// The version in this package's own package.json, read beside the built file
+// (dist/index.js). '' when it cannot be read: the record then names no release.
+function packageVersion(): string {
+  try {
+    const file = fileURLToPath(new URL('../package.json', import.meta.url));
+    return String(JSON.parse(readFileSync(file, 'utf-8')).version || '');
+  } catch {
+    return '';
+  }
+}
 
 export default function tractstack(
   userConfig: TractStackConfig = {}
@@ -57,6 +70,10 @@ export default function tractstack(
                 ? [goBackendCheck()]
                 : [],
             define: {
+              // The installed version of this package, whose prompts a site's
+              // editor runs. The record of what made a pane keeps it
+              // (templates/src/utils/compositor/paneMade.ts).
+              __TRACTSTACK_RELEASE__: JSON.stringify(packageVersion()),
               // Where this site's server listens, for the blade fetch
               // (lib/codeHookHelper.ts resolveInternalSiteOrigin).
               __TRACTSTACK_SERVER_PORT__: JSON.stringify(config.server.port),

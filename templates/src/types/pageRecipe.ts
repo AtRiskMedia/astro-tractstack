@@ -130,6 +130,10 @@ export interface RecipeRunResponse {
   warnings: RecipeValidationItem[];
   requestId: string;
   inputHash: string;
+  // What wrote the copy, as the backend names them ('' from a backend older
+  // than 2.17.0). Kept in the pane's record of what made it.
+  vendor: string;
+  model: string;
 }
 
 // One instance in POST /api/v1/recipes/input-hashes: a text section, or one

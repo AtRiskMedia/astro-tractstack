@@ -652,6 +652,8 @@ export default function VideoPageWizard({
             html: result.html,
             warnings: result.warnings,
             inputHash: result.inputHash,
+            vendor: result.vendor,
+            model: result.model,
           },
         }));
         return true;

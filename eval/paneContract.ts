@@ -8,9 +8,10 @@ const STANDARD = `- Elements: h2, h3, h4, p, ul, ol, li, span, em, strong, a and
 - The background colour of a design (bgColour) is a hex colour, so it can be exact.`;
 
 const CREATIVE = `- Wrappers: section, div, article, aside and figure. header, nav, main and footer are not available; a div stands in for them. There is no h1 (h2 is the highest heading).
-- Not available: form, input, textarea, select, label, video, iframe, picture, script, style and inline svg.
+- Not available: form, input, textarea, select, label, video, iframe, picture, script and style.
+- An inline svg icon may hold only path elements, with viewBox on the svg and d and fill on a path: no circle, rect, line, g or use. It is sized and coloured with classes.
 - All of Tailwind works, including arbitrary values and hover:, but the only screen sizes are md: and xl:; there is no sm:, lg: or 2xl:.
-- A link goes to a path on the site, an http or https address, or a mailto: address. tel: is not served. A link whose destination the request did not give uses href="#", which the site owner sets later; that is correct, not a fault.`;
+- A link goes to a path on the site, an http or https address, a mailto: address, or tel: and a phone number the request gave, written with no spaces. A phone number the request did not give is a fault. A link whose destination the request did not give uses href="#", which the site owner sets later; that is correct, not a fault.`;
 
 const CONTRACTS: Record<string, string> = {
   shell: STANDARD,

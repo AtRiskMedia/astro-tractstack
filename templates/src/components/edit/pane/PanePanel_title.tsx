@@ -1,3 +1,4 @@
+import PaneMadeLine from './PaneMadeLine';
 import {
   useState,
   useEffect,
@@ -170,6 +171,8 @@ const PaneTitlePanel = ({ nodeId, setMode }: PaneTitlePanelProps) => {
             ← Go Back
           </button>
         </div>
+
+        <PaneMadeLine pane={paneNode} />
 
         {/* Title Input */}
         <div className="mb-6">

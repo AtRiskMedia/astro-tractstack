@@ -191,6 +191,11 @@ export interface BrandConfig {
   OGTITLE?: string;
   OGAUTHOR?: string;
   OGDESC?: string;
+  // The site's social card (utils/socialCard.ts): two colours as #rrggbb and
+  // 'true' or 'false' for the Open Graph logo.
+  OGCARD_BG?: string;
+  OGCARD_TEXT?: string;
+  OGCARD_LOGO?: string;
   LOGO_BASE64?: string;
   WORDMARK_BASE64?: string;
   OG_BASE64?: string;
@@ -252,6 +257,9 @@ export interface BrandConfigState {
   ogtitle: string;
   ogauthor: string;
   ogdesc: string;
+  ogcardBg: string;
+  ogcardText: string;
+  ogcardLogo: boolean;
   logoBase64?: string;
   wordmarkBase64?: string;
   ogBase64?: string;

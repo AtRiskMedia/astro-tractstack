@@ -17,10 +17,16 @@ import {
   removeFromArray,
 } from '@/utils/compositor/nodesHelper';
 import {
-  rehydrateChildrenFromHtml,
+  labelOf,
+  rehydrateEditedChildren,
+  registerForTree,
   regenerateCreativePane,
   extractFileIdsFromAst,
+  withLabel,
+  withoutStoredLinkGuards,
 } from '@/utils/compositor/htmlAst';
+import { servedNodes } from '@/utils/compositor/creativeIngest';
+import { withMade } from '@/utils/compositor/paneMade';
 import { MarkdownGenerator } from '@/utils/compositor/nodesMarkdownGenerator';
 import { unwrapPlan } from '@/utils/compositor/unwrapPlan';
 import {
@@ -49,6 +55,7 @@ import {
   ContextPaneMode,
 } from '@/types/compositorTypes';
 import type {
+  HtmlAstNode,
   EditableElementMetadata,
   PanelState,
   BaseNode,
@@ -516,9 +523,12 @@ export class NodesContext {
       if (!node || !node.isChanged) continue;
       const cleanedNode = { ...node };
       delete cleanedNode.isChanged;
-      // A saved page has sent its changed meta keys.
+      // A saved page or pane has sent its changed meta keys.
       if (cleanedNode.nodeType === 'StoryFragment') {
         delete (cleanedNode as StoryFragmentNode).metaChanged;
+      }
+      if (cleanedNode.nodeType === 'Pane') {
+        delete (cleanedNode as PaneNode).metaChanged;
       }
       newNodes.set(nodeId, cleanedNode);
     }
@@ -786,13 +796,17 @@ export class NodesContext {
 
     const nodesToUpdate: BaseNode[] = [];
 
-    const paneNode = cloneDeep(originalPane) as PaneNode;
+    let paneNode = cloneDeep(originalPane) as PaneNode;
     if (template.bgColour) {
       paneNode.bgColour = template.bgColour;
     }
     if (template.htmlAst) {
       paneNode.htmlAst = template.htmlAst;
     }
+    // The step that made the template says what made it: that goes to the
+    // front of the pane's own history (Re-Style, Re-Color).
+    const made = template.meta?.made?.[0];
+    if (made) paneNode = withMade(paneNode, made);
     nodesToUpdate.push(paneNode);
 
     const childrenIds = this.getChildNodeIDs(paneId);
@@ -931,31 +945,100 @@ export class NodesContext {
     }
   }
 
-  updateCreativePane(paneId: string, containerId: string, htmlContent: string) {
+  /**
+   * Changes the words of a link or button in a creative pane. Only the text
+   * inside its node changes: no attribute, no CSS, no record of the editor's.
+   * It goes through the store's normal change path, so undo and the
+   * unsaved-work guard cover it. Answers false when nothing was changed.
+   */
+  updateCreativeLabel(paneId: string, astId: string, label: string): boolean {
     const originalPane = this.allNodes.get().get(paneId);
-    if (!originalPane || originalPane.nodeType !== 'Pane') return;
+    if (!originalPane || originalPane.nodeType !== 'Pane') return false;
+    const htmlAst = (originalPane as PaneNode).htmlAst;
+    if (!htmlAst || labelOf(htmlAst.tree, astId) === label) return false;
+    const tree = withLabel(htmlAst.tree, astId, label);
+    if (!tree) return false;
+    const paneNode = cloneDeep(originalPane) as PaneNode;
+    paneNode.htmlAst = { ...paneNode.htmlAst!, tree };
+    this.modifyNodes([paneNode], { merge: false });
+    return true;
+  }
+
+  /**
+   * Saves a text edit in a creative pane: the children of one text element.
+   * htmlContent is the element's HTML with the editor's own marks taken off
+   * (editedHtmlOf). An element that was there before keeps its attributes as
+   * the pane holds them; the editor's records are brought in line with the
+   * tree; a click guard an older build stored on a link is removed.
+   *
+   * Pasted rich text can bring in anything, so the new children are then put
+   * to the backend's check and replaced by what the live page serves, as at
+   * ingest. That second step changes the pane only when the page would remove
+   * something, and only if the pane has not been edited again meanwhile.
+   *
+   * Answers the tags of the links, buttons and images the edit removed, for
+   * the canvas to tell the user.
+   */
+  updateCreativePane(
+    paneId: string,
+    containerId: string,
+    htmlContent: string
+  ): string[] {
+    const originalPane = this.allNodes.get().get(paneId);
+    if (!originalPane || originalPane.nodeType !== 'Pane') return [];
 
     const paneNode = cloneDeep(originalPane) as PaneNode;
-    if (!('htmlAst' in paneNode) || !paneNode.htmlAst) return;
+    if (!('htmlAst' in paneNode) || !paneNode.htmlAst) return [];
 
-    const newChildren = rehydrateChildrenFromHtml(htmlContent);
-
-    const patchNode = (nodes: any[]): boolean => {
+    const find = (nodes: HtmlAstNode[]): HtmlAstNode | null => {
       for (const node of nodes) {
-        if (node.id === containerId) {
-          node.children = newChildren;
-          return true;
-        }
-        if (node.children && node.children.length > 0) {
-          if (patchNode(node.children)) return true;
-        }
+        if (node.id === containerId) return node;
+        const inner = node.children ? find(node.children) : null;
+        if (inner) return inner;
       }
-      return false;
+      return null;
     };
 
-    if (patchNode(paneNode.htmlAst.tree)) {
-      this.modifyNodes([paneNode], { merge: false });
-    }
+    const container = find(paneNode.htmlAst.tree);
+    if (!container) return [];
+    const { children, editableElements, removed } = rehydrateEditedChildren(
+      htmlContent,
+      container
+    );
+    container.children = children;
+    paneNode.htmlAst.tree = withoutStoredLinkGuards(paneNode.htmlAst.tree);
+    paneNode.htmlAst.editableElements = registerForTree(
+      paneNode.htmlAst.tree,
+      paneNode.htmlAst.editableElements,
+      editableElements
+    );
+    this.modifyNodes([paneNode], { merge: false });
+
+    const saved = (this.allNodes.get().get(paneId) as PaneNode | undefined)
+      ?.htmlAst;
+    void servedNodes([{ tag: container.tag, children }]).then((served) => {
+      const kept = served?.length === 1 ? served[0].children || [] : null;
+      // The backend leaves out an empty list of children; that is no change.
+      const plain = (nodes: HtmlAstNode[]) =>
+        JSON.stringify(nodes, (key, value) =>
+          key === 'children' && Array.isArray(value) && value.length === 0
+            ? undefined
+            : value
+        );
+      if (!kept || plain(kept) === plain(children)) return;
+      const current = this.allNodes.get().get(paneId) as PaneNode | undefined;
+      if (!current?.htmlAst || current.htmlAst !== saved) return;
+      const next = cloneDeep(current) as PaneNode;
+      const target = find(next.htmlAst!.tree);
+      if (!target) return;
+      target.children = kept;
+      next.htmlAst!.editableElements = registerForTree(
+        next.htmlAst!.tree,
+        next.htmlAst!.editableElements
+      );
+      this.modifyNodes([next], { merge: false });
+    });
+    return removed;
   }
 
   /**
@@ -3171,13 +3254,18 @@ export class NodesContext {
     }
     if (bgPane) newNodes.push({ ...bgPane, parentId: paneId } as BaseNode);
 
+    // A template a model wrote says what made it; that goes to the front of
+    // the pane's history. A design from the library carries none.
+    const made = template.meta?.made?.[0];
+    const base = made ? withMade(pane, made) : pane;
+
     this.changePane(paneId, () => {
       this.deleteChildren(paneId);
       this.addNodes(newNodes);
       this.modifyNodes(
         [
           {
-            ...pane,
+            ...base,
             bgColour: template.bgColour,
             isDecorative: template.isDecorative,
             heightOffsetDesktop: template.heightOffsetDesktop,

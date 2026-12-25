@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { madeRecorder, withMade } from '@/utils/compositor/paneMade';
 import { useRevealOnChange } from '@/hooks/useRevealOnChange';
 import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
 import { cleanHtml, restoreAssetIdentity } from '@/utils/compositor/htmlAst';
@@ -15,6 +16,7 @@ import type {
   CreativePanePayload,
   TemplatePane,
 } from '@/types/compositorTypes';
+import { scopedPaneCss } from '@/utils/compositor/scopeCss';
 
 interface AiRefineDesignStepProps {
   onBack: () => void;
@@ -46,6 +48,8 @@ export const AiRefineDesignStep = ({
   const [reviewMode, setReviewMode] = useState(false);
   const [previewHtml, setPreviewHtml] = useState<string>('');
   const [report, setReport] = useState<IngestReport | null>(null);
+  // Gathers which model answered, until the pane is accepted.
+  const madeRef = useRef<ReturnType<typeof madeRecorder> | null>(null);
   const [pendingTemplate, setPendingTemplate] = useState<TemplatePane | null>(
     null
   );
@@ -67,19 +71,27 @@ export const AiRefineDesignStep = ({
         HTML_INPUT: cleanHtml(initialHtml),
       });
 
+      // What answered, for the record of what made the pane.
+      const made = madeRecorder('re-style');
+      const onReply = made.generation('aiPaneCreativeRefinePrompt');
+      madeRef.current = made;
+
       const { result, report: ingestReport } = await generateChecked({
         call: (faults) =>
           callLLM({
             system: built.system,
             user: withFaults(built.user, faults),
             isSandboxMode,
-            maxTokens: 8000,
+            // The reply is the whole pane again, as a new design's is.
+            maxTokens: 20000,
+            onReply,
           }),
         ingest: async (reply) => {
           const ingested = await ingestRefinedHtml(
             reply,
             initialCss,
-            'temp-refine-preview'
+            'temp-refine-preview',
+            previous
           );
           return { result: ingested, report: ingested.report };
         },
@@ -105,7 +117,16 @@ export const AiRefineDesignStep = ({
 
   const handleAccept = () => {
     if (pendingTemplate) {
-      onUpdatePane(pendingTemplate);
+      // The record goes with the template; the store adds it to the front of
+      // the pane's history (applyShellToPane).
+      onUpdatePane(
+        madeRef.current
+          ? withMade(
+              pendingTemplate,
+              madeRef.current.record(report ?? undefined)
+            )
+          : pendingTemplate
+      );
       onSuccess();
     }
   };
@@ -152,6 +173,12 @@ export const AiRefineDesignStep = ({
   }
 
   if (reviewMode && previewHtml) {
+    // The preview shares the document with every pane on the canvas, so its CSS
+    // is kept to the preview's own box.
+    const reviewCss = scopedPaneCss(
+      pendingTemplate?.htmlAst?.css || '',
+      'review-restyle'
+    );
     return (
       <div ref={viewRef} className="relative flex h-full flex-col">
         <ReviewActions
@@ -162,13 +189,9 @@ export const AiRefineDesignStep = ({
 
         <IngestWarnings report={report} className="mb-3 mr-40" />
 
-        <style
-          dangerouslySetInnerHTML={{
-            __html: pendingTemplate?.htmlAst?.css || '',
-          }}
-        />
+        <style dangerouslySetInnerHTML={{ __html: reviewCss.css }} />
         <div
-          className="w-full flex-1 overflow-y-auto rounded-md border bg-gray-50 p-4"
+          className={`w-full flex-1 overflow-y-auto rounded-md border bg-gray-50 p-4 ${reviewCss.className}`}
           dangerouslySetInnerHTML={{ __html: previewHtml }}
         />
       </div>

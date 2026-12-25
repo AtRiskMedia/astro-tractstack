@@ -1,0 +1,142 @@
+[
+  {
+    "name": "a class rule",
+    "css": ".t8k-a { color: red }",
+    "want": ".t8ks-TOKEN .t8k-a { color: red }"
+  },
+  {
+    "name": "a selector list",
+    "css": ".a, .b:hover > .c::before { padding: 2rem }",
+    "want": ".t8ks-TOKEN .a, .t8ks-TOKEN .b:hover > .c::before { padding: 2rem }"
+  },
+  {
+    "name": "commas inside :is and :not stay inside",
+    "css": ":is(.a, .b) .c, .i[data-x=\"a,b\"] ~ .j:not(.k, .l) { margin: 0 }",
+    "want": ".t8ks-TOKEN :is(.a, .b) .c, .t8ks-TOKEN .i[data-x=\"a,b\"] ~ .j:not(.k, .l) { margin: 0 }"
+  },
+  {
+    "name": "an escaped class name",
+    "css": ".md\\:p-8 { padding: 2rem }",
+    "want": ".t8ks-TOKEN .md\\:p-8 { padding: 2rem }"
+  },
+  {
+    "name": "an element selector and a child selector",
+    "css": "h2 { color: red; } section > p { margin: 0; }",
+    "want": ".t8ks-TOKEN h2 { color: red; } .t8ks-TOKEN section > p { margin: 0; }"
+  },
+  {
+    "name": "the universal selector",
+    "css": "* { box-sizing: border-box }",
+    "want": ".t8ks-TOKEN * { box-sizing: border-box }"
+  },
+  {
+    "name": "html, body and :root are the wrapper",
+    "css": ":root { --x: 1px; } body { margin: 0 } html body .a { top: 0 } html.dark .b { top: 0 } HTML, Body{left:0}",
+    "want": ".t8ks-TOKEN { --x: 1px; } .t8ks-TOKEN { margin: 0 } .t8ks-TOKEN .a { top: 0 } .t8ks-TOKEN.dark .b { top: 0 } .t8ks-TOKEN, .t8ks-TOKEN{left:0}"
+  },
+  {
+    "name": "a name that only starts like body",
+    "css": "bodyguard { top: 0 } .html { top: 0 }",
+    "want": ".t8ks-TOKEN bodyguard { top: 0 } .t8ks-TOKEN .html { top: 0 }"
+  },
+  {
+    "name": "media, at any depth",
+    "css": "@media (min-width: 801px) { .d { padding: 2rem } @supports (display: grid) { .e { display: grid } } }",
+    "want": "@media (min-width: 801px) { .t8ks-TOKEN .d { padding: 2rem } @supports (display: grid) { .t8ks-TOKEN .e { display: grid } } }"
+  },
+  {
+    "name": "a negated media query",
+    "css": "@media not all and (min-width: 801px) { .f { display: none } }",
+    "want": "@media not all and (min-width: 801px) { .t8ks-TOKEN .f { display: none } }"
+  },
+  {
+    "name": "layer and container blocks",
+    "css": "@layer utilities { .m { color: blue } } @container (min-width: 400px) { .n { color: blue } } @layer a, b;",
+    "want": "@layer utilities { .t8ks-TOKEN .m { color: blue } } @container (min-width: 400px) { .t8ks-TOKEN .n { color: blue } } @layer a, b;"
+  },
+  {
+    "name": "keyframes are renamed with their uses",
+    "css": "@keyframes glow { from { opacity: 0 } 50% { opacity: .5 } to { opacity: 1 } } .t { animation: glow 1s ease-in-out infinite; } .u { animation-name: glow; } .v { animation: 1s cubic-bezier(0.4, 0, 0.6, 1) glow, 2s glow }",
+    "want": "@keyframes glow-TOKEN { from { opacity: 0 } 50% { opacity: .5 } to { opacity: 1 } } .t8ks-TOKEN .t { animation: glow-TOKEN 1s ease-in-out infinite; } .t8ks-TOKEN .u { animation-name: glow-TOKEN; } .t8ks-TOKEN .v { animation: 1s cubic-bezier(0.4, 0, 0.6, 1) glow-TOKEN, 2s glow-TOKEN }"
+  },
+  {
+    "name": "a keyframe the pane does not define keeps its name",
+    "css": ".t { animation: fadeInUp 1s; }",
+    "want": ".t8ks-TOKEN .t { animation: fadeInUp 1s; }"
+  },
+  {
+    "name": "keyframes inside a media query, used after it",
+    "css": "@media (prefers-reduced-motion: no-preference) { @keyframes pulse { 50% { opacity: .5 } } .p { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite } }",
+    "want": "@media (prefers-reduced-motion: no-preference) { @keyframes pulse-TOKEN { 50% { opacity: .5 } } .t8ks-TOKEN .p { animation: pulse-TOKEN 2s cubic-bezier(0.4, 0, 0.6, 1) infinite } }"
+  },
+  {
+    "name": "vendor keyframes",
+    "css": "@-webkit-keyframes spin { to { transform: rotate(360deg) } } .s { -webkit-animation: spin 1s linear infinite }",
+    "want": "@-webkit-keyframes spin-TOKEN { to { transform: rotate(360deg) } } .t8ks-TOKEN .s { -webkit-animation: spin-TOKEN 1s linear infinite }"
+  },
+  {
+    "name": "a word that is not the animation property is not renamed",
+    "css": "@keyframes glow { to { opacity: 1 } } .t { transition: glow 1s; content: \"glow\"; }",
+    "want": "@keyframes glow-TOKEN { to { opacity: 1 } } .t8ks-TOKEN .t { transition: glow 1s; content: \"glow\"; }"
+  },
+  {
+    "name": "font-face and property are left as they are",
+    "css": "@font-face { font-family: \"X\"; src: url(x.woff2); } @property --p { syntax: \"<length>\"; inherits: false; initial-value: 0 } .a { top: 0 }",
+    "want": "@font-face { font-family: \"X\"; src: url(x.woff2); } @property --p { syntax: \"<length>\"; inherits: false; initial-value: 0 } .t8ks-TOKEN .a { top: 0 }"
+  },
+  {
+    "name": "a stray semicolon after a rule",
+    "css": ".a { color: red }; .b{color:blue}",
+    "want": ".t8ks-TOKEN .a { color: red }; .t8ks-TOKEN .b{color:blue}"
+  },
+  {
+    "name": "a doubled semicolon and a stray close",
+    "css": ".e{color:red;;} } .f{top:0}",
+    "want": ".t8ks-TOKEN .e{color:red;;} } .t8ks-TOKEN .f{top:0}"
+  },
+  {
+    "name": "braces and semicolons inside strings, urls and comments",
+    "css": "/* a { b } */ .a { content: \"x;y{z}\"; background: url(\"a,b.png\") } .b { top: 0 /* } */ }",
+    "want": "/* a { b } */ .t8ks-TOKEN .a { content: \"x;y{z}\"; background: url(\"a,b.png\") } .t8ks-TOKEN .b { top: 0 /* } */ }"
+  },
+  {
+    "name": "important, custom properties and functions with commas",
+    "css": ".h { color: red !important; grid-template-columns: repeat(2, minmax(0, 1fr)); --tw-bg-opacity: 1; background-color: rgb(92 42 58 / var(--tw-bg-opacity)) }",
+    "want": ".t8ks-TOKEN .h { color: red !important; grid-template-columns: repeat(2, minmax(0, 1fr)); --tw-bg-opacity: 1; background-color: rgb(92 42 58 / var(--tw-bg-opacity)) }"
+  },
+  {
+    "name": "nested rules stay relative to their parent",
+    "css": ".a { color: red; & .b { color: blue } .c { top: 0 } }",
+    "want": ".t8ks-TOKEN .a { color: red; & .b { color: blue } .c { top: 0 } }"
+  },
+  {
+    "name": "an import statement",
+    "css": "@import url(\"x.css\"); .a { top: 0 }",
+    "want": "@import url(\"x.css\"); .t8ks-TOKEN .a { top: 0 }"
+  },
+  {
+    "name": "a closing style tag is only text here",
+    "css": "p{color:red}</style><script>alert(5)</script>",
+    "want": ".t8ks-TOKEN p{color:red}</style><script>alert(5)</script>"
+  },
+  { "name": "empty", "css": "", "want": "" },
+  { "name": "only white space", "css": "\n", "want": "\n" },
+  {
+    "name": "an unclosed block is not rewritten",
+    "css": ".a { color: red",
+    "want": ".a { color: red",
+    "ok": false
+  },
+  {
+    "name": "an unclosed comment is not rewritten",
+    "css": ".a { top: 0 } /* oops",
+    "want": ".a { top: 0 } /* oops",
+    "ok": false
+  },
+  {
+    "name": "an unclosed string is not rewritten",
+    "css": ".a { content: \"oops }",
+    "want": ".a { content: \"oops }",
+    "ok": false
+  }
+]

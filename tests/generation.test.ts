@@ -82,7 +82,6 @@ describe('ingest report', () => {
       }
       note(r, 'tag-dropped', 'img');
       note(r, 'bg-colour');
-      note(r, 'link-not-configurable', undefined, 2);
       note(r, 'text-not-editable');
       note(r, 'link-unset');
       note(r, 'element-removed', 'form');
@@ -94,7 +93,6 @@ describe('ingest report', () => {
       '4 styles were not used because TractStack has no such class: font-semibold, bg-white/10, border, lg:x',
       'An image was left out. Add images in the editor.',
       'The background colour could not be read, so the pane is white.',
-      "2 links or buttons sit inside a heading or list item. Their destination can't be set in the editor.",
       "Some text is not in a heading, paragraph or list item. It can't be edited later.",
       '1 link has no destination yet. Set it in the editor.',
       "A form was removed. Creative panes can't hold forms.",

@@ -4,11 +4,14 @@ import {
   htmlToHtmlAst,
   prepareCreativeHtml,
   restoreAssetIdentity,
+  restoreLinkActions,
   serializeAstToHtml,
 } from '@/utils/compositor/htmlAst';
 import {
   ingestCreativeHtml,
+  ingestCreativeReply,
   ingestRefinedHtml,
+  sectionOfReply,
   splitReplyCss,
 } from '@/utils/compositor/creativeIngest';
 import {
@@ -16,6 +19,8 @@ import {
   type IngestKind,
   type IngestReport,
 } from '@/utils/compositor/ingestReport';
+import { lispLexer } from '@/utils/actions/lispLexer';
+import { preParseAction } from '@/utils/actions/preParse_Action';
 import type { CreativePanePayload, HtmlAstNode } from '@/types/compositorTypes';
 
 const item = (report: IngestReport, kind: IngestKind) =>
@@ -163,24 +168,62 @@ describe('prepareCreativeHtml', () => {
     const { html, report } = prepareCreativeHtml(
       '<div class="card">Open daily <em>from 7</em><h3>Hours</h3></div>'
     );
+    // Each piece gets a paragraph of its own: the bare text, and the marked-up
+    // words beside it, whose paragraph goes inside the em so the em keeps its
+    // place. They sit in one line as they did.
     expect(html).toBe(
-      '<div class="card"><p class="inline">Open daily <em>from 7</em></p><h3>Hours</h3></div>'
+      '<div class="card"><p class="inline">Open daily </p><em><p class="inline">from 7</p></em><h3>Hours</h3></div>'
     );
-    expect(item(report, 'text-made-editable')?.count).toBe(1);
+    expect(item(report, 'text-made-editable')?.count).toBe(2);
   });
 
-  it('frees a link from a paragraph and keeps the line as it was', () => {
-    const { html, report } = prepareCreativeHtml(
-      '<p class="mt-6 text-lg">Read <a href="/guide" class="underline">the guide</a> first.</p>'
+  // Before 2.17.0 neighbouring elements were gathered into one paragraph, and
+  // lines that a column or a grid kept apart ran together.
+  it('never gathers sibling elements into one paragraph', () => {
+    const stacked = prepareCreativeHtml(
+      '<div class="flex flex-col gap-2"><span class="text-sm">Suite 330</span><span class="text-sm">Prince George</span><p>(KPMG)</p></div>'
     );
-    expect(html).toBe(
-      '<div class="mt-6 text-lg"><p class="inline">Read </p><a href="/guide" class="underline">the guide</a><p class="inline"> first.</p></div>'
+    expect(stacked.html).toBe(
+      '<div class="flex flex-col gap-2"><p class="text-sm inline">Suite 330</p><p class="text-sm inline">Prince George</p><p>(KPMG)</p></div>'
     );
-    expect(item(report, 'link-freed')).toMatchObject({
-      repaired: true,
-      count: 1,
+    expect(item(stacked.report, 'text-made-editable')?.count).toBe(2);
+
+    const marked = prepareCreativeHtml(
+      '<div class="grid"><strong>Name</strong><small>Role</small><p>Bio</p></div>'
+    );
+    expect(marked.html).toBe(
+      '<div class="grid"><strong><p class="inline">Name</p></strong><small><p class="inline">Role</p></small><p>Bio</p></div>'
+    );
+
+    // Bare text on either side of an element stays on its own side.
+    const split = prepareCreativeHtml(
+      '<div>Price: <span class="font-bold">$10</span> per month<h3>Plan</h3></div>'
+    );
+    expect(split.html).toBe(
+      '<div><p class="inline">Price: </p><p class="font-bold inline">$10</p><p class="inline"> per month</p><h3>Plan</h3></div>'
+    );
+    // No element is moved: each paste's children are still children of the
+    // same parent, and no paragraph sits inside another.
+    for (const [result, children] of [
+      [stacked, 3],
+      [marked, 3],
+      [split, 4],
+    ] as const) {
+      const doc = new DOMParser().parseFromString(result.html, 'text/html');
+      expect(doc.body.querySelectorAll('p p, p > div').length).toBe(0);
+      expect(doc.body.firstElementChild!.children.length).toBe(children);
+    }
+  });
+
+  // Until 2.17.0 a paragraph that held a link was made a div, because the
+  // editor could not reach a link inside text. It can now.
+  it('leaves a paragraph that holds a link as it is', () => {
+    const kept =
+      '<p class="mt-6 text-lg">Read <a href="/guide" class="underline">the guide</a> first.</p>';
+    expect(prepareCreativeHtml(kept)).toEqual({
+      html: kept,
+      report: { items: [] },
     });
-    expect(ingestLost(report)).toEqual([]);
   });
 
   it('leaves a label, a heading and a list item as they are', () => {
@@ -261,12 +304,170 @@ describe('creative tree builder', () => {
   });
 });
 
+describe('what the tree stores', () => {
+  const treeOf = async (html: string) => {
+    stubFetch();
+    return (await htmlToHtmlAst(html, '')).tree;
+  };
+
+  it('keeps type and value only where the page serves them', async () => {
+    const tree = await treeOf(
+      '<div type="a" value="b" placeholder="c"><button type="submit" value="x" placeholder="p">Go</button><ol type="a"><li type="i" value="3" placeholder="p">One</li></ol><ul type="disc"><li>Two</li></ul></div>'
+    );
+    const attrs = (tag: string) => {
+      const { class: _class, ...rest } =
+        find(tree, (n) => n.tag === tag)!.attrs || {};
+      return rest;
+    };
+    expect(attrs('div')).toEqual({});
+    expect(attrs('button')).toEqual({});
+    expect(attrs('ol')).toEqual({ type: 'a' });
+    expect(attrs('li')).toEqual({ type: 'i', value: '3' });
+    expect(attrs('ul')).toEqual({ type: 'disc' });
+  });
+
+  it('keeps an ARIA attribute the page serves and no other', async () => {
+    const tree = await treeOf(
+      '<div aria-label="Menu" aria-hidden="true" aria-foo="x" aria-labeledby="y"><p>T</p></div>'
+    );
+    expect(Object.keys(tree[0].attrs || {}).sort()).toEqual([
+      'aria-hidden',
+      'aria-label',
+    ]);
+  });
+
+  it('keeps an icon’s attributes on svg and path only', async () => {
+    const tree = await treeOf(
+      '<div viewBox="0 0 1 1" d="M0 0"><svg viewBox="0 0 24 24" fill="none" width="24"><path d="M0 0h24" fill="currentColor" stroke="red"></path></svg></div>'
+    );
+    expect(tree[0].attrs).toEqual({});
+    expect(find(tree, (n) => n.tag === 'svg')!.attrs).toEqual({
+      viewBox: '0 0 24 24',
+      fill: 'none',
+    });
+    expect(find(tree, (n) => n.tag === 'path')!.attrs).toEqual({
+      d: 'M0 0h24',
+      fill: 'currentColor',
+    });
+  });
+
+  it('takes the spaces and brackets out of a phone number’s address', () => {
+    const { html } = prepareCreativeHtml(
+      '<div><a href="tel:+1 (416) 555-0100">Call</a><a href=" TEL:555 0100 ">Call</a><a href="/a b">Path</a></div>'
+    );
+    expect(html).toBe(
+      '<div><a href="tel:+1416555-0100">Call</a><a href="TEL:5550100">Call</a><a href="/a b">Path</a></div>'
+    );
+  });
+  it('gives the link panel an address its action can carry', () => {
+    const { html } = prepareCreativeHtml(
+      '<div><a href="tel:+1 (416) 555-0100">Call</a></div>'
+    );
+    const href = /href="([^"]+)"/.exec(html)![1];
+    expect(
+      preParseAction(
+        lispLexer(`(goto (url ${href}))`),
+        'slug',
+        false,
+        {} as any
+      )
+    ).toBe(href);
+  });
+});
+
 describe('ingestCreativeHtml', () => {
+  // The backend answers with the tree as the live page serves it; that tree is
+  // the pane's. Here the answer leaves out a form, one image's address and a
+  // Word tag, as the real check does.
+  it('stores the tree the check sends back, and forgets what is not in it', async () => {
+    stubFetch();
+    const built = await htmlToHtmlAst(
+      '<section><form><label>Name</label><a href="/gone">In the form</a></form><img src="x:y" alt="Bad"><img src="/a.png" alt="Good"><a href="#">Unset</a></section>',
+      ''
+    );
+    // As built, the editor has a record of all four: the link in the form, the
+    // two images and the unset link.
+    expect(Object.keys(built.editableElements).length).toBe(4);
+    vi.unstubAllGlobals();
+    // Ids are made when the tree is built, so the answer is made from the tree
+    // that was sent.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: any) => {
+        const body = JSON.parse(init.body);
+        if (String(url).includes('/api/css')) {
+          return new Response(JSON.stringify(COMPILED), { status: 200 });
+        }
+        const sent = body.tree[0];
+        const [, sentBad, sentGood, sentUnset] = sent.children;
+        return new Response(
+          JSON.stringify({
+            html: '<section>served</section>',
+            report: {
+              items: [
+                {
+                  kind: 'element-removed',
+                  count: 2,
+                  detail: ['form', 'label'],
+                },
+              ],
+            },
+            tree: [
+              {
+                ...sent,
+                children: [
+                  { tag: 'text', text: 'Name' },
+                  { ...sentBad, attrs: { alt: 'Bad' } },
+                  sentGood,
+                  sentUnset,
+                ],
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      })
+    );
+    const result = await ingestCreativeHtml(
+      '<section><form><label>Name</label><a href="/gone">In the form</a></form><img src="x:y" alt="Bad"><img src="/a.png" alt="Good"><a href="#">Unset</a></section>',
+      ''
+    );
+    const kids = result.htmlAst.tree[0].children!;
+    expect(kids.map((n) => n.tag)).toEqual(['text', 'img', 'img', 'a']);
+    expect(kids[1].attrs).toEqual({ alt: 'Bad' });
+    expect(kids[2].attrs).toMatchObject({ src: '/a.png', alt: 'Good' });
+    expect(kids[3].attrs).toMatchObject({ href: '#' });
+    // The link that went with the form has no record left; the others do.
+    expect(Object.keys(result.htmlAst.editableElements).sort()).toEqual(
+      [kids[1].id, kids[2].id, kids[3].id].sort()
+    );
+    expect(ingestLost(result.report)).toEqual([
+      {
+        kind: 'element-removed',
+        repaired: false,
+        count: 2,
+        detail: ['form', 'label'],
+      },
+    ]);
+  });
+
+  it('keeps the tree it built when the backend sends none (before 2.17.0)', async () => {
+    stubFetch({ html: '', report: { items: [] } });
+    const result = await ingestCreativeHtml(
+      '<section><form><p>Name</p></form></section>',
+      ''
+    );
+    expect(find(result.htmlAst.tree, (n) => n.tag === 'form')).toBeDefined();
+  });
+
   it('repairs, builds the tree, asks the backend, and merges the reports', async () => {
     const calls = stubFetch({
       html: '<div>served</div>',
       report: {
         items: [
+          // A backend older than 2.17.0 still sends this kind. It is no
+          // longer a fault, and is left out like any kind this build does not
+          // know.
           { kind: 'link-not-configurable', count: 2, detail: [] },
           { kind: 'element-removed', count: 1, detail: ['form'] },
           { kind: 'a-kind-from-the-future', count: 9, detail: [] },
@@ -291,10 +492,7 @@ describe('ingestCreativeHtml', () => {
     ).toEqual([
       ['wrapper-renamed', true, 1],
       ['h1-renamed', true, 1],
-      ['link-freed', true, 1],
-      ['text-made-editable', true, 1],
       ['dead-breakpoint', false, 1],
-      ['link-not-configurable', false, 2],
       ['element-removed', false, 1],
     ]);
   });
@@ -464,6 +662,231 @@ describe('splitReplyCss', () => {
   });
 });
 
+// A model is told to reply with the section only, and sometimes writes a
+// sentence first. These are the shapes of the replies of the 2026-12-24 run,
+// with the site's own words taken out.
+describe('sectionOfReply', () => {
+  const section =
+    '<section class="w-full" style="background-color: #FFFCFA;"><div class="mx-auto"><h2>Title</h2><p>Copy</p></div></section>';
+
+  it('leaves a reply that is only the section as it is', () => {
+    expect(sectionOfReply(section)).toEqual({ html: section, dropped: false });
+    expect(sectionOfReply(`\n${section}\n`).dropped).toBe(false);
+  });
+
+  it('cuts off commentary that names a tag, before anything is parsed', () => {
+    for (const note of [
+      'The current section contains no `<svg>` elements at all, so there are no empty icons to redraw. I am returning the section as it was.',
+      'I found no <svg> elements in this section. The only thing that looks like an icon slot is the dot.',
+    ]) {
+      const got = sectionOfReply(`${note}\n\n${section}`);
+      expect(got).toEqual({ html: section, dropped: true });
+      // Parsed whole, the same reply loses its root: the svg swallows it.
+      const whole = new DOMParser().parseFromString(
+        `${note}\n\n${section}`,
+        'text/html'
+      );
+      expect(whole.body.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+      const cut = new DOMParser().parseFromString(got.html, 'text/html');
+      expect(cut.body.children.length).toBe(1);
+      expect(cut.body.firstElementChild?.tagName).toBe('SECTION');
+    }
+  });
+
+  it('cuts off commentary after the section, and a code fence around it', () => {
+    expect(
+      sectionOfReply(`${section}\n\nLet me know if you want changes.`)
+    ).toEqual({ html: section, dropped: true });
+    // A fence is not commentary.
+    expect(sectionOfReply('```html\n' + section + '\n```')).toEqual({
+      html: section,
+      dropped: false,
+    });
+    expect(
+      sectionOfReply('Here you go:\n```html\n' + section + '\n```\nDone.')
+    ).toEqual({ html: section, dropped: true });
+  });
+
+  it('keeps a style block written before the section', () => {
+    const style =
+      '<style>@keyframes glow { from { opacity: 0 } } .badge { animation: glow 2s }</style>';
+    expect(sectionOfReply(`${style}\n${section}`)).toEqual({
+      html: `${style}\n${section}`,
+      dropped: false,
+    });
+    expect(sectionOfReply(`A note.\n${style}\n${section}`)).toEqual({
+      html: `${style}\n${section}`,
+      dropped: true,
+    });
+    // A selector or a brace inside the style block is not a tag.
+    const tricky = '<style>.a > div { top: 0 }</style>';
+    expect(sectionOfReply(`${tricky}${section}`).html).toBe(
+      `${tricky}\n${section}`
+    );
+  });
+
+  it('keeps every top-level section, and what lies between them', () => {
+    const two = `${section}\n<div class="w-full"><p>Second</p></div>`;
+    expect(sectionOfReply(two)).toEqual({ html: two, dropped: false });
+    expect(sectionOfReply(`Note.\n${two}\nBye.`)).toEqual({
+      html: two,
+      dropped: true,
+    });
+  });
+
+  it('is not misled by a tag that is named and never closed', () => {
+    const got = sectionOfReply(`There is no <div> wrapper here.\n${section}`);
+    expect(got).toEqual({ html: section, dropped: true });
+    const inner = '<div class="w-full"><section><p>Inner</p></section></div>';
+    expect(sectionOfReply(`No \`<div>\` here. ${inner}`)).toEqual({
+      html: inner,
+      dropped: true,
+    });
+  });
+
+  it('returns the reply as it came when it finds no section', () => {
+    for (const reply of [
+      'just words',
+      '<p>one paragraph</p>',
+      '<section><p>never closed',
+    ]) {
+      expect(sectionOfReply(reply)).toEqual({ html: reply, dropped: false });
+    }
+  });
+});
+
+describe('ingestCreativeReply', () => {
+  it('ingests the section and records the commentary as a repair', async () => {
+    const calls = stubFetch();
+    const result = await ingestCreativeReply(
+      'There are no `<svg>` elements here.\n\n<section class="w-full"><h2>T</h2></section>'
+    );
+    const compile = calls.find((c) => c.url.includes('/api/css'))!;
+    expect(compile.body.html).toBe(
+      '<section class="w-full"><h2>T</h2></section>'
+    );
+    expect(result.htmlAst.tree.map((n) => n.tag)).toEqual(['section']);
+    expect(item(result.report, 'commentary-dropped')).toMatchObject({
+      repaired: true,
+      count: 1,
+    });
+    // A repair is not shown and does not ask for a second try.
+    expect(ingestLost(result.report)).toEqual([]);
+  });
+});
+
+describe('restoreLinkActions', () => {
+  const pane = (
+    tree: HtmlAstNode[],
+    editableElements = {}
+  ): CreativePanePayload => ({
+    css: '',
+    viewportCss: { xs: '', md: '', xl: '' },
+    tree,
+    editableElements,
+  });
+  const link = (id: string, attrs: Record<string, string>): HtmlAstNode => ({
+    tag: 'a',
+    id,
+    attrs,
+    children: [{ tag: 'text', text: 'Go' }],
+  });
+  const previous = pane(
+    [
+      link('a1', {
+        href: '/about',
+        'data-callback': '(goto (storyFragment about))',
+        'data-external': 'false',
+      }),
+      link('a2', { href: 'https://example.com', 'data-external': 'true' }),
+      {
+        tag: 'button',
+        id: 'b1',
+        attrs: { 'data-callback': '(goto (home))' },
+        children: [],
+      },
+    ],
+    {
+      a1: {
+        astId: 'a1',
+        tagName: 'a',
+        href: '/about',
+        buttonPayload: {
+          callbackPayload: '(goto (storyFragment about))',
+          isExternalUrl: false,
+        },
+      },
+    }
+  );
+
+  it('gives a link that kept its place and its address the action it had', () => {
+    const refined = pane(
+      [
+        link('a1', { href: '/about' }),
+        link('a2', { href: 'https://example.com' }),
+        { tag: 'button', id: 'b1', attrs: {}, children: [] },
+      ],
+      {
+        a1: {
+          astId: 'a1',
+          tagName: 'a',
+          href: '/about',
+          buttonPayload: { callbackPayload: '', isExternalUrl: false },
+        },
+      }
+    );
+    const { payload, lost } = restoreLinkActions(refined, previous);
+    expect(lost).toBe(0);
+    expect(payload.tree[0].attrs).toEqual({
+      href: '/about',
+      'data-callback': '(goto (storyFragment about))',
+      'data-external': 'false',
+    });
+    expect(payload.tree[1].attrs).toEqual({
+      href: 'https://example.com',
+      'data-external': 'true',
+    });
+    expect(payload.tree[2].attrs).toEqual({ 'data-callback': '(goto (home))' });
+    expect(payload.editableElements.a1.buttonPayload?.callbackPayload).toBe(
+      '(goto (storyFragment about))'
+    );
+    // The reply's own tree is not changed in place.
+    expect(refined.tree[0].attrs).toEqual({ href: '/about' });
+  });
+
+  it('puts nothing back on a link whose address the reply changed', () => {
+    const refined = pane([link('a1', { href: '/contact' })]);
+    expect(restoreLinkActions(refined, previous).payload.tree[0].attrs).toEqual(
+      { href: '/contact' }
+    );
+  });
+
+  it('keeps what the reply set itself', () => {
+    const refined = pane([
+      link('a1', { href: '/about', 'data-callback': '(goto (home))' }),
+    ]);
+    expect(
+      restoreLinkActions(refined, previous).payload.tree[0].attrs?.[
+        'data-callback'
+      ]
+    ).toBe('(goto (home))');
+  });
+
+  it('counts a link or button with an action that is not in the reply', () => {
+    const refined = pane([link('new', { href: '/about' })]);
+    // a1 and b1 had an action; a2 only opened a new tab.
+    expect(restoreLinkActions(refined, previous).lost).toBe(2);
+  });
+
+  it('does nothing without a previous pane', () => {
+    const refined = pane([link('a1', { href: '/about' })]);
+    expect(restoreLinkActions(refined, undefined)).toEqual({
+      payload: refined,
+      lost: 0,
+    });
+  });
+});
+
 describe('ingestRefinedHtml', () => {
   const previousCss =
     '.t8k-1 { padding: 1rem } @keyframes glow { from { opacity: 0 } } .t8k-2 { animation: glow 2s }';
@@ -481,6 +904,42 @@ describe('ingestRefinedHtml', () => {
     expect(compile.body.css).toContain('@keyframes glow');
     expect(compile.body.html).not.toContain('<style');
     expect(ingestLost(result.report)).toEqual([]);
+  });
+
+  it('cuts commentary off a refine, and tells of an action that is gone', async () => {
+    stubFetch({ html: '', report: { items: [] } }, previousCss);
+    const previous: CreativePanePayload = {
+      css: previousCss,
+      viewportCss: { xs: '', md: '', xl: '' },
+      tree: [
+        {
+          tag: 'a',
+          id: 'ast-keep',
+          attrs: { href: '/a', 'data-callback': '(goto (home))' },
+          children: [],
+        },
+        {
+          tag: 'a',
+          id: 'ast-gone',
+          attrs: { href: '/b', 'data-callback': '(goto (home))' },
+          children: [],
+        },
+      ],
+      editableElements: {},
+    };
+    const result = await ingestRefinedHtml(
+      'The section has no `<svg>` elements.\n<section><a href="/a" data-ast-id="ast-keep">A</a></section>',
+      previousCss,
+      'label',
+      previous
+    );
+    expect(result.htmlAst.tree.map((n) => n.tag)).toEqual(['section']);
+    const kept = find(result.htmlAst.tree, (n) => n.id === 'ast-keep')!;
+    expect(kept.attrs?.['data-callback']).toBe('(goto (home))');
+    expect(item(result.report, 'commentary-dropped')?.repaired).toBe(true);
+    expect(ingestLost(result.report)).toEqual([
+      { kind: 'link-action-lost', repaired: false, count: 1, detail: [] },
+    ]);
   });
 
   it('reports what the pane’s CSS had and the new version does not', async () => {

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { madeRecorder, withMade } from '@/utils/compositor/paneMade';
 import { useRevealOnChange } from '@/hooks/useRevealOnChange';
 import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
 import prompts from '@/constants/prompts.json';
@@ -11,13 +12,14 @@ import {
 } from '@/utils/compositor/aiPrompts';
 import {
   creativeTemplate,
-  ingestCreativeHtml,
+  ingestCreativeReply,
 } from '@/utils/compositor/creativeIngest';
 import type { IngestReport } from '@/utils/compositor/ingestReport';
 import { IngestWarnings } from '@/components/edit/pane/IngestWarnings';
 import { ReviewActions } from '@/components/edit/pane/PaneReview';
 import BooleanToggle from '@/components/form/BooleanToggle';
 import { AiDesignStep, type AiDesignConfig } from './AiDesignStep';
+import { scopedPaneCss } from '@/utils/compositor/scopeCss';
 
 interface AiCreativeDesignStepProps {
   onBack: () => void;
@@ -57,6 +59,8 @@ export const AiCreativeDesignStep = ({
   const [reviewMode, setReviewMode] = useState(false);
   const [previewHtml, setPreviewHtml] = useState<string>('');
   const [report, setReport] = useState<IngestReport | null>(null);
+  // Gathers which model answered, until the pane is accepted.
+  const madeRef = useRef<ReturnType<typeof madeRecorder> | null>(null);
   const [pendingTemplate, setPendingTemplate] = useState<TemplatePane | null>(
     null
   );
@@ -96,6 +100,11 @@ export const AiCreativeDesignStep = ({
         showAdvanced ? { template: customTemplate } : {}
       );
 
+      // What answered, for the record of what made the pane.
+      const made = madeRecorder('creative-design');
+      const onReply = made.generation('aiPaneCreativePrompt');
+      madeRef.current = made;
+
       const { result, report: ingestReport } = await generateChecked({
         call: (faults) =>
           callLLM({
@@ -103,9 +112,10 @@ export const AiCreativeDesignStep = ({
             user: withFaults(prompt.user, faults),
             isSandboxMode,
             maxTokens: 20000,
+            onReply,
           }),
         ingest: async (reply) => {
-          const ingested = await ingestCreativeHtml(reply, '', 'preview-temp');
+          const ingested = await ingestCreativeReply(reply, 'preview-temp');
           return { result: ingested, report: ingested.report };
         },
         onSecondTry: setFixing,
@@ -128,7 +138,16 @@ export const AiCreativeDesignStep = ({
 
   const handleAccept = () => {
     if (pendingTemplate) {
-      onCreatePane(pendingTemplate);
+      // The pane carries the record of what made it: the step, the model, the
+      // release, now, and what the report listed as lost.
+      onCreatePane(
+        madeRef.current
+          ? withMade(
+              pendingTemplate,
+              madeRef.current.record(report ?? undefined)
+            )
+          : pendingTemplate
+      );
       onSuccess();
     }
   };
@@ -173,6 +192,12 @@ export const AiCreativeDesignStep = ({
   }
 
   if (reviewMode && previewHtml) {
+    // The preview shares the document with every pane on the canvas, so its CSS
+    // is kept to the preview's own box.
+    const reviewCss = scopedPaneCss(
+      pendingTemplate?.htmlAst?.css || '',
+      'review-design'
+    );
     return (
       <div ref={viewRef} className="relative flex h-full flex-col">
         <ReviewActions
@@ -183,13 +208,9 @@ export const AiCreativeDesignStep = ({
 
         <IngestWarnings report={report} className="mb-3 mr-40" />
 
-        <style
-          dangerouslySetInnerHTML={{
-            __html: pendingTemplate?.htmlAst?.css || '',
-          }}
-        />
+        <style dangerouslySetInnerHTML={{ __html: reviewCss.css }} />
         <div
-          className="w-full flex-1 overflow-y-auto rounded-md border bg-gray-50"
+          className={`w-full flex-1 overflow-y-auto rounded-md border bg-gray-50 ${reviewCss.className}`}
           dangerouslySetInnerHTML={{ __html: previewHtml }}
         />
       </div>

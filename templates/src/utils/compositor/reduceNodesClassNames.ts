@@ -1,4 +1,8 @@
-import { tailwindClasses, tailwindCoreLayoutClasses } from './tailwindClasses';
+import {
+  classNameFor,
+  tailwindClasses,
+  tailwindCoreLayoutClasses,
+} from './tailwindClasses';
 import type { TupleValue, ViewportKey } from '@/types/compositorTypes';
 
 const tailwindModifier = ['', 'md:', 'xl:'];
@@ -46,6 +50,9 @@ const mergeWithCascade = (
   return result;
 };
 
+// The class for one stored key and value at one screen size. The name itself
+// comes from classNameFor, the table's one function; this adds the screen size
+// and reads the two ways an old pane says "on".
 const reduceClassName = (
   selector: string,
   v: TupleValue,
@@ -58,11 +65,6 @@ const reduceClassName = (
         ? tailwindCoreModifier[0]
         : ''
       : tailwindModifier[viewportIndex];
-  const { className, prefix, useKeyAsClass } = getTailwindClassInfo(selector);
-  const thisSelector = useKeyAsClass ? selector : className;
-  const applyPrefix = (value: string) => {
-    return value.startsWith(prefix) ? value : `${prefix}${value}`;
-  };
 
   if (typeof v === 'boolean')
     console.log(
@@ -72,29 +74,16 @@ const reduceClassName = (
       viewportIndex
     );
   if (v === false || v === null || v === undefined) return '';
-  if (typeof v === 'boolean')
-    return `${modifier}${applyPrefix(v ? thisSelector : '')}`;
-  if (v === 'true') return `${modifier}${applyPrefix(thisSelector)}`;
-  if (typeof v === 'string' && v[0] === '!')
-    return `${modifier}-${applyPrefix(`${thisSelector}-${v.substring(1)}`)}`;
-  if (
-    (typeof v === 'string' || typeof v === 'number') &&
-    selector === 'animate'
-  )
-    return `motion-safe:${modifier}${applyPrefix(`${thisSelector}-${v}`)}`;
-  if (useKeyAsClass && typeof v === 'string')
-    return `${modifier}${applyPrefix(v)}`;
-  if (typeof v === 'string' || typeof v === 'number') {
-    // Add check for empty string
-    if (typeof v === 'string' && v.trim() === '') {
-      return '';
-    }
-    if (typeof v === 'string' && v.startsWith('-')) {
-      return `${modifier}-${applyPrefix(`${thisSelector}${v}`)}`;
-    }
-    return `${modifier}${applyPrefix(`${thisSelector}-${v}`)}`;
+  if (v === true || v === 'true') {
+    const def = tailwindClasses[selector];
+    const name = def && !def.useKeyAsClass ? def.className : selector;
+    const prefix = def?.prefix || '';
+    return `${modifier}${name.startsWith(prefix) ? name : `${prefix}${name}`}`;
   }
-
+  if (typeof v === 'string' && v.trim() === '') return '';
+  if (typeof v === 'string' || typeof v === 'number') {
+    return `${modifier}${classNameFor(selector, String(v))}`;
+  }
   return '';
 };
 
@@ -175,22 +164,3 @@ export const processClassesForViewports = (
     stripViewportPrefixes(desktop),
   ];
 };
-
-function getTailwindClassInfo(selector: string): {
-  className: string;
-  prefix: string;
-  values: string[] | 'number';
-  useKeyAsClass?: boolean;
-} {
-  const classInfo = tailwindClasses[selector];
-  if (!classInfo) {
-    return { className: selector, prefix: '', values: [] };
-  }
-
-  return {
-    className: classInfo.className,
-    prefix: classInfo.prefix,
-    values: classInfo.values,
-    useKeyAsClass: classInfo.useKeyAsClass,
-  };
-}

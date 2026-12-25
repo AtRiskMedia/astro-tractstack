@@ -61,7 +61,10 @@ const getFilteredStyles = (
   return Object.entries(tailwindClasses)
     .filter(
       ([key, details]) =>
-        (showAdvanced || details.priority <= 1) && !existingClasses.has(key)
+        // A key the editor offers nothing for is not listed.
+        details.values.length > 0 &&
+        (showAdvanced || details.priority <= 1) &&
+        !existingClasses.has(key)
     )
     .map(([key, details]) => ({
       key,

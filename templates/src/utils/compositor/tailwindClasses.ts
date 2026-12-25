@@ -9,6 +9,9 @@ interface TailwindClassDefinition {
   priority: number;
   useKeyAsClass?: boolean;
   allowNegative?: boolean;
+  // Values whose class is not the prefix and the value: the 1px border is
+  // "border", not "border-1". The value a pane stores stays "1".
+  classes?: Record<string, string>;
 }
 
 type TailwindClasses = {
@@ -96,6 +99,31 @@ const opacity = [
   '100',
 ];
 
+// The brand colours (mywhite ... myblack) are in the editor's stylesheet for
+// text and backgrounds only. The colour keys the stylesheet has no brand
+// classes for take the palette alone.
+const paletteColorValues = colorValues.filter(
+  (colour) => !colour.startsWith('my')
+);
+
+// Padding and the space between children have no "auto".
+const spacingNoAuto = spacing.filter((value) => value !== 'auto');
+
+/**
+ * What a standard pane's styles can be: every key, and the values the editor
+ * offers for it.
+ *
+ * values holds only what the editor can draw: each one is a real Tailwind
+ * class that is in the editor's stylesheet (storykeep.css) for phones, tablet
+ * and desktop. tests/standardVocabulary.test.ts fails when one is not. A value
+ * that is not offered is not listed in a style panel, is not accepted from a
+ * model and is not sent to one.
+ *
+ * A key with no values is kept, and no key is ever removed: a pane that stores
+ * a value for it goes on drawing it on the live page, where the stylesheet is
+ * built from what is in use, and classNameFor still needs the key to write the
+ * class. The style panels do not list such a key.
+ */
 export const tailwindClasses: TailwindClasses = {
   w: {
     values: [
@@ -258,11 +286,8 @@ export const tailwindClasses: TailwindClasses = {
       'max',
       'fit',
       'prose',
-      'screen-sm',
       'screen-md',
-      'screen-lg',
       'screen-xl',
-      'screen-2xl',
     ],
     group: 'Layout',
     title: 'Max Width',
@@ -461,7 +486,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 0,
   },
   textDECORATIONCOLOR: {
-    values: ['inherit', 'current', 'transparent', ...colorValues],
+    values: ['inherit', 'current', 'transparent', ...paletteColorValues],
     group: 'Typography',
     title: 'Text Decoration Color',
     className: 'decoration',
@@ -469,7 +494,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 0,
   },
   textDECORATIONSTYLE: {
-    values: ['solid', 'double', 'dotted', 'dashed', 'wavy'],
+    values: ['double', 'dotted', 'dashed', 'wavy'],
     group: 'Typography',
     title: 'Text Decoration Style',
     className: 'decoration',
@@ -477,7 +502,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 0,
   },
   textDECORATIONTHICKNESS: {
-    values: ['auto', 'from-font', '0', '1', '2', '4', '8'],
+    values: ['auto', '0', '1', '2', '4', '8'],
     group: 'Typography',
     title: 'Text Decoration Thickness',
     className: 'decoration',
@@ -538,7 +563,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 0,
   },
   minW: {
-    values: ['0', 'full', 'min', 'max', 'fit', '[50%]'],
+    values: ['0', 'full', 'min', 'max', 'fit'],
     group: 'Layout',
     title: 'Min Width',
     className: 'min-w',
@@ -604,7 +629,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 0,
   },
   accentCOLOR: {
-    values: ['inherit', 'current', 'transparent', ...colorValues],
+    values: [],
     group: 'Colors',
     title: 'Accent Color',
     className: 'accent',
@@ -787,7 +812,7 @@ export const tailwindClasses: TailwindClasses = {
     allowNegative: true,
   },
   p: {
-    values: [...spacing],
+    values: [...spacingNoAuto],
     group: 'Spacing',
     title: 'Padding',
     className: 'p',
@@ -795,7 +820,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 1,
   },
   px: {
-    values: [...spacing],
+    values: [...spacingNoAuto],
     group: 'Spacing',
     title: 'Padding X',
     className: 'px',
@@ -803,7 +828,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 1,
   },
   py: {
-    values: [...spacing],
+    values: [...spacingNoAuto],
     group: 'Spacing',
     title: 'Padding Y',
     className: 'py',
@@ -811,7 +836,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 1,
   },
   pt: {
-    values: [...spacing],
+    values: [...spacingNoAuto],
     group: 'Spacing',
     title: 'Padding Top',
     className: 'pt',
@@ -819,7 +844,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 1,
   },
   pr: {
-    values: [...spacing],
+    values: [...spacingNoAuto],
     group: 'Spacing',
     title: 'Padding Right',
     className: 'pr',
@@ -827,7 +852,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 1,
   },
   pb: {
-    values: [...spacing],
+    values: [...spacingNoAuto],
     group: 'Spacing',
     title: 'Padding Bottom',
     className: 'pb',
@@ -835,7 +860,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 1,
   },
   pl: {
-    values: [...spacing],
+    values: [...spacingNoAuto],
     group: 'Spacing',
     title: 'Padding Left',
     className: 'pl',
@@ -843,7 +868,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 1,
   },
   spaceX: {
-    values: [...spacing],
+    values: [...spacingNoAuto],
     group: 'Spacing',
     title: 'Space Between X',
     className: 'space-x',
@@ -852,7 +877,7 @@ export const tailwindClasses: TailwindClasses = {
     allowNegative: true,
   },
   spaceY: {
-    values: [...spacing],
+    values: [...spacingNoAuto],
     group: 'Spacing',
     title: 'Space Between Y',
     className: 'space-y',
@@ -891,6 +916,7 @@ export const tailwindClasses: TailwindClasses = {
     className: 'grow',
     prefix: 'grow-',
     priority: 1,
+    classes: { '1': 'grow' },
   },
   flexSHRINK: {
     values: ['0', '1'],
@@ -899,6 +925,7 @@ export const tailwindClasses: TailwindClasses = {
     className: 'shrink',
     prefix: 'shrink-',
     priority: 1,
+    classes: { '1': 'shrink' },
   },
   flexBASIS: {
     values: [
@@ -1097,6 +1124,7 @@ export const tailwindClasses: TailwindClasses = {
     className: 'border',
     prefix: 'border-',
     priority: 2,
+    classes: { '1': 'border' },
   },
   borderT_WIDTH: {
     values: ['0', '1', '2', '4', '8'],
@@ -1105,6 +1133,7 @@ export const tailwindClasses: TailwindClasses = {
     className: 'border-t',
     prefix: 'border-t-',
     priority: 2,
+    classes: { '1': 'border-t' },
   },
   borderR_WIDTH: {
     values: ['0', '1', '2', '4', '8'],
@@ -1113,6 +1142,7 @@ export const tailwindClasses: TailwindClasses = {
     className: 'border-r',
     prefix: 'border-r-',
     priority: 2,
+    classes: { '1': 'border-r' },
   },
   borderB_WIDTH: {
     values: ['0', '1', '2', '4', '8'],
@@ -1121,6 +1151,7 @@ export const tailwindClasses: TailwindClasses = {
     className: 'border-b',
     prefix: 'border-b-',
     priority: 2,
+    classes: { '1': 'border-b' },
   },
   borderL_WIDTH: {
     values: ['0', '1', '2', '4', '8'],
@@ -1129,9 +1160,10 @@ export const tailwindClasses: TailwindClasses = {
     className: 'border-l',
     prefix: 'border-l-',
     priority: 2,
+    classes: { '1': 'border-l' },
   },
   borderCOLOR: {
-    values: ['inherit', 'current', 'transparent', ...colorValues],
+    values: ['inherit', 'current', 'transparent', ...paletteColorValues],
     group: 'Borders',
     title: 'Border Color',
     className: 'border',
@@ -1147,7 +1179,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 2,
   },
   divideWIDTH: {
-    values: ['0', '2', '4', '8'],
+    values: [],
     group: 'Borders',
     title: 'Divide Width',
     className: 'divide-x',
@@ -1155,7 +1187,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 2,
   },
   divideCOLOR: {
-    values: ['inherit', 'current', 'transparent', ...colorValues],
+    values: [],
     group: 'Borders',
     title: 'Divide Color',
     className: 'divide',
@@ -1163,7 +1195,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 2,
   },
   divideSTYLE: {
-    values: ['solid', 'dashed', 'dotted', 'double', 'none'],
+    values: [],
     group: 'Borders',
     title: 'Divide Style',
     className: 'divide',
@@ -1179,7 +1211,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 2,
   },
   outlineCOLOR: {
-    values: ['inherit', 'current', 'transparent', ...colorValues],
+    values: ['inherit', 'current', 'transparent', ...paletteColorValues],
     group: 'Borders',
     title: 'Outline Color',
     className: 'outline',
@@ -1193,6 +1225,7 @@ export const tailwindClasses: TailwindClasses = {
     className: 'outline',
     prefix: 'outline-',
     priority: 2,
+    classes: { solid: 'outline' },
   },
   ringWIDTH: {
     values: ['0', '1', '2', '4', '8'],
@@ -1203,7 +1236,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 2,
   },
   ringCOLOR: {
-    values: ['inherit', 'current', 'transparent', ...colorValues],
+    values: ['inherit', 'current', 'transparent', ...paletteColorValues],
     group: 'Borders',
     title: 'Ring Color',
     className: 'ring',
@@ -1219,7 +1252,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 2,
   },
   ringOffsetCOLOR: {
-    values: ['inherit', 'current', 'transparent', ...colorValues],
+    values: ['inherit', 'current', 'transparent', ...paletteColorValues],
     group: 'Borders',
     title: 'Ring Offset Color',
     className: 'ring-offset',
@@ -1275,9 +1308,10 @@ export const tailwindClasses: TailwindClasses = {
     className: 'bg',
     prefix: 'bg-',
     priority: 2,
+    classes: { round: 'bg-repeat-round', space: 'bg-repeat-space' },
   },
   bgATTACHMENT: {
-    values: ['fixed', 'local', 'scroll'],
+    values: [],
     group: 'Backgrounds',
     title: 'Background Attachment',
     className: 'bg',
@@ -1293,7 +1327,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 2,
   },
   bgORIGIN: {
-    values: ['border', 'padding', 'content'],
+    values: [],
     group: 'Backgrounds',
     title: 'Background Origin',
     className: 'bg-origin',
@@ -1365,7 +1399,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 2,
   },
   placeholderCOLOR: {
-    values: ['inherit', 'current', 'transparent', ...colorValues],
+    values: [],
     group: 'Colors',
     title: 'Placeholder Color',
     className: 'placeholder',
@@ -1373,7 +1407,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 2,
   },
   placeholderOPACITY: {
-    values: [...opacity],
+    values: [],
     group: 'Colors',
     title: 'Placeholder Opacity',
     className: 'placeholder-opacity',
@@ -1406,7 +1440,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   skew: {
-    values: ['0', '1', '2', '3', '6', '12'],
+    values: [],
     group: 'Transforms',
     title: 'Skew',
     className: 'skew-x',
@@ -1415,15 +1449,7 @@ export const tailwindClasses: TailwindClasses = {
     allowNegative: true,
   },
   translate: {
-    values: [
-      ...spacing.slice(0, 31),
-      '1/2',
-      '1/3',
-      '1/4',
-      '2/3',
-      '3/4',
-      'full',
-    ],
+    values: [],
     group: 'Transforms',
     title: 'Translate',
     className: 'translate-x',
@@ -1432,17 +1458,7 @@ export const tailwindClasses: TailwindClasses = {
     allowNegative: true,
   },
   transformORIGIN: {
-    values: [
-      'center',
-      'top',
-      'top-right',
-      'right',
-      'bottom-right',
-      'bottom',
-      'bottom-left',
-      'left',
-      'top-left',
-    ],
+    values: [],
     group: 'Transforms',
     title: 'Transform Origin',
     className: 'origin',
@@ -1483,24 +1499,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   mixBlendMODE: {
-    values: [
-      'normal',
-      'multiply',
-      'screen',
-      'overlay',
-      'darken',
-      'lighten',
-      'color-dodge',
-      'color-burn',
-      'hard-light',
-      'soft-light',
-      'difference',
-      'exclusion',
-      'hue',
-      'saturation',
-      'color',
-      'luminosity',
-    ],
+    values: [],
     group: 'Effects',
     title: 'Mix Blend Mode',
     className: 'mix-blend',
@@ -1508,24 +1507,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   backgroundBlendMODE: {
-    values: [
-      'normal',
-      'multiply',
-      'screen',
-      'overlay',
-      'darken',
-      'lighten',
-      'color-dodge',
-      'color-burn',
-      'hard-light',
-      'soft-light',
-      'difference',
-      'exclusion',
-      'hue',
-      'saturation',
-      'color',
-      'luminosity',
-    ],
+    values: [],
     group: 'Effects',
     title: 'Background Blend Mode',
     className: 'bg-blend',
@@ -1541,7 +1523,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   boxShadowCOLOR: {
-    values: ['inherit', 'current', 'transparent', ...colorValues],
+    values: ['inherit', 'current', 'transparent', ...paletteColorValues],
     group: 'Effects',
     title: 'Box Shadow Color',
     className: 'shadow',
@@ -1549,16 +1531,17 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   filter: {
-    values: ['none'],
+    values: [],
     group: 'Effects',
     title: 'Filter',
     className: 'filter',
     prefix: 'filter-',
     useKeyAsClass: true,
     priority: 3,
+    classes: { none: 'filter-none' },
   },
   blur: {
-    values: ['none', 'sm', 'md', 'lg', 'xl', '2xl', '3xl'],
+    values: [],
     group: 'Effects',
     title: 'Blur',
     className: 'blur',
@@ -1566,19 +1549,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   brightness: {
-    values: [
-      '0',
-      '50',
-      '75',
-      '90',
-      '95',
-      '100',
-      '105',
-      '110',
-      '125',
-      '150',
-      '200',
-    ],
+    values: [],
     group: 'Effects',
     title: 'Brightness',
     className: 'brightness',
@@ -1586,7 +1557,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   contrast: {
-    values: ['0', '50', '75', '100', '125', '150', '200'],
+    values: [],
     group: 'Effects',
     title: 'Contrast',
     className: 'contrast',
@@ -1594,7 +1565,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   dropSHADOW: {
-    values: ['sm', 'md', 'lg', 'xl', '2xl', 'none'],
+    values: [],
     group: 'Effects',
     title: 'Drop Shadow',
     className: 'drop-shadow',
@@ -1602,12 +1573,13 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   grayscale: {
-    values: ['0', '1'],
+    values: [],
     group: 'Effects',
     title: 'Grayscale',
     className: 'grayscale',
     prefix: 'grayscale-',
     priority: 3,
+    classes: { '1': 'grayscale' },
   },
   hueROTATE: {
     values: ['0', '15', '30', '60', '90', '180'],
@@ -1619,15 +1591,16 @@ export const tailwindClasses: TailwindClasses = {
     allowNegative: true,
   },
   invert: {
-    values: ['0', '1'],
+    values: [],
     group: 'Effects',
     title: 'Invert',
     className: 'invert',
     prefix: 'invert-',
     priority: 3,
+    classes: { '1': 'invert' },
   },
   saturate: {
-    values: ['0', '50', '100', '150', '200'],
+    values: [],
     group: 'Effects',
     title: 'Saturate',
     className: 'saturate',
@@ -1635,24 +1608,26 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   sepia: {
-    values: ['0', '1'],
+    values: [],
     group: 'Effects',
     title: 'Sepia',
     className: 'sepia',
     prefix: 'sepia-',
     priority: 3,
+    classes: { '1': 'sepia' },
   },
   backdropFILTER: {
-    values: ['none'],
+    values: [],
     group: 'Effects',
     title: 'Backdrop Filter',
     className: 'backdrop',
     prefix: 'backdrop-',
     useKeyAsClass: true,
     priority: 3,
+    classes: { none: 'backdrop-filter-none' },
   },
   backdropBLUR: {
-    values: ['none', 'sm', 'md', 'lg', 'xl', '2xl', '3xl'],
+    values: [],
     group: 'Effects',
     title: 'Backdrop Blur',
     className: 'backdrop-blur',
@@ -1660,19 +1635,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   backdropBRIGHTNESS: {
-    values: [
-      '0',
-      '50',
-      '75',
-      '90',
-      '95',
-      '100',
-      '105',
-      '110',
-      '125',
-      '150',
-      '200',
-    ],
+    values: [],
     group: 'Effects',
     title: 'Backdrop Brightness',
     className: 'backdrop-brightness',
@@ -1680,7 +1643,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   backdropCONTRAST: {
-    values: ['0', '50', '75', '100', '125', '150', '200'],
+    values: [],
     group: 'Effects',
     title: 'Backdrop Contrast',
     className: 'backdrop-contrast',
@@ -1688,15 +1651,16 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   backdropGRAYSCALE: {
-    values: ['0', '1'],
+    values: [],
     group: 'Effects',
     title: 'Backdrop Grayscale',
     className: 'backdrop-grayscale',
     prefix: 'backdrop-grayscale-',
     priority: 3,
+    classes: { '1': 'backdrop-grayscale' },
   },
   backdropHueROTATE: {
-    values: ['0', '15', '30', '60', '90', '180'],
+    values: [],
     group: 'Effects',
     title: 'Backdrop Hue Rotate',
     className: 'backdrop-hue-rotate',
@@ -1705,31 +1669,16 @@ export const tailwindClasses: TailwindClasses = {
     allowNegative: true,
   },
   backdropINVERT: {
-    values: ['0', '1'],
+    values: [],
     group: 'Effects',
     title: 'Backdrop Invert',
     className: 'backdrop-invert',
     prefix: 'backdrop-invert-',
     priority: 3,
+    classes: { '1': 'backdrop-invert' },
   },
   backdropOPACITY: {
-    values: [
-      '0',
-      '5',
-      '10',
-      '20',
-      '25',
-      '30',
-      '40',
-      '50',
-      '60',
-      '70',
-      '75',
-      '80',
-      '90',
-      '95',
-      '100',
-    ],
+    values: [],
     group: 'Effects',
     title: 'Backdrop Opacity',
     className: 'backdrop-opacity',
@@ -1737,7 +1686,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   backdropSATURATE: {
-    values: ['0', '50', '100', '150', '200'],
+    values: [],
     group: 'Effects',
     title: 'Backdrop Saturate',
     className: 'backdrop-saturate',
@@ -1745,12 +1694,13 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   backdropSEPIA: {
-    values: ['0', '1'],
+    values: [],
     group: 'Effects',
     title: 'Backdrop Sepia',
     className: 'backdrop-sepia',
     prefix: 'backdrop-sepia-',
     priority: 3,
+    classes: { '1': 'backdrop-sepia' },
   },
   transitionDURATION: {
     values: ['75', '100', '150', '200', '300', '500', '700', '1000'],
@@ -1777,7 +1727,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   animate: {
-    values: ['none', 'spin', 'ping', 'pulse', 'bounce'],
+    values: [],
     group: 'Transitions',
     title: 'Animation',
     className: 'animate',
@@ -1785,44 +1735,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   cursor: {
-    values: [
-      'auto',
-      'default',
-      'pointer',
-      'wait',
-      'text',
-      'move',
-      'help',
-      'not-allowed',
-      'none',
-      'context-menu',
-      'progress',
-      'cell',
-      'crosshair',
-      'vertical-text',
-      'alias',
-      'copy',
-      'no-drop',
-      'grab',
-      'grabbing',
-      'all-scroll',
-      'col-resize',
-      'row-resize',
-      'n-resize',
-      'e-resize',
-      's-resize',
-      'w-resize',
-      'ne-resize',
-      'nw-resize',
-      'se-resize',
-      'sw-resize',
-      'ew-resize',
-      'ns-resize',
-      'nesw-resize',
-      'nwse-resize',
-      'zoom-in',
-      'zoom-out',
-    ],
+    values: [],
     group: 'Interactivity',
     title: 'Cursor',
     className: 'cursor',
@@ -1846,7 +1759,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   resize: {
-    values: ['none', 'y', 'x', ''],
+    values: [],
     group: 'Interactivity',
     title: 'Resize',
     className: 'resize',
@@ -1854,7 +1767,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   scrollBEHAVIOR: {
-    values: ['auto', 'smooth'],
+    values: [],
     group: 'Interactivity',
     title: 'Scroll Behavior',
     className: 'scroll',
@@ -1862,16 +1775,15 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   scrollMARGIN: {
-    values: [...spacing],
+    values: [...spacingNoAuto],
     group: 'Interactivity',
     title: 'Scroll Margin',
     className: 'scroll-m',
     prefix: 'scroll-m-',
     priority: 3,
-    allowNegative: true,
   },
   scrollSNAP: {
-    values: ['none', 'x', 'y', 'both'],
+    values: [],
     group: 'Interactivity',
     title: 'Scroll Snap',
     className: 'snap',
@@ -1879,18 +1791,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   touchACTION: {
-    values: [
-      'auto',
-      'none',
-      'pan-x',
-      'pan-left',
-      'pan-right',
-      'pan-y',
-      'pan-up',
-      'pan-down',
-      'pinch-zoom',
-      'manipulation',
-    ],
+    values: [],
     group: 'Interactivity',
     title: 'Touch Action',
     className: 'touch',
@@ -1898,7 +1799,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   userSELECT: {
-    values: ['none', 'text', 'all', 'auto'],
+    values: [],
     group: 'Interactivity',
     title: 'User Select',
     className: 'select',
@@ -1906,7 +1807,7 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
   willCHANGE: {
-    values: ['auto', 'scroll', 'contents', 'transform'],
+    values: [],
     group: 'Interactivity',
     title: 'Will Change',
     className: 'will-change',
@@ -1923,3 +1824,70 @@ export const tailwindClasses: TailwindClasses = {
     priority: 3,
   },
 };
+
+// A negative value is stored with a minus in front ("-4"); older panes hold
+// "!4". Zero and auto have no negative form.
+const hasNegativeForm = (value: string) => value !== '0' && value !== 'auto';
+
+/**
+ * The class for a key and a value: the one place a standard pane's styles
+ * become class names. What the editor draws, what a save writes, what the
+ * parser reads back from a model and what the design library sends to one all
+ * come from here, so they cannot disagree.
+ *
+ * It answers for any value, offered or not, because a stored pane may hold a
+ * value that is no longer offered and must go on drawing it. A key the table
+ * does not have is written as the key and the value.
+ */
+export function classNameFor(key: string, value: string): string {
+  const def = tailwindClasses[key];
+  const negative = /^[-!]/.test(value);
+  const bare = negative ? value.slice(1) : value;
+  let name: string;
+  if (!def) name = `${key}-${bare}`;
+  else if (def.classes?.[bare]) name = def.classes[bare];
+  else if (def.useKeyAsClass) name = bare;
+  else name = `${def.prefix}${bare}`;
+  if (negative) name = `-${name}`;
+  // An animation runs only for a visitor who has not asked for less motion.
+  return key === 'animate' ? `motion-safe:${name}` : name;
+}
+
+/**
+ * Every class the parser reads as each offered value of a key: the class
+ * classNameFor writes, and the name the value went by before 2.17.0 where that
+ * differs ("border-1" for the 1px border). The prompts shipped in 2.15.0 and
+ * 2.16.0 told a model to write the old names, and a site may have saved its
+ * own copy of a prompt.
+ */
+export function classNamesRead(key: string): { name: string; value: string }[] {
+  const def = tailwindClasses[key];
+  if (!def) return [];
+  const read: { name: string; value: string }[] = [];
+  for (const value of def.values) {
+    read.push({ name: classNameFor(key, value), value });
+    if (def.classes?.[value] && !def.useKeyAsClass) {
+      read.push({ name: `${def.prefix}${value}`, value });
+    }
+    if (def.allowNegative && hasNegativeForm(value)) {
+      read.push({ name: classNameFor(key, `-${value}`), value: `-${value}` });
+    }
+  }
+  return read;
+}
+
+// Whether the editor offers anything for a key. The style panels list only
+// such keys.
+export const isOfferedKey = (key: string): boolean =>
+  (tailwindClasses[key]?.values.length || 0) > 0;
+
+// Whether a value is one the editor offers for a key, in its positive or its
+// negative form.
+export function isOfferedValue(key: string, value: string): boolean {
+  const def = tailwindClasses[key];
+  if (!def) return false;
+  if (def.values.includes(value)) return true;
+  if (!def.allowNegative || !/^[-!]/.test(value)) return false;
+  const bare = value.slice(1);
+  return hasNegativeForm(bare) && def.values.includes(bare);
+}

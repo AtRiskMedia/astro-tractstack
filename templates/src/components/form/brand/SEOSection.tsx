@@ -1,7 +1,55 @@
+import { useEffect, useState } from 'react';
 import StringInput from '../StringInput';
+import { drawSocialCard } from '@/utils/socialCard';
 import FileUpload from '../FileUpload';
 import type { BrandConfigState } from '@/types/tractstack';
 import type { FormStateReturn } from '@/hooks/useFormState';
+
+// The card as it will be drawn, with the colours and the logo choice as they are
+// in the form now. It is the drawing itself (utils/socialCard.ts), so what is
+// seen here is what a page gets.
+const SocialCardSample = ({
+  background,
+  text,
+  logoUrl,
+}: {
+  background: string;
+  text: string;
+  logoUrl: string;
+}) => {
+  const [card, setCard] = useState('');
+  useEffect(() => {
+    let current = true;
+    drawSocialCard(
+      "A page's title",
+      { background, text, logo: !!logoUrl },
+      { logoUrl }
+    )
+      .then((data) => {
+        if (current) setCard(data);
+      })
+      .catch(() => {
+        if (current) setCard('');
+      });
+    return () => {
+      current = false;
+    };
+  }, [background, text, logoUrl]);
+  return (
+    <div
+      className="mt-3 overflow-hidden rounded-md border border-gray-300"
+      style={{ width: '320px', height: '168px', backgroundColor: background }}
+    >
+      {card && (
+        <img
+          src={card}
+          alt="A sample of the site's social card"
+          className="h-full w-full object-cover"
+        />
+      )}
+    </div>
+  );
+};
 
 interface SEOSectionProps {
   formState: FormStateReturn<BrandConfigState>;
@@ -56,6 +104,57 @@ export default function SEOSection({ formState }: SEOSectionProps) {
           imageQuality={0.85} // Slightly lower quality for smaller file size
           error={errors.og}
         />
+
+        {/* The site's social card: drawn for a page with no share image of its own */}
+        <div>
+          <h4 id="social-card" className="text-sm font-bold text-gray-900">
+            Social card
+          </h4>
+          <p className="mt-1 text-sm text-gray-600">
+            A page with no share image of its own can be given a card: its title
+            on one colour. Every card of the site is drawn with this design,
+            from the page&apos;s own panel and from Content &gt; Search &amp;
+            Share.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-6">
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input
+                type="color"
+                value={state.ogcardBg}
+                onChange={(e) => updateField('ogcardBg', e.target.value)}
+                aria-label="Card background colour"
+                className="h-8 w-12 rounded border border-gray-300"
+              />
+              Background
+            </label>
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input
+                type="color"
+                value={state.ogcardText}
+                onChange={(e) => updateField('ogcardText', e.target.value)}
+                aria-label="Card text colour"
+                className="h-8 w-12 rounded border border-gray-300"
+              />
+              Text
+            </label>
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input
+                type="checkbox"
+                checked={state.ogcardLogo}
+                onChange={(e) => updateField('ogcardLogo', e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-cyan-600"
+              />
+              Draw the Open Graph logo on it
+            </label>
+          </div>
+          <SocialCardSample
+            background={state.ogcardBg}
+            text={state.ogcardText}
+            logoUrl={
+              state.ogcardLogo ? state.oglogoBase64 || state.oglogo || '' : ''
+            }
+          />
+        </div>
       </div>
 
       {/* SEO Help Text */}

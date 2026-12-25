@@ -29,6 +29,7 @@ import {
 } from '@/utils/compositor/standardGeneration';
 import {
   ingestCreativeHtml,
+  ingestCreativeReply,
   ingestRefinedHtml,
 } from '@/utils/compositor/creativeIngest';
 import { cleanHtml, restoreAssetIdentity } from '@/utils/compositor/htmlAst';
@@ -514,7 +515,7 @@ const RUNNERS: Record<string, (b: Brief) => Promise<Outcome>> = {
         return reply;
       },
       ingest: async (text) => {
-        const ingested = await ingestCreativeHtml(text, '', 'eval');
+        const ingested = await ingestCreativeReply(text, 'eval');
         return { result: text, report: ingested.report };
       },
       onSecondTry: (n, faults) => noteSecondTry(b.id, n, faults),
@@ -541,7 +542,7 @@ const RUNNERS: Record<string, (b: Brief) => Promise<Outcome>> = {
         isSandboxMode: false,
         maxTokens: 20000,
       });
-      return ingestCreativeHtml(reply, '', 'eval-extend');
+      return ingestCreativeReply(reply, 'eval-extend');
     })();
     return { reply, report: ingested.report };
   },
@@ -559,13 +560,14 @@ const RUNNERS: Record<string, (b: Brief) => Promise<Outcome>> = {
           system: built.system,
           user: withFaults(built.user, faults),
           isSandboxMode: false,
-          maxTokens: 8000,
+          maxTokens: 20000,
         }),
       ingest: async (text) => {
         const ingested = await ingestRefinedHtml(
           text,
           previous.payload.css,
-          'eval-refine'
+          'eval-refine',
+          previous.payload
         );
         return { result: { text, ingested }, report: ingested.report };
       },

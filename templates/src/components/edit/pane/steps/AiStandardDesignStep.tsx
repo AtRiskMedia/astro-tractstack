@@ -1,4 +1,5 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useRef, useState, useCallback, useMemo, useEffect } from 'react';
+import { madeRecorder, withMade } from '@/utils/compositor/paneMade';
 import prompts from '@/constants/prompts.json';
 import {
   parseAiPane,
@@ -147,6 +148,9 @@ export const AiStandardDesignStep = ({
     setPending({ pane: pane as TemplatePane, report });
   };
 
+  // Gathers which model answered each generation, until the pane is accepted.
+  const madeRef = useRef<ReturnType<typeof madeRecorder> | null>(null);
+
   const handleGenerate = useCallback(async () => {
     setError(null);
     setFixing(0);
@@ -157,6 +161,10 @@ export const AiStandardDesignStep = ({
         (p) => p.id === selectedPromptId
       );
       if (!activeConfig) throw new Error('Selected prompt type not found.');
+      // A standard design is one shell generation and one to three copy
+      // generations; each is recorded with the prompt it ran.
+      const made = madeRecorder('standard-design');
+      madeRef.current = made;
 
       const layoutType = 'Text Only';
       const promptMap = prompts as any;
@@ -187,6 +195,7 @@ export const AiStandardDesignStep = ({
           grid: isGrid,
           isSandboxMode,
           onSecondTry: setFixing,
+          onReply: made.generation(activeConfig.prompts.shell),
         });
       } else {
         shellResult = JSON.stringify(createDefaultShell(layoutChoice));
@@ -207,6 +216,7 @@ export const AiStandardDesignStep = ({
               rules: 'standard',
               isSandboxMode,
               onSecondTry: setFixing,
+              onReply: made.generation(activeConfig.prompts.style),
             })
           : Promise.resolve(markdownCopyToHtml(markdown));
 
@@ -226,6 +236,7 @@ export const AiStandardDesignStep = ({
                 rules: 'standard',
                 isSandboxMode,
                 onSecondTry: setFixing,
+                onReply: made.generation(activeConfig.prompts.copy),
               })
             : await styleMarkdown(copyValue);
         finish(shellResult, html);
@@ -262,6 +273,7 @@ export const AiStandardDesignStep = ({
               rules: 'standard',
               isSandboxMode,
               onSecondTry: setFixing,
+              onReply: made.generation(activeConfig.prompts.copy),
             })
           );
         }
@@ -326,7 +338,13 @@ export const AiStandardDesignStep = ({
         report={pending.report}
         onCancel={onBack}
         onBack={() => setPending(null)}
-        onAccept={() => onCreatePane(pending.pane)}
+        onAccept={() =>
+          onCreatePane(
+            madeRef.current
+              ? withMade(pending.pane, madeRef.current.record(pending.report))
+              : pending.pane
+          )
+        }
       />
     );
   }

@@ -6,6 +6,7 @@ import { fullContentMapStore } from '@/stores/storykeep';
 import ActionBuilderField from '@/components/form/ActionBuilderField';
 import { lispLexer } from '@/utils/actions/lispLexer';
 import { preParseAction } from '@/utils/actions/preParse_Action';
+import { labelOf } from '@/utils/compositor/htmlAst';
 import type { BasePanelProps, PaneNode } from '@/types/compositorTypes';
 
 const CreativeLinkPanel = ({ node, childId }: BasePanelProps) => {
@@ -18,6 +19,35 @@ const CreativeLinkPanel = ({ node, childId }: BasePanelProps) => {
   const [actionLisp, setActionLisp] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  // The link's or button's words, when they are one piece of text. The
+  // editor's record of the element holds no text, so it is read from the tree.
+  const storedLabel = pane?.htmlAst?.tree
+    ? labelOf(pane.htmlAst.tree, childId || '')
+    : null;
+  const [label, setLabel] = useState(storedLabel ?? '');
+  useEffect(() => {
+    setLabel(storedLabel ?? '');
+  }, [storedLabel, childId]);
+
+  // Stored when the field is left or Enter is pressed, not on every key: each
+  // change is one step of undo and one redraw of the pane.
+  const commitLabel = () => {
+    if (storedLabel === null) return;
+    if (label.trim() === '') {
+      setLabel(storedLabel);
+      return;
+    }
+    if (!ctx.updateCreativeLabel(node.id, childId || '', label)) return;
+    // The canvas does not draw a pane again when its tree changes, so the
+    // element on the page is given the new words here, as it is given a new
+    // address below.
+    const el = document.querySelector(`[data-ast-id="${childId}"]`);
+    const words = el
+      ? Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE)
+      : null;
+    if (words) words.textContent = label;
+  };
+
   const isAnchor = assetMeta?.tagName === 'a';
   const restriction = isAnchor ? 'navigation' : 'action';
 
@@ -25,8 +55,17 @@ const CreativeLinkPanel = ({ node, childId }: BasePanelProps) => {
     if (assetMeta) {
       let initialValue = assetMeta.buttonPayload?.callbackPayload || '';
 
-      if (!initialValue && isAnchor && assetMeta.href) {
-        initialValue = `(goto url ${assetMeta.href})`;
+      // A link that only has an address is shown as the navigation it is. The
+      // action has to be in the shape the builder reads, (goto (url ...));
+      // before 2.17.0 it was written (goto url ...) and the builder showed no
+      // target. "#" is a link not set yet, so it shows none.
+      if (
+        !initialValue &&
+        isAnchor &&
+        assetMeta.href &&
+        assetMeta.href !== '#'
+      ) {
+        initialValue = `(goto (url ${assetMeta.href}))`;
       }
 
       setActionLisp(initialValue);
@@ -105,6 +144,34 @@ const CreativeLinkPanel = ({ node, childId }: BasePanelProps) => {
       </div>
 
       <div className="space-y-4">
+        {storedLabel !== null && (
+          <div className="space-y-1">
+            <label
+              htmlFor="creative-link-label"
+              className="block text-sm font-bold text-gray-700"
+            >
+              Label
+            </label>
+            <input
+              id="creative-link-label"
+              type="text"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              onBlur={commitLabel}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitLabel();
+                }
+              }}
+              className="block w-full rounded-md border-0 px-2.5 py-1.5 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-cyan-600"
+            />
+            <p className="text-xs text-gray-500">
+              {isAnchor ? 'The words of the link.' : 'The words on the button.'}
+            </p>
+          </div>
+        )}
+
         <ActionBuilderField
           value={actionLisp}
           onChange={handleUpdate}

@@ -1,4 +1,9 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useRef, useState, useMemo, useEffect } from 'react';
+import {
+  madeRecorder,
+  madeWithoutModel,
+  withMade,
+} from '@/utils/compositor/paneMade';
 import { cloneDeep } from '@/utils/helpers';
 import prompts from '@/constants/prompts.json';
 import {
@@ -114,6 +119,9 @@ export const AiLibraryCopyStep = ({
     setPending({ pane, report });
   };
 
+  // Gathers which model answered, until the pane is accepted.
+  const madeRef = useRef<ReturnType<typeof madeRecorder> | null>(null);
+
   const handleGenerate = async () => {
     setError(null);
     setFixing(0);
@@ -121,7 +129,7 @@ export const AiLibraryCopyStep = ({
 
     try {
       if (copyMode === 'original') {
-        onCreatePane(liveTemplate);
+        onCreatePane(withMade(liveTemplate, madeWithoutModel('library-copy')));
         return;
       }
 
@@ -139,11 +147,17 @@ export const AiLibraryCopyStep = ({
       // The design is the container: the model writes copy, and the rules it
       // is given (and the parser) keep classes off headings, paragraphs and lists.
       // Library copy has prompts of its own, whose examples carry no such class.
-      const copyPromptDetails = (prompts as any)[
-        isGrid ? 'aiPaneLibraryCopyPrompt_2cols' : 'aiPaneLibraryCopyPrompt'
-      ];
+      const copyPromptKey = isGrid
+        ? 'aiPaneLibraryCopyPrompt_2cols'
+        : 'aiPaneLibraryCopyPrompt';
+      const copyPromptDetails = (prompts as any)[copyPromptKey];
+      // Which model answered each generation, for the record of what made the
+      // pane.
+      const made = madeRecorder('library-copy');
+      madeRef.current = made;
       const writeCopy = (values: Record<string, string>) =>
         generateCopy({
+          onReply: made.generation(copyPromptKey),
           system: copyPromptDetails.system || '',
           userTemplate: copyPromptDetails.user_template,
           values: { SHELL_JSON: shellResult, ...values },
@@ -158,7 +172,9 @@ export const AiLibraryCopyStep = ({
           const nodes = liveTemplate.gridLayout.nodes;
           if (nodes && nodes[0]) nodes[0].markdownBody = col1Copy;
           if (nodes && nodes[1]) nodes[1].markdownBody = col2Copy;
-          onCreatePane(liveTemplate);
+          onCreatePane(
+            withMade(liveTemplate, madeWithoutModel('library-copy'))
+          );
           return;
         }
 
@@ -196,7 +212,9 @@ export const AiLibraryCopyStep = ({
       if (!isGrid && liveTemplate.markdown) {
         if (copyMode === 'raw') {
           liveTemplate.markdown.markdownBody = copyValue;
-          onCreatePane(liveTemplate);
+          onCreatePane(
+            withMade(liveTemplate, madeWithoutModel('library-copy'))
+          );
           return;
         }
 
@@ -258,7 +276,13 @@ export const AiLibraryCopyStep = ({
         report={pending.report}
         onCancel={onBack}
         onBack={() => setPending(null)}
-        onAccept={() => onCreatePane(pending.pane)}
+        onAccept={() =>
+          onCreatePane(
+            madeRef.current
+              ? withMade(pending.pane, madeRef.current.record(pending.report))
+              : pending.pane
+          )
+        }
       />
     );
   }

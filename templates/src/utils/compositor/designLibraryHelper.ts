@@ -1,6 +1,10 @@
 import { ulid } from 'ulid';
 import { getCtx, type NodesContext } from '@/stores/nodes';
-import { tailwindClasses } from '@/utils/compositor/tailwindClasses';
+import {
+  classNameFor,
+  isOfferedValue,
+  tailwindClasses,
+} from '@/utils/compositor/tailwindClasses';
 import type {
   PaneNode,
   FlatNode,
@@ -282,28 +286,21 @@ export function convertStorageToLiveTemplate(
   return liveTemplatePane;
 }
 
-// Helper to convert a style object { "px": "4", "fontBOLD": "bold" } to "px-4 font-bold"
+// A style object { px: "4", fontWEIGHT: "bold" } as the classes a model is
+// shown: "px-4 font-bold". The names are the table's own (classNameFor). A key
+// the table does not have, or a value the editor does not offer, is left out:
+// a model is not shown a class it would be refused for writing back.
 function classObjectToString(
   classObj: Record<string, string> | undefined
 ): string {
   if (!classObj) return '';
 
   return Object.entries(classObj)
-    .map(([key, value]) => {
-      const definition = tailwindClasses[key];
-      if (!definition) return ''; // Ignore keys not in our definitions
-
-      if (definition.useKeyAsClass) {
-        return value; // e.g., for 'fontBOLD', value is 'font-bold'
-      }
-
-      // Handle negative values
-      if (typeof value === 'string' && value.startsWith('-')) {
-        return `-${definition.prefix}${value.substring(1)}`;
-      }
-
-      return `${definition.prefix}${value}`;
-    })
+    .map(([key, value]) =>
+      typeof value === 'string' && isOfferedValue(key, value)
+        ? classNameFor(key, value).replace(/^motion-safe:/, '')
+        : ''
+    )
     .filter(Boolean)
     .join(' ');
 }

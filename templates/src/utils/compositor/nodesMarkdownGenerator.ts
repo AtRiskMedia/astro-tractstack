@@ -41,14 +41,16 @@ export const hasImgChildren = (nodeId: string, ctx: NodesContext): boolean => {
 
 export class MarkdownGenerator {
   protected _ctx: NodesContext;
-  protected _listIdx: number = 0;
+  // The lists being written, innermost last: whether each numbers its items,
+  // and how many it has written.
+  protected _lists: { ordered: boolean; count: number }[] = [];
 
   constructor(ctx: NodesContext) {
     this._ctx = ctx;
   }
 
   reset() {
-    this._listIdx = 0;
+    this._lists = [];
   }
 
   markdownFragmentToMarkdown(nodeId: string): string {
@@ -69,17 +71,24 @@ export class MarkdownGenerator {
     const node = this._ctx.allNodes.get().get(nodeId);
     if (!node) return '';
 
-    const children = this._ctx.getChildNodeIDs(nodeId);
-    // Process children first
-    const childrenMarkdown = (children || [])
-      .map((child) => this.flatNodeToMarkdown(child))
-      .join('');
-
     // Convert the node to Markdown based on typeName
     let type: string = node.nodeType as string;
     if ('tagName' in node) {
       type = node.tagName as string;
     }
+
+    // A list says what its items are written with before they are written: a
+    // bullet for ul, a number for ol. Until 2.17.0 every item was numbered, and
+    // the count ran on from one list into the next.
+    const isList = type === 'ul' || type === 'ol';
+    if (isList) this._lists.push({ ordered: type === 'ol', count: 0 });
+
+    const children = this._ctx.getChildNodeIDs(nodeId);
+    const childrenMarkdown = (children || [])
+      .map((child) => this.flatNodeToMarkdown(child))
+      .join('');
+
+    if (isList) this._lists.pop();
 
     switch (type) {
       case 'h2':
@@ -88,6 +97,11 @@ export class MarkdownGenerator {
         return `### ${childrenMarkdown}\n\n`;
       case 'h4':
         return `#### ${childrenMarkdown}\n\n`;
+      // Neither can be inserted in the editor, but a stored page may hold one.
+      case 'h5':
+        return `##### ${childrenMarkdown}\n\n`;
+      case 'h6':
+        return `###### ${childrenMarkdown}\n\n`;
       case 'p':
         return `${childrenMarkdown}\n\n`;
       case 'em':
@@ -102,8 +116,8 @@ export class MarkdownGenerator {
         return (node as FlatNode)?.copy || ''; // Return the actual text content
       case 'ul':
       case 'ol':
-        this._listIdx = 0;
-        return childrenMarkdown;
+        // A blank line ends the list, so what follows is not read as part of it.
+        return `${childrenMarkdown}\n`;
       case 'img':
         return `* ![${(node as FlatNode)?.alt}](${(node as FlatNode)?.fileId})\n\n`;
       case 'li': {
@@ -113,9 +127,12 @@ export class MarkdownGenerator {
         ) {
           return childrenMarkdown;
         }
-        this._listIdx++;
-        const listStr = `${this._listIdx}. ${childrenMarkdown}\n`;
-        return listStr;
+        const list = this._lists[this._lists.length - 1];
+        if (list?.ordered) {
+          list.count++;
+          return `${list.count}. ${childrenMarkdown}\n`;
+        }
+        return `- ${childrenMarkdown}\n`;
       }
       default:
         return childrenMarkdown; // Default case for unhandled typeNames
