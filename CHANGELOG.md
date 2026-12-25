@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.16.0] - 2026-12-24
+
+### Added
+
+- Domains: Advanced has a Domains section for the site's main admin, on a production install. It shows the site's domain, each redirect domain with whether it points at the server or is behind a proxy and whether it redirects, and the certificate's last day, with a warning when 14 days or less are left (`DomainsSection.tsx`)
+- Manage domains: a wizard that adds and removes redirect domains. For each new name it shows the DNS records to create where the name's DNS is kept, each with a Copy button and whether it was found: the address records, the optional `www` and `*`, and the one `_acme-challenge` `CNAME` a name needs when the server does not manage its DNS. Next stays off until every new name is ready. Then a confirmation in plain words, the work as it happens (phase, clock, the last lines of the log) and how it ended. Nothing changes before Apply, and the window can be closed while the work goes on (`DomainsWizard.tsx`)
+- Change the site's domain: a redirect domain that is in the certificate and points at the server has "Make this the site's domain". Its own confirmation lists what changes (the old domain becomes a redirect domain, the site is built again, everyone is signed out, what outside the server still names the old domain) and asks for the name to be typed. A name behind a proxy says so in place of the action. When the page stops hearing from the server at the switch it says where the site went
+- on a multi-tenant install every tenant's main admin has the Domains section for their own tenant, and sees nothing of the site's or of another tenant's. A tenant's first address, `<tenant>.<the site's domain>`, stays a redirect domain once the tenant has a domain of its own, and cannot be removed
+- Setup Progress has one more step when a domain was named in the order: "You asked for `<name>`. Point it at your site.", after Describe Home Page, and "`<name>` is ready. Make it your site's address." once it redirects. The button opens Advanced with `?domains`, where the wizard opens at once with the name in the list or on its promote step. The Domains section offers the same, with "I don't want it". For a site with no such domain the list and its count are as before
+- `utils/goBackend.ts`: `goBackendUrl()` for code that runs in the browser (the address the page was given, else the compiled one), and `goBackendForBrowser(Astro)` for a page's server part. On a multi-tenant install a page served under a tenant's own domain is given that domain with the Go port, so the tenant's session cookie reaches the Go server
+- `utils/domainNames.ts` holds what the wizard works out by itself (the name rules, a name's DNS card, a change in words, what a job is doing, whether a name can be promoted), as plain functions with tests
+
+### Changed
+
+- everything that runs in the browser reads the Go server's address through `goBackendUrl()`: seventeen components, `extendFetch.ts`, `utils/api.ts`, `utils/api/brandConfig.ts`, `utils/api/codewordReset.ts` and `utils/compositor/creativeIngest.ts` read `import.meta.env.PUBLIC_GO_BACKEND` directly. A test fails when a file under `components/` reads it again
+- `Layout.astro`, `Header.astro` and the sign-in, forgot-password, reset-password and maintenance pages hand the browser the Go server's address for the host the page was served under. On a single-tenant site, and under the install's own domain, that is the compiled address as before
+
+Needs the matching tractstack-go, which has `/api/v1/domains`, `t8k-domains.sh` and the Go server's certificate by name. Against an older tractstack-go the Domains section is not shown.
+
 #### [2.15.0] - 2026-12-24
 
 ### Added
