@@ -106,7 +106,19 @@ if (!brandConfig.SITE_INIT) {
 }
 
 // Warm the in-process content-map store before SSR-fetching the codehook blade.
-await getFullContentMap(tenantId);
+const fullContentMap = await getFullContentMap(tenantId);
+// A context page's own description and social image (since 2.17.0). They are
+// kept beside the pane and carried by the content map, as a page's are. With
+// neither, the layout uses the site's.
+const ownDetails = fullContentMap.find(
+  (item: any) => item.type === 'Pane' && item.id === paneId
+);
+const description: string =
+  typeof ownDetails?.description === 'string' ? ownDetails.description : '';
+const ogImage: string | undefined =
+  typeof ownDetails?.socialImagePath === 'string'
+    ? ownDetails.socialImagePath
+    : undefined;
 
 let codeHookBladeHtml = '';
 if (codeHookTarget) {
@@ -122,6 +134,8 @@ if (codeHookTarget) {
 
 <Layout
   title={paneTitle}
+  description={description}
+  ogImage={ogImage}
   slug={contextSlug}
   menu={null}
   created={contextPaneData.created}

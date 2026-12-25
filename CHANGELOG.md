@@ -5,6 +5,65 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.17.0] - 2026-12-25
+
+### Fixed
+
+- A creative pane's CSS applies inside that pane only. The editor mounts each pane's CSS rewritten for a class only that pane's wrapper has (`utils/compositor/scopeCss.ts`): on the canvas and on the review screens of a new design and of Re-Style. Before, every pane on the canvas shared one sheet, and a later pane's base rule switched off an earlier pane's tablet and desktop rules for the same class. The backend does the same when it serves a pane; the two rewrites run against one list of cases (`tests/fixtures/scope_cases.json`).
+- The editor's three previews of a creative pane are what a plain screen of that width applies. Every media query around a rule is read, at any depth, not only `min-width`: a `max-md:` rule is no longer shown at tablet and desktop width, `dark:`, `print:` and `motion-reduce:` rules are left out, and `motion-safe:` rules are in. Rules keep the order the CSS has them, which is the order the live page reads them in. An animation's `@keyframes` is kept whole, so animations show in the editor; before, its steps were stored as loose rules. A stored pane gets its new previews when it is next compiled (an image, link or button edit, or a Re-Style).
+
+- A model's reply is cut down to its section before it is read (`sectionOfReply` in `utils/compositor/creativeIngest.ts`), for a new creative design and for Re-Style. A sentence written before or after the section is dropped, and recorded as a repair. Before, a tag named in such a sentence ("no `<svg>` elements") was parsed as an element and swallowed the section's root, with nothing reported. Pasted HTML is taken as written, as before.
+- Re-Style asks for a reply of up to 20,000 tokens, as a new creative design does. It asked for 8,000.
+- After a Re-Style, a link or button that kept its place keeps what it does (`restoreLinkActions`): `data-callback`, `data-external` and `data-bunny-payload` are put back when the reply leaves them out and has not changed the link's address. A link or button that had an action and is not in the new version is listed for the user.
+- The text repair no longer gathers neighbouring elements into one paragraph. A span becomes a paragraph itself; any other element that only marks up words (`strong`, `em`, `small`) keeps its place and gets a paragraph inside it; and each stretch of bare text gets a paragraph of its own. No element is moved. Before, lines that a column or a grid kept apart were joined into one line, and the join was reported as a repair that lost nothing.
+
+- A phone link is served in a creative pane (`tel:`). Spaces and brackets are taken out of a `tel:` address when HTML enters a pane, because the sanitizer serves no address with a space in it. Prompt rule 6 of `rules.creative` now says a phone number the brief gives is linked as `tel:` with no spaces or brackets, and that a phone number, an email address or a web address is never made up; it used to forbid `tel:`.
+- A creative pane stores only what is served. `POST /api/v1/fragments/ast-check` returns the tree with every element and attribute the sanitizer removes taken out, and `ingestCreativeHtml` stores that tree. `type`, `value` and `placeholder` are no longer stored on every element: `type` stays on `ol`, `ul` and `li` and `value` on `li`, where they are served. Panes already stored are not rewritten.
+- In the editor, clicking the handle of a creative pane's link opens its panel and stays on the page. The handle sits inside the link, and the click was followed as a click on the link: the browser left the editor for the link's address.
+- The link panel of a creative pane shows a link that only has an address as a navigation to that address. It showed a navigation with no target.
+
+- A 1px border draws. The class table wrote it `border-1` (and `border-t-1`, `border-r-1`, `border-b-1`, `border-l-1`), which is not a Tailwind class; also `grow-1`, `shrink-1`, `outline-solid`, `bg-round`, `bg-space`, and `grayscale-1`, `invert-1`, `sepia-1` and their backdrop forms. Each is now written as the class that exists (`border`, `grow`, `outline`, `bg-repeat-round`, `grayscale`). What a pane stores does not change. The old names are still read from a model. The live page of a pane already stored with one of these values changes when that pane is next saved.
+- The editor, the save, the parser and the design library make a class from a key and a value with one function (`classNameFor` in `utils/compositor/tailwindClasses.ts`). They disagreed for `filter`, `backdropFILTER` and `animate`.
+- The editor draws negative margins and negative space between children. `storykeep.css` is rebuilt with them (2,479,612 to 2,615,523 bytes); it had none, so a negative margin moved the element on the live page and not in the editor.
+- The editor offers only values it can draw. 40 of the table's 152 keys are no longer offered (filters, backdrop filters, blend modes, skew, translate, transform origin, divide, accent and placeholder colour, background attachment and origin, animation, cursor, resize, scroll behaviour and snap, touch, select, will-change), and so are the brand colours on border, outline, ring, ring offset, shadow and decoration, three `max-w-screen-` sizes the sites have no screen for, `auto` on padding and space, and negative scroll margin. No key is removed and no stored pane is changed: a value that is not offered is still written and drawn for a pane that has it. A model's class for one of them is dropped and reported, as any unknown class is.
+- `h5` is no longer in the editor's `Tag` type. It could not be inserted. A stored `h5` is served, edited and styled as before.
+
+- Editing the text of a heading or list item that holds a link no longer leaves the link dead for visitors. The editor's preview puts a click guard on every link (`pointer-events: none`), and leaving the field stored it. A text edit now saves a cleaned copy of the element (`editedHtmlOf`): no guard, no handles, no outlines. An element that was already there keeps its attributes exactly as the pane holds them. A guard stored by an earlier build is removed when the pane is next edited or saved (`withoutStoredLinkGuards`).
+- A text edit stores only what is served: after the edit the new content is put to the backend's check and anything the live page would remove (pasted markup) is taken out. The editor's records of links and images are brought in line with the tree, so a link deleted while typing leaves no stale record, and a pasted link gets a record and an id of its own.
+- A link, button or image inside a heading, paragraph or list item has a ✎ handle. The handle is not part of the text and is never saved. Clicking it saves the text being edited first.
+- A link or button left with no words by a text edit is removed, and so is an image that was selected and deleted; a note on the pane says what was removed.
+- The link panel of a creative pane has a Label field for the words of a link or button (`updateCreativeLabel`), shown when the words are one piece of text. It is a change like any other: undo and redo cover it.
+
+- The page text a model is shown when it writes a description writes a bullet list with bullets and a numbered list with numbers, each list counted from one, and gives `h5` and `h6` their heading marks (`nodesMarkdownGenerator.ts`). Every list item was numbered, the count ran on from one list into the next, and an `h5` had no mark.
+- A context page's editor read its share image from a field nothing wrote. It reads the page's own, from the content map.
+
+### Added
+
+- A pane remembers what made it. When a pane made by an editor step is accepted, the step writes a record (`utils/compositor/paneMade.ts`): the step, the vendor and model of each generation it ran and whether it was asked a second time, the installed release, the time, and the kinds the ingest report listed as lost. Written by Standard Design, Design Library copy, Creative Design, Re-Style, Re-Color, Paste HTML, the video page wizard and Rewrite from the moment; a step that asked no model writes a record with no calls. A pane keeps the last ten. The user's brief is not stored.
+- The record is the pane's `meta.made`. It is sent with the pane's own save, only when it changed, and loaded with the page for a signed-in admin or editor only. The backend keeps it in a table of its own (`pane_meta`), never in the pane's options.
+- The pane's title panel (the **ID** button) shows it in one line, "Made by: Creative Design · claude-sonnet-5-5 · 24 Dec 2026", with the earlier records on a click.
+- `callLLM` takes `onReply`, told of each reply's vendor and model; `generateShell` and `generateCopy` pass it on. `recipeHelpers.runSection` returns `vendor` and `model`.
+- The integration hands the installed package version to browser code as `__TRACTSTACK_RELEASE__`.
+
+- **Content > Search & Share** (`components/storykeep/controls/content/SeoTable.tsx`): every page and context page with its description, share image and topics, and what is missing. A row is edited in place. **Write missing descriptions** runs the page description writer for every row with none and brings the results back as drafts; nothing is saved until a draft is accepted and **Save accepted** is clicked. **Make missing cards** draws a social card for every row with no share image, to accept and save.
+- The screen saves through two new narrow routes, `PUT /api/v1/nodes/storyfragments/:id/seo` and `PUT /api/v1/nodes/panes/:id/seo`, which change the description, topics and share image and nothing else. It never uses the whole-page save, which replaces a page's panes with what it is sent.
+- A context page has a description and a share image of its own. They are kept beside the pane (`pane_details`), carried by the content map, and put in the page's head and structured data.
+- One social card design for the site, in Branding under SEO & Open Graph: `OGCARD_BG`, `OGCARD_TEXT`, `OGCARD_LOGO`. `utils/socialCard.ts` draws every card, with the site's heading font when it is loaded. The Page SEO panel draws its card with it; its two per-page colour pickers are gone. The card shown in the Page SEO panel and the sample in Branding are the drawn card itself, logo and font included.
+- `storedPageText` (`utils/compositor/pageMeta.ts`): a page's text from the payload the backend serves, in the page's own pane order, for a page no editor has open.
+
+### Changed
+
+- What a creative pane can hold is written once, in `templates/src/constants/paneContract.json`, a copy of tractstack-go's `pane_contract.json`. `htmlAst.ts` reads its editable tags, wrapper tags, void tags, stored attributes, icon attributes and ARIA names from it; its two hand-written attribute lists and the `aria-` pattern are gone. `tests/paneContract.test.ts` holds the file's digest and fails when the file is not in the formatter's layout or differs from the backend's.
+- The prompt rule on borders, in `rules.standard`, `rules.container` and `rules.shell`, now reads "Border widths are border (1px), border-2, border-4 and border-8, and border-0 for none."
+- `paneContract.json` has a `standard` section with the twelve tags a standard pane is given; `ALLOWED_TAGS` reads it.
+- `utils/compositor/TemplateMarkdowns.ts` is deleted: its one function was imported nowhere.
+- `rules.creative`: rule 4 now says a link, button or image may sit inside a heading, a p or an li; rule 5 ("Labels are final") is removed and the rules after it are renumbered. Both were about the editor, which now reaches a link inside text and can change a label.
+- The ingest repair that made a paragraph holding a link into a div (`link-freed`) and the check kind `link-not-configurable` are removed.
+- The editor's click guard is written in `paneContract.json` (`editorLinkGuard`); the backend's preview joins it to a link's own style, so a link that has a style is guarded too.
+- The grader's contract (`eval/paneContract.ts`) says what an inline icon may hold and that a phone link is served. It said a creative pane could hold no inline `svg`.
+
+Needs the matching tractstack-go, which scopes a pane's CSS when it serves it, serves `tel:` and returns the served tree from the check.
+
 #### [2.16.0] - 2026-12-24
 
 ### Added

@@ -1,4 +1,5 @@
 import type { BrandConfig } from './tractstack';
+import type { PaneMeta } from '@/utils/compositor/paneMade';
 
 export type LispToken = string | number | LispToken[];
 
@@ -173,7 +174,6 @@ export type Tag =
   | 'h2'
   | 'h3'
   | 'h4'
-  | 'h5'
   | 'img'
   | 'li'
   | 'ol'
@@ -193,7 +193,6 @@ export const tagTitles: Record<Tag, string> = {
   h2: 'Heading 2',
   h3: 'Heading 3',
   h4: 'Heading 4',
-  h5: 'Heading 5',
   img: 'Image',
   code: 'Widget',
   li: `List Item`,
@@ -276,6 +275,14 @@ export interface PaneNode extends BaseNode {
   htmlAst?: CreativePanePayload;
   heldBeliefs?: BeliefDatum;
   withheldBeliefs?: BeliefDatum;
+  // The pane's private meta: its rows of the backend's pane_meta, by key.
+  // "made" is the record of what made the pane (utils/compositor/paneMade.ts).
+  // Only a signed-in admin or editor is sent it, in the payloads the editor
+  // loads.
+  meta?: PaneMeta;
+  // The meta keys changed since the pane was loaded or saved. A save sends
+  // only these; a key that is not sent stays as the backend holds it.
+  metaChanged?: string[];
 }
 
 export interface StoryFragmentNode extends BaseNode {

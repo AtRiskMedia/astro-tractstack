@@ -119,12 +119,17 @@ const pubDatetime = contextPane?.created
   : undefined;
 const modDatetime = contextPane?.changed ? new Date(contextPane.changed) : null;
 
-// Social image from the context pane
-const ogImage = contextPane?.socialImagePath
-  ? joinUrlPaths(brandConfig?.SITE_URL || ``, contextPane.socialImagePath)
-  : undefined;
-
 const fullContentMap = await getFullContentMap(tenantId);
+
+// The context page's own social image (since 2.17.0), from the content map.
+// Until then this read a field of the pane that nothing wrote or stored.
+const ownImagePath = fullContentMap.find(
+  (item: any) => item.type === 'Pane' && item.id === contextPane?.id
+)?.socialImagePath;
+const ogImage =
+  typeof ownImagePath === 'string' && ownImagePath
+    ? joinUrlPaths(brandConfig?.SITE_URL || ``, ownImagePath)
+    : undefined;
 const urlParams: Record<string, string | boolean> = {};
 for (const [key, value] of Astro.url.searchParams) {
   urlParams[key] = value === '' ? true : value;

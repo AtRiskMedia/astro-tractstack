@@ -43,6 +43,13 @@ type WizardStep = {
   href: string;
 };
 
+// The two warnings about the site-wide description and social image, said the
+// same way wherever they are shown (here and on the Search & Share screen).
+export const SITE_SEO_WARNINGS = {
+  description: 'Write a description for social media previews.',
+  image: 'Upload an image for social media sharing previews.',
+};
+
 const wizardSteps: WizardStep[] = [
   {
     key: 'hasTitle',
@@ -100,13 +107,13 @@ const wizardSteps: WizardStep[] = [
   },
   {
     key: 'hasOgDesc',
-    message: 'Write a description for social media previews.',
+    message: SITE_SEO_WARNINGS.description,
     buttonText: 'Add OG Description',
     href: '/storykeep/branding#seo',
   },
   {
     key: 'hasOg',
-    message: 'Upload an image for social media sharing previews.',
+    message: SITE_SEO_WARNINGS.image,
     buttonText: 'Upload OG Image',
     href: '/storykeep/branding#seo',
   },

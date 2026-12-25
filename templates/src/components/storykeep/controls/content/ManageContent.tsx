@@ -21,6 +21,7 @@ import KnownResourceForm from './KnownResourceForm';
 import ResourceTable from './ResourceTable';
 import ResourceForm from './ResourceForm';
 import RedirectTable from './RedirectTable';
+import SeoTable from './SeoTable';
 import type {
   FullContentMapItem,
   MenuNode,
@@ -49,6 +50,7 @@ const staticContentManagementTabs: ContentManagementTab[] = [
   { id: 'beliefs', name: 'Beliefs' },
   { id: 'panes', name: 'Panes' },
   { id: 'redirects', name: 'Redirects' },
+  { id: 'seo', name: 'Search & Share' },
   //{ id: 'epinets', name: 'Epinets' },
   //{ id: 'files', name: 'Files' },
 ];
@@ -312,6 +314,15 @@ const ManageContent = ({
           <StoryFragmentTable
             fullContentMap={currentContentMap}
             homeSlug={homeSlug}
+          />
+        );
+
+      case 'seo':
+        return (
+          <SeoTable
+            fullContentMap={currentContentMap}
+            brandConfig={brandConfig}
+            onRefresh={refreshData}
           />
         );
 

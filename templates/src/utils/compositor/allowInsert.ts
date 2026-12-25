@@ -21,7 +21,6 @@ const allowInsert = (
     case 'h2':
     case 'h3':
     case 'h4':
-    case 'h5':
     case 'ul':
     case 'ol':
       {
@@ -42,14 +41,12 @@ const allowInsert = (
           case 'h2':
           case 'h3':
           case 'h4':
-          case 'h5':
             if (!tagNameAdjacent) return true;
             switch (tagNameAdjacent) {
               case 'p':
               case 'h2':
               case 'h3':
               case 'h4':
-              case 'h5':
               case 'ul':
               case 'ol':
                 return true;
@@ -87,7 +84,6 @@ const allowInsert = (
         case 'h2':
         case 'h3':
         case 'h4':
-        case 'h5':
           if (
             node.tagNameCustom &&
             [`p`, `h2`, `h3`, `h4`, `h5`].includes(node.tagNameCustom)

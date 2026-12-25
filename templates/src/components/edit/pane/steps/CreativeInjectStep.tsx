@@ -1,3 +1,4 @@
+import { madeWithoutModel, withMade } from '@/utils/compositor/paneMade';
 import { useState } from 'react';
 import type { TemplatePane } from '@/types/compositorTypes';
 import {
@@ -34,7 +35,13 @@ export const CreativeInjectStep = ({
   const handleCreate = async () => {
     setError(null);
     if (pending) {
-      onCreatePane(pending.template);
+      // No model made this pane; the record says so, and what the report lost.
+      onCreatePane(
+        withMade(
+          pending.template,
+          madeWithoutModel('paste-html', pending.report)
+        )
+      );
       return;
     }
     if (!html.trim()) {
@@ -50,7 +57,9 @@ export const CreativeInjectStep = ({
       if (ingestWarnings(ingested.report).length > 0) {
         setPending({ template, report: ingested.report });
       } else {
-        onCreatePane(template);
+        onCreatePane(
+          withMade(template, madeWithoutModel('paste-html', ingested.report))
+        );
       }
     } catch (err: any) {
       console.error('Compiler Error:', err);

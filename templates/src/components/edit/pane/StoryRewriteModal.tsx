@@ -25,6 +25,7 @@ import {
 } from '@/utils/api/transcriptHelpers';
 import {
   buildCopyPane,
+  withVideoMade,
   buildMomentPane,
   buildPanePreviewContext,
   bunnyVideoId,
@@ -276,12 +277,20 @@ export const StoryRewriteModal = () => {
             run.html
           )
         : buildCopyPane(source.design, run.html);
+      // The pane carries the record of what made it; restylePane adds it to
+      // the front of the stored pane's history.
+      const madePane = withVideoMade(
+        pane,
+        'rewrite-from-moment',
+        source.section.id,
+        run
+      );
       setResult((previous) => ({
         serial: (previous?.serial || 0) + 1,
         html: run.html,
         warnings: run.warnings,
         inputHash: run.inputHash,
-        pane,
+        pane: madePane,
       }));
     } catch (error) {
       setRunError(errorMessage(error, 'Generation failed.'));

@@ -1,3 +1,4 @@
+import { cardDesignOf } from '@/utils/socialCard';
 import type { FieldErrors } from '@/hooks/useFormState';
 import { getThemeColors } from '@/constants/brandThemes';
 import type { BrandConfig, BrandConfigState } from '@/types/tractstack';
@@ -37,6 +38,9 @@ export function convertToLocalState(
     ogtitle: brandConfig.OGTITLE ?? '',
     ogauthor: brandConfig.OGAUTHOR ?? '',
     ogdesc: brandConfig.OGDESC ?? '',
+    ogcardBg: cardDesignOf(brandConfig).background,
+    ogcardText: cardDesignOf(brandConfig).text,
+    ogcardLogo: cardDesignOf(brandConfig).logo,
     gtag: brandConfig.GTAG ?? '',
     stylesVer: brandConfig.STYLES_VER ?? 1,
     knownResources: brandConfig.KNOWN_RESOURCES ?? {},
@@ -100,6 +104,9 @@ export function convertToBackendFormat(
     OGTITLE: localState.ogtitle,
     OGAUTHOR: localState.ogauthor,
     OGDESC: localState.ogdesc,
+    OGCARD_BG: localState.ogcardBg,
+    OGCARD_TEXT: localState.ogcardText,
+    OGCARD_LOGO: localState.ogcardLogo ? 'true' : 'false',
     GTAG: localState.gtag,
     KNOWN_RESOURCES: localState.knownResources,
     DESIGN_LIBRARY: localState.designLibrary,

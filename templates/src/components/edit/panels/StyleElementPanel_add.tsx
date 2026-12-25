@@ -53,13 +53,6 @@ const RECOMMENDED_STYLES: {
     { key: 'fontFACE', title: 'Font Family' },
     { key: 'mt', title: 'Margin Top' },
   ],
-  h5: [
-    { key: 'textSIZE', title: 'Text Size' },
-    { key: 'textCOLOR', title: 'Text Color' },
-    { key: 'fontWEIGHT', title: 'Font Weight' },
-    { key: 'fontFACE', title: 'Font Family' },
-    { key: 'mt', title: 'Margin Top' },
-  ],
   ul: [
     { key: 'bgCOLOR', title: 'Background Color' },
     { key: 'borderCOLOR', title: 'Border Color' },
@@ -99,7 +92,10 @@ const getFilteredStyles = (
   return Object.entries(tailwindClasses)
     .filter(
       ([key, details]) =>
-        (showAdvanced || details.priority <= 1) && !existingClasses.has(key)
+        // A key the editor offers nothing for is not listed.
+        details.values.length > 0 &&
+        (showAdvanced || details.priority <= 1) &&
+        !existingClasses.has(key)
     )
     .map(([key, details]) => ({
       key,

@@ -10,7 +10,11 @@ import type {
   GridLayoutNode,
 } from '@/types/compositorTypes';
 import { isDeepEqual } from '@/utils/helpers';
-import { tailwindClasses } from '@/utils/compositor/tailwindClasses';
+import paneContract from '@/constants/paneContract.json';
+import {
+  classNamesRead,
+  tailwindClasses,
+} from '@/utils/compositor/tailwindClasses';
 import { tailwindToHex } from '@/utils/compositor/tailwindColors';
 import { paneHeadingTag } from '@/utils/compositor/markdownCopy';
 import { safeHref } from '@/utils/safeUrl';
@@ -130,20 +134,9 @@ let RESPONSIVE_CLASS_LOOKUP: Map<string, ClassLookupValue> | null = null;
 let BUTTON_CLASS_LOOKUP: Map<string, { key: string; value: string }> | null =
   null;
 
-export const ALLOWED_TAGS = new Set([
-  'ul',
-  'ol',
-  'li',
-  'h2',
-  'h3',
-  'h4',
-  'p',
-  'span',
-  'em',
-  'strong',
-  'button',
-  'a',
-]);
+// The tags a standard pane is given. Written once, in paneContract.json, which
+// is the backend's own file; a backend test holds that each is rendered.
+export const ALLOWED_TAGS = new Set<string>(paneContract.standard.tags);
 
 // Tags that open a block. Text and inline tags that reach the top of a pane
 // without one are put in a paragraph.
@@ -198,34 +191,12 @@ export function buildResponsiveClassLookup(): Map<string, ClassLookupValue> {
     { prefix: 'xl:', key: 'desktop' },
   ];
 
-  for (const tailwindKey in tailwindClasses) {
-    const def = tailwindClasses[tailwindKey];
-    const classKey = tailwindKey;
-
-    def.values.forEach((value) => {
-      const className = def.useKeyAsClass ? value : `${def.prefix}${value}`;
+  // The names come from the table's own function, so a class a save writes is
+  // always a class this reads back.
+  for (const key in tailwindClasses) {
+    for (const { name, value } of classNamesRead(key)) {
       viewports.forEach((vp) => {
-        const fullClassName = `${vp.prefix}${className}`;
-        classMap.set(fullClassName, {
-          key: classKey,
-          value: value,
-          viewport: vp.key,
-        });
-      });
-    });
-
-    if (def.allowNegative) {
-      def.values.forEach((value) => {
-        if (value === '0') return;
-        const className = def.useKeyAsClass ? value : `${def.prefix}${value}`;
-        viewports.forEach((vp) => {
-          const fullClassName = `${vp.prefix}-${className}`;
-          classMap.set(fullClassName, {
-            key: classKey,
-            value: `-${value}`,
-            viewport: vp.key,
-          });
-        });
+        classMap.set(`${vp.prefix}${name}`, { key, value, viewport: vp.key });
       });
     }
   }
@@ -243,27 +214,9 @@ export function buildButtonClassLookup(): Map<
 
   const classMap = new Map<string, { key: string; value: string }>();
 
-  for (const tailwindKey in tailwindClasses) {
-    const def = tailwindClasses[tailwindKey];
-    const classKey = tailwindKey;
-
-    def.values.forEach((value) => {
-      const className = def.useKeyAsClass ? value : `${def.prefix}${value}`;
-      classMap.set(className, {
-        key: classKey,
-        value: value,
-      });
-    });
-
-    if (def.allowNegative) {
-      def.values.forEach((value) => {
-        if (value === '0') return;
-        const className = def.useKeyAsClass ? value : `${def.prefix}${value}`;
-        classMap.set(`-${className}`, {
-          key: classKey,
-          value: `-${value}`,
-        });
-      });
+  for (const key in tailwindClasses) {
+    for (const { name, value } of classNamesRead(key)) {
+      classMap.set(name, { key, value });
     }
   }
   BUTTON_CLASS_LOOKUP = classMap;

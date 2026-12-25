@@ -566,6 +566,10 @@ export async function injectTemplateFiles(
       dest: 'src/components/edit/pane/PanePanel_title.tsx',
     },
     {
+      src: resolve('../templates/src/components/edit/pane/PaneMadeLine.tsx'),
+      dest: 'src/components/edit/pane/PaneMadeLine.tsx',
+    },
+    {
       src: resolve(
         '../templates/src/components/edit/context/ContextPaneConfig.tsx'
       ),
@@ -712,6 +716,26 @@ export async function injectTemplateFiles(
       dest: 'src/utils/compositor/cssCarry.ts',
     },
     {
+      src: resolve('../templates/src/utils/compositor/scopeCss.ts'),
+      dest: 'src/utils/compositor/scopeCss.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/paneMade.ts'),
+      dest: 'src/utils/compositor/paneMade.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/seoRows.ts'),
+      dest: 'src/utils/seoRows.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/socialCard.ts'),
+      dest: 'src/utils/socialCard.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/api/seoConfig.ts'),
+      dest: 'src/utils/api/seoConfig.ts',
+    },
+    {
       src: resolve('../templates/src/utils/compositor/llmErrors.ts'),
       dest: 'src/utils/compositor/llmErrors.ts',
     },
@@ -796,10 +820,6 @@ export async function injectTemplateFiles(
       dest: 'src/utils/compositor/TemplatePanes.ts',
     },
     {
-      src: resolve('../templates/src/utils/compositor/TemplateMarkdowns.ts'),
-      dest: 'src/utils/compositor/TemplateMarkdowns.ts',
-    },
-    {
       src: resolve('../templates/src/constants/tailwindColors.json'),
       dest: 'src/constants/tailwindColors.json',
     },
@@ -814,6 +834,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/constants/prompts.json'),
       dest: 'src/constants/prompts.json',
+    },
+    {
+      src: resolve('../templates/src/constants/paneContract.json'),
+      dest: 'src/constants/paneContract.json',
     },
 
     // Stores
@@ -1887,6 +1911,12 @@ export async function injectTemplateFiles(
         '../templates/src/components/storykeep/controls/content/RedirectTable.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/RedirectTable.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/controls/content/SeoTable.tsx'
+      ),
+      dest: 'src/components/storykeep/controls/content/SeoTable.tsx',
     },
     {
       src: resolve(

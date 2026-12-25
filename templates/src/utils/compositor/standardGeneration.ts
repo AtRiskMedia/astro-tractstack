@@ -2,6 +2,7 @@ import {
   callLLM,
   fillPrompt,
   generateChecked,
+  type LLMReply,
 } from '@/utils/compositor/aiGeneration';
 import {
   promptRules,
@@ -30,6 +31,8 @@ interface GenerationOptions {
   values: Record<string, string>;
   isSandboxMode: boolean;
   onSecondTry?: (faultCount: number, faults: string[]) => void;
+  // Told of each reply of this generation (see LLMCallOptions.onReply).
+  onReply?: (reply: LLMReply) => void;
 }
 
 // Asks for a design shell (JSON, held to the shell schema) and returns it as
@@ -47,6 +50,7 @@ export async function generateShell(
         maxTokens: options.maxTokens,
         schema: options.grid ? SHELL_SCHEMA_2COLS : SHELL_SCHEMA,
         schemaName: 'design_shell',
+        onReply: options.onReply,
       }),
     ingest: async (reply) => ({
       result: reply,
@@ -75,6 +79,7 @@ export async function generateCopy(
         user: withFaults(user, faults),
         isSandboxMode: options.isSandboxMode,
         maxTokens: options.maxTokens,
+        onReply: options.onReply,
       }),
     ingest: async (reply) => ({
       result: reply,

@@ -90,7 +90,6 @@ const spanStyleClasses: SpanOverride[] = [
       bgCOLOR: 'rose-500',
       textCOLOR: 'white',
       px: '2',
-      skew: '-3',
     },
   },
 ];

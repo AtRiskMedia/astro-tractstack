@@ -1,3 +1,4 @@
+import { madeRecorder, withMade } from '@/utils/compositor/paneMade';
 import { ulid } from 'ulid';
 import { NodesContext } from '@/stores/nodes';
 import { cloneDeep } from '@/utils/helpers';
@@ -52,6 +53,28 @@ export interface VideoPageInstance {
   override?: string;
   // What the transcript gave the run that wrote `html`.
   inputHash?: string;
+  // What wrote `html`, as the backend named them.
+  vendor?: string;
+  model?: string;
+}
+
+// A generated pane with the record of what made it: the recipe section that
+// was run and the model that answered. The section's id stands where an
+// editor step names a prompt key.
+export function withVideoMade(
+  pane: TemplatePane,
+  step: 'video-page' | 'rewrite-from-moment',
+  sectionId: string,
+  run: { vendor?: string; model?: string } | undefined
+): TemplatePane {
+  const made = madeRecorder(step);
+  made.add({
+    prompt: sectionId,
+    vendor: run?.vendor || '',
+    model: run?.model || '',
+    secondTry: false,
+  });
+  return withMade(pane, made.record());
 }
 
 export type VideoPageInstances = Record<string, VideoPageInstance>;
@@ -424,12 +447,11 @@ export function assembleVideoPage(
     moments.forEach((moment) => {
       const html = instances[moment.id]?.html;
       if (!html) return;
-      const pane = buildMomentPane(
-        section,
-        designLibrary,
-        libGuid,
-        moment,
-        html
+      const pane = withVideoMade(
+        buildMomentPane(section, designLibrary, libGuid, moment, html),
+        'video-page',
+        section.id,
+        instances[moment.id]
       );
       if (striped) delete pane.bgColour;
       momentPanes[section.id].push({
@@ -457,9 +479,11 @@ export function assembleVideoPage(
         key: JSON.stringify(['text', section.design, html]),
         instanceKey: section.id,
         sectionId: section.id,
-        template: buildCopyPane(
-          requireDesign(designLibrary, section.design),
-          html
+        template: withVideoMade(
+          buildCopyPane(requireDesign(designLibrary, section.design), html),
+          'video-page',
+          section.id,
+          instances[section.id]
         ),
       });
       return;

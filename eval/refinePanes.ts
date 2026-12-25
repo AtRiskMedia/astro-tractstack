@@ -1,7 +1,8 @@
 // Four creative panes a refine is asked to change. Each follows the creative
-// rules (text in headings, paragraphs and list items; links, buttons and images
-// beside them; no h1; md: and xl: only), so a fault found after a refine is the
-// refine's own.
+// rules (text in headings, paragraphs and list items; no h1; md: and xl: only),
+// so a fault found after a refine is the refine's own. Their links, buttons and
+// images sit beside the text, as the rules required until 2.17.0; inside it is
+// allowed now.
 export const REFINE_PANES: Record<string, string> = {
   hero: `<section class="w-full bg-white">
   <div class="mx-auto grid max-w-7xl gap-12 px-6 py-24 md:grid-cols-2 xl:px-8">

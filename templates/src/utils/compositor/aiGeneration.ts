@@ -21,6 +21,9 @@ export interface LLMCallOptions {
   // A JSON schema the reply must match. The reply is then JSON text.
   schema?: object;
   schemaName?: string;
+  // Told of each reply: which vendor and model answered. A step uses it to
+  // record what made a pane (paneMade.ts), since callLLM returns only the text.
+  onReply?: (reply: LLMReply) => void;
 }
 
 export interface LLMReply {
@@ -140,7 +143,9 @@ export async function callLLMDetailed({
 
 // callLLMDetailed, for callers that only want the text.
 export async function callLLM(options: LLMCallOptions): Promise<string> {
-  return (await callLLMDetailed(options)).text;
+  const reply = await callLLMDetailed(options);
+  options.onReply?.(reply);
+  return reply.text;
 }
 
 // What counts against a reply when two drafts are compared: everything that was

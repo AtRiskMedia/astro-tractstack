@@ -30,6 +30,10 @@ interface ViewportComboBoxProps {
   isInferred?: boolean;
 }
 
+// "auto" has no negative form: -mt-auto is not a class. The Negative box is
+// ignored for it.
+const hasNegativeForm = (value: string) => value !== 'auto';
+
 const ViewportComboBox = ({
   value,
   onFinalChange,
@@ -81,7 +85,11 @@ const ViewportComboBox = ({
   const handleNegativeChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       setIsNowNegative(event.target.checked);
-      onFinalChange(internalValue, viewport, event.target.checked);
+      onFinalChange(
+        internalValue,
+        viewport,
+        event.target.checked && hasNegativeForm(internalValue)
+      );
     },
     [internalValue, onFinalChange, viewport]
   );
@@ -107,14 +115,22 @@ const ViewportComboBox = ({
           editLock: Date.now(),
         });
       }
-      onFinalChange(selectedValue, viewport, isNowNegative);
+      onFinalChange(
+        selectedValue,
+        viewport,
+        isNowNegative && hasNegativeForm(selectedValue)
+      );
     },
     [onFinalChange, viewport, isNowNegative]
   );
 
   const handleBlur = useCallback(() => {
     if (values.includes(internalValue)) {
-      onFinalChange(internalValue, viewport, isNowNegative);
+      onFinalChange(
+        internalValue,
+        viewport,
+        isNowNegative && hasNegativeForm(internalValue)
+      );
     } else {
       setInternalValue(value);
       setDisplayValue(value);

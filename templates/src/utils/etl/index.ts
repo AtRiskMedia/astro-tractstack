@@ -9,6 +9,8 @@ export interface BackendSavePayload {
   created?: string;
   changed: string;
   isContextPane?: boolean;
+  // The pane's changed meta keys (see formatForSave).
+  meta?: Record<string, unknown>;
 }
 
 export interface BackendPreviewPayload {

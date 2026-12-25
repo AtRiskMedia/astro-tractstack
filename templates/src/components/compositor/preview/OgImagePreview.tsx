@@ -1,111 +1,55 @@
-import { useState, useEffect, useRef } from 'react';
-import ColorPickerCombo from '@/components/fields/ColorPickerCombo';
-import { setPendingImageOperation } from '@/stores/storykeep';
+import { useEffect, useState } from 'react';
+import { brandConfigStore, setPendingImageOperation } from '@/stores/storykeep';
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  cardDesignOf,
+  drawSocialCard,
+} from '@/utils/socialCard';
 
-const OG_IMAGE_WIDTH = 1200;
-const OG_IMAGE_HEIGHT = 630;
+const OG_IMAGE_WIDTH = CARD_WIDTH;
+const OG_IMAGE_HEIGHT = CARD_HEIGHT;
 const OG_ASPECT_RATIO = OG_IMAGE_WIDTH / OG_IMAGE_HEIGHT;
-const TEXT_MARGIN = 80;
 
 interface OgImagePreviewProps {
   nodeId: string;
   title: string;
   socialImagePath: string | null;
-  onColorChange?: (textColor: string, bgColor: string) => void;
 }
 
+// The page's share image, or, for a page that has none, the card that will be
+// made for it: its title in the site's social card design (Branding > SEO &
+// Open Graph). Until 2.17.0 each page picked its own two colours here; every
+// card of a site is now drawn the same way (utils/socialCard.ts). What is shown
+// is the drawn card itself, so the logo and the font are the ones it is saved
+// with.
 const OgImagePreview = ({
   nodeId,
   title,
   socialImagePath,
-  onColorChange,
 }: OgImagePreviewProps) => {
-  const [fontSize, setFontSize] = useState<number>(48);
-  const [textColor, setTextColor] = useState('#ffffff');
-  const [bgColor, setBgColor] = useState('#1f2937');
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    if (!title) return;
-
-    const baseSize = 48;
-    const titleLength = title.length;
-    let calculatedSize = baseSize;
-
-    if (titleLength > 50) calculatedSize = 32;
-    else if (titleLength > 30) calculatedSize = 40;
-    else if (titleLength > 15) calculatedSize = 44;
-
-    setFontSize(calculatedSize);
-  }, [title, nodeId]);
+  const brand = brandConfigStore.get();
+  const design = cardDesignOf(brand);
+  const logoUrl = design.logo ? brand?.OGLOGO || '' : '';
+  const textColor = design.text;
+  const bgColor = design.background;
+  const [card, setCard] = useState<{ title: string; data: string } | null>(
+    null
+  );
 
   const generateCanvasImage = async () => {
-    if (socialImagePath || !title) return;
-
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-
-    if (!ctx) return;
-
-    canvas.width = OG_IMAGE_WIDTH;
-    canvas.height = OG_IMAGE_HEIGHT;
-
-    // Fill background
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Set up text
-    ctx.fillStyle = textColor;
-    ctx.font = `bold ${fontSize}px system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(0,0,0,0.2)';
-    ctx.shadowBlur = 4;
-    ctx.shadowOffsetY = 2;
-
-    // Calculate available width for text
-    const maxWidth = OG_IMAGE_WIDTH - TEXT_MARGIN * 2;
-    const centerX = OG_IMAGE_WIDTH / 2;
-    const centerY = OG_IMAGE_HEIGHT / 2;
-
-    // Simple word wrapping
-    const words = title.split(' ');
-    const lines: string[] = [];
-    let currentLine = '';
-
-    for (const word of words) {
-      const testLine = currentLine ? `${currentLine} ${word}` : word;
-      const metrics = ctx.measureText(testLine);
-
-      if (metrics.width <= maxWidth) {
-        currentLine = testLine;
-      } else {
-        if (currentLine) {
-          lines.push(currentLine);
-          currentLine = word;
-        } else {
-          // Single word is too long, just use it
-          lines.push(word);
-        }
-      }
+    if (socialImagePath || !title) {
+      setCard(null);
+      return;
     }
-
-    if (currentLine) {
-      lines.push(currentLine);
+    let base64Data: string;
+    try {
+      base64Data = await drawSocialCard(title, design, { logoUrl });
+    } catch {
+      setCard(null);
+      return;
     }
-
-    // Draw text lines
-    const lineHeight = fontSize * 1.2;
-    const totalHeight = lines.length * lineHeight;
-    const startY = centerY - totalHeight / 2 + lineHeight / 2;
-
-    lines.forEach((line, index) => {
-      const y = startY + index * lineHeight;
-      ctx.fillText(line, centerX, y);
-    });
-
-    // Convert to base64
-    const base64Data = canvas.toDataURL('image/png', 0.9);
+    setCard({ title, data: base64Data });
 
     // Add to pending operations
     setPendingImageOperation(nodeId, {
@@ -116,26 +60,13 @@ const OgImagePreview = ({
     });
   };
 
-  // Generate image when title or colors change
+  // Generate image when the title or the site's design changes
   useEffect(() => {
     generateCanvasImage();
-  }, [title, textColor, bgColor, socialImagePath, fontSize, nodeId]);
-
-  const handleTextColorChange = (color: string) => {
-    setTextColor(color);
-    onColorChange?.(color, bgColor);
-  };
-
-  const handleBgColorChange = (color: string) => {
-    setBgColor(color);
-    onColorChange?.(textColor, color);
-  };
+  }, [title, textColor, bgColor, logoUrl, socialImagePath, nodeId]);
 
   const previewWidth = 480;
   const previewHeight = previewWidth / OG_ASPECT_RATIO;
-  const scaledFontSize = fontSize
-    ? (fontSize * previewWidth) / OG_IMAGE_WIDTH
-    : 24;
 
   return (
     <div className="w-full space-y-6">
@@ -153,24 +84,18 @@ const OgImagePreview = ({
               alt="Open Graph preview"
               className="h-full w-full object-cover"
             />
+          ) : card && card.title === title ? (
+            <img
+              src={card.data}
+              alt="The social card that will be made for this page"
+              className="h-full w-full object-cover"
+            />
           ) : (
             <div
-              className="flex h-full w-full items-center justify-center"
-              style={{ backgroundColor: bgColor }}
+              className="flex h-full w-full items-center justify-center px-8 text-center text-sm"
+              style={{ backgroundColor: bgColor, color: textColor }}
             >
-              <div
-                className="px-8 text-center"
-                style={{
-                  color: textColor,
-                  fontSize: `${scaledFontSize}px`,
-                  fontWeight: 'bold',
-                  lineHeight: 1.2,
-                  maxWidth: `${previewWidth - ((TEXT_MARGIN * previewWidth) / OG_IMAGE_WIDTH) * 2}px`,
-                  textShadow: '0 2px 4px rgba(0,0,0,0.2)',
-                }}
-              >
-                {title || 'Your page title will appear here'}
-              </div>
+              {title ? '' : 'Your page title will appear here'}
             </div>
           )}
         </div>
@@ -181,21 +106,6 @@ const OgImagePreview = ({
         </p>
       </div>
 
-      {!socialImagePath && (
-        <div className="grid max-w-md grid-cols-1 gap-6 md:grid-cols-2">
-          <ColorPickerCombo
-            title="Text Color"
-            defaultColor={textColor}
-            onColorChange={handleTextColorChange}
-          />
-          <ColorPickerCombo
-            title="Background Color"
-            defaultColor={bgColor}
-            onColorChange={handleBgColorChange}
-          />
-        </div>
-      )}
-
       <div className="mt-2 text-sm text-gray-600">
         <p>
           The Open Graph image will be shown when your page is shared on social
@@ -204,13 +114,11 @@ const OgImagePreview = ({
         {!socialImagePath && (
           <p className="mt-1">
             An image will be automatically generated using your page title and
-            these colors.
+            the site&apos;s social card design, which is set in Branding under
+            SEO &amp; Open Graph.
           </p>
         )}
       </div>
-
-      {/* Hidden canvas for image generation */}
-      <canvas ref={canvasRef} style={{ display: 'none' }} />
     </div>
   );
 };

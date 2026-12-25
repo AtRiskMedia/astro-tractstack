@@ -57,6 +57,50 @@ describe('prompt shape', () => {
     }
   });
 
+  // A phone link is served since 2.17.0 (the backend's policy takes tel:), and
+  // no address with a space in it is served.
+  it('tells a model to link a phone number only when the brief gives one', () => {
+    const rule = promptRules('creative')
+      .split('\n')
+      .find((line) => line.startsWith('5. Destinations.'))!;
+    expect(rule).toContain('or tel: and a phone number');
+    expect(rule).toContain('only when the brief gives the number');
+    expect(rule).toContain('with no spaces or brackets');
+    expect(rule).toContain('Never make up a phone number');
+    // No sample number: in the first measured run a model copied the sample
+    // into panes whose brief gave no number.
+    expect(rule).not.toMatch(/tel:\+?\d/);
+    expect(rule).not.toMatch(/not served|plain text/);
+  });
+
+  // Until 2.17.0 two rules were about the editor, not the page: a link had to
+  // sit beside text because the editor could not reach one inside it, and a
+  // label was final because the editor could not change it. It can do both.
+  it('lets a link sit inside text, and no longer calls a label final', () => {
+    const rules = promptRules('creative');
+    expect(rules).toContain(
+      '4. Links, buttons and images may sit inside a heading, a p or an li, or beside them.'
+    );
+    expect(rules).not.toMatch(/never inside one|Labels are final|as a sibling/);
+    // Ten rules, numbered without a gap.
+    const numbers = rules
+      .split('\n')
+      .map((line) => /^(\d+)\. /.exec(line)?.[1])
+      .filter(Boolean);
+    expect(numbers).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+      '10',
+    ]);
+  });
+
   it('sends each prompt the rules it names, in the system message', () => {
     expect(systemOf('aiPaneCopyPrompt')).toContain(promptRules('standard'));
     expect(systemOf('aiPaneStyleOnlyPrompt')).toContain(
@@ -154,7 +198,6 @@ describe('standard rules against the parser', () => {
       'font-medium',
       'font-semibold',
       'font-extrabold',
-      'border',
       'bg-white/10',
       'text-[2.5rem]',
       'bg-[#0d1117]',
@@ -178,7 +221,7 @@ describe('standard rules against the parser', () => {
       'font-normal',
       'font-bold',
       'border-0',
-      'border-1',
+      'border',
       'border-2',
       'border-4',
       'border-8',
@@ -188,6 +231,25 @@ describe('standard rules against the parser', () => {
       expect(promptRules('standard'), cls).toContain(cls);
       expect(lookup.has(cls), cls).toBe(true);
     }
+  });
+
+  // Until 2.17.0 the rules told a model to write border-1, which is not a
+  // Tailwind class and drew nothing. The rule now names the class that works;
+  // the old name is still read, as the same value, for a prompt a site saved.
+  it('names the 1px border as the class that draws it, and still reads the old name', () => {
+    const lookup = buildResponsiveClassLookup();
+    for (const name of ['standard', 'container', 'shell'] as const) {
+      expect(promptRules(name), name).toContain(
+        'Border widths are border (1px), border-2, border-4 and border-8, and border-0 for none.'
+      );
+      expect(promptRules(name), name).not.toContain('border-1');
+    }
+    expect(lookup.get('border')).toEqual(lookup.get('border-1'));
+    expect(lookup.get('md:border-t')).toMatchObject({
+      key: 'borderT_WIDTH',
+      value: '1',
+      viewport: 'tablet',
+    });
   });
 });
 

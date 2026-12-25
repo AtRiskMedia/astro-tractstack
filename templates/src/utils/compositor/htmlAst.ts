@@ -5,6 +5,7 @@ import type {
   EditableElementMetadata,
 } from '@/types/compositorTypes';
 import { sandboxTokenStore } from '@/stores/storykeep';
+import paneContract from '@/constants/paneContract.json';
 import {
   emptyReport,
   note,
@@ -19,6 +20,10 @@ const logger = {
   group: (label: string) => VERBOSE && console.group(`[htmlAst] ${label}`),
   groupEnd: () => VERBOSE && console.groupEnd(),
 };
+
+// What a creative pane can hold is written once, in paneContract.json, which
+// is the backend's own file (see its "about"). The lists below are read from it.
+const CONTRACT = paneContract.creative;
 
 class StyleRegistry {
   private classMap: Record<string, string>;
@@ -117,28 +122,287 @@ export async function htmlToHtmlAst(
   };
 }
 
-export function rehydrateChildrenFromHtml(html: string): HtmlAstNode[] {
-  logger.group('rehydrateChildrenFromHtml');
-  const editableRegistry: Record<string, EditableElementMetadata> = {};
+// The editor's click guard on a link (see the contract's editorLinkGuard). It
+// belongs to the editor's preview and is never stored.
+const LINK_GUARD = CONTRACT.editorLinkGuard;
+
+/**
+ * A style value without the editor's click guard. The preview writes the guard
+ * as the last declaration of a link's style; until 2.17.0 a text edit could
+ * store it, and the live page then served a link no visitor could click.
+ */
+export function withoutLinkGuard(style: string): string {
+  if (!style.includes(LINK_GUARD.style)) return style;
+  const rest = style.split(LINK_GUARD.style).join('').trim();
+  // "color: red; " is left by "color: red; pointer-events: none;".
+  return rest.replace(/;\s*$/, ';');
+}
+
+/**
+ * A tree with the editor's click guard taken out of every link's style. A pane
+ * that stored the guard before 2.17.0 is put right by this whenever it is next
+ * edited or saved. A tree that holds no guard is returned as it came.
+ */
+export function withoutStoredLinkGuards(tree: HtmlAstNode[]): HtmlAstNode[] {
+  let changed = false;
+  const walk = (nodes: HtmlAstNode[]): HtmlAstNode[] =>
+    nodes.map((node) => {
+      let next = node;
+      const style = node.attrs?.style;
+      if (node.tag === 'a' && style && style.includes(LINK_GUARD.style)) {
+        const attrs = { ...node.attrs };
+        const cleaned = withoutLinkGuard(style);
+        if (cleaned) attrs.style = cleaned;
+        else delete attrs.style;
+        next = { ...node, attrs };
+        changed = true;
+      }
+      if (node.children?.length) {
+        const children = walk(node.children);
+        if (children.some((child, at) => child !== node.children![at])) {
+          next = { ...next, children };
+        }
+      }
+      return next;
+    });
+  const result = walk(tree);
+  return changed ? result : tree;
+}
+
+/**
+ * The HTML of a text element as it is saved after an edit: a copy of the
+ * element with everything the editor put on it for its own use taken off.
+ * - the handles (the round ✎ buttons) and the outline, cursor and position
+ *   styles the handle pass sets;
+ * - the click guard on every link;
+ * - contenteditable, and the disabled the preview puts on a button.
+ * The element on the page is not touched.
+ */
+export function editedHtmlOf(el: HTMLElement): string {
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('[data-proxy-for]').forEach((icon) => icon.remove());
+  copy.querySelectorAll<HTMLElement>('[data-proxy-positioned]').forEach((e) => {
+    e.style.position = e.getAttribute('data-proxy-prev-position') ?? '';
+    e.removeAttribute('data-proxy-positioned');
+    e.removeAttribute('data-proxy-prev-position');
+  });
+  copy.querySelectorAll<HTMLElement>('*').forEach((e) => {
+    if (e.hasAttribute('data-ast-id')) {
+      e.style.outline = '';
+      e.style.outlineOffset = '';
+      e.style.cursor = '';
+    }
+    e.removeAttribute('contenteditable');
+    if (e.tagName === 'A') {
+      if (e.getAttribute('onclick') === LINK_GUARD.onclick) {
+        e.removeAttribute('onclick');
+      }
+      const style = e.getAttribute('style');
+      if (style) e.setAttribute('style', withoutLinkGuard(style));
+    }
+    if (e.tagName === 'BUTTON') e.removeAttribute('disabled');
+    if (e.getAttribute('style')?.trim() === '') e.removeAttribute('style');
+  });
+  return copy.innerHTML;
+}
+
+/**
+ * The children of a text element after an edit, as tree nodes, with the
+ * editor's records of the links, buttons and images among them.
+ *
+ * previous is the element as the pane holds it. An element that was in it and
+ * is still there (same data-ast-id) keeps the attributes the pane holds for
+ * it, exactly: typing cannot change an attribute, and the browser rewrites a
+ * style it has touched (a colour becomes rgb()). An id that was not in the
+ * element (pasted from elsewhere) or that comes a second time is not taken
+ * over. A new link, button or image is given an id, so the editor can reach it.
+ */
+export function rehydrateEditedChildren(
+  html: string,
+  previous?: HtmlAstNode
+): {
+  children: HtmlAstNode[];
+  editableElements: Record<string, EditableElementMetadata>;
+  // The tags of the links, buttons and images that were in the element and are
+  // not any more: the user deleted them while typing.
+  removed: string[];
+} {
+  const before = new Map<string, HtmlAstNode>();
+  const collect = (nodes: HtmlAstNode[]) => {
+    for (const node of nodes) {
+      if (node.id && node.tag !== 'text') before.set(node.id, node);
+      if (node.children) collect(node.children);
+    }
+  };
+  collect(previous?.children || []);
 
   const div = document.createElement('div');
   div.innerHTML = html;
+  const seen = new Set<string>();
+  for (const el of Array.from(div.querySelectorAll('[data-ast-id]'))) {
+    const id = el.getAttribute('data-ast-id') || '';
+    if (!before.has(id) || seen.has(id)) el.removeAttribute('data-ast-id');
+    else seen.add(id);
+  }
+  for (const el of Array.from(div.querySelectorAll(HANDLE_SELECTOR))) {
+    if (!el.hasAttribute('data-ast-id')) {
+      el.setAttribute('data-ast-id', `ast-${ulid().toLowerCase()}`);
+    }
+  }
 
-  const nodes = Array.from(div.childNodes)
+  const editableElements: Record<string, EditableElementMetadata> = {};
+  const children = Array.from(div.childNodes)
     .map((child) => {
       if (child.nodeType === Node.ELEMENT_NODE)
-        return processRehydratedNode(child as HTMLElement, editableRegistry);
+        return processRehydratedNode(child as HTMLElement, editableElements);
       if (child.nodeType === Node.TEXT_NODE && child.textContent)
-        return { tag: 'text', text: child.textContent };
+        return { tag: 'text', text: child.textContent } as HtmlAstNode;
       return null;
     })
     .filter((n): n is HtmlAstNode => n !== null);
 
-  logger.log(
-    `Rehydration Complete. Assets synced: ${Object.keys(editableRegistry).length}`
-  );
-  logger.groupEnd();
-  return nodes;
+  const restore = (nodes: HtmlAstNode[]) => {
+    for (const node of nodes) {
+      const was = node.id ? before.get(node.id) : undefined;
+      if (was && was.tag === node.tag) node.attrs = { ...(was.attrs || {}) };
+      if (node.children) restore(node.children);
+    }
+  };
+  restore(children);
+
+  // A link or button whose words were all deleted is left by the browser as an
+  // empty element: nothing to see and nothing to click. It goes with its words.
+  const holdsSomething = (node: HtmlAstNode): boolean =>
+    (node.children || []).some((child) =>
+      child.tag === 'text' ? (child.text || '').trim() !== '' : true
+    );
+  const prune = (nodes: HtmlAstNode[]): HtmlAstNode[] =>
+    nodes
+      .filter(
+        (node) =>
+          !(
+            (node.tag === 'a' || node.tag === 'button') &&
+            !holdsSomething(node)
+          )
+      )
+      .map((node) =>
+        node.children?.length
+          ? { ...node, children: prune(node.children) }
+          : node
+      );
+  const kept = prune(children);
+
+  const still = new Set<string>();
+  const collectKept = (nodes: HtmlAstNode[]) => {
+    for (const node of nodes) {
+      if (node.id) still.add(node.id);
+      if (node.children) collectKept(node.children);
+    }
+  };
+  collectKept(kept);
+  const removed: string[] = [];
+  for (const [id, node] of before) {
+    if (!still.has(id) && CONTRACT.handleTags.includes(node.tag)) {
+      removed.push(node.tag);
+    }
+  }
+  for (const id of Object.keys(editableElements)) {
+    if (!still.has(id)) delete editableElements[id];
+  }
+  return {
+    children: withoutStoredLinkGuards(kept),
+    editableElements,
+    removed,
+  };
+}
+
+// The sentence the editor shows when a text edit took links, buttons or images
+// out of a text element. '' when it took none.
+export function removedNotice(removed: string[]): string {
+  if (removed.length === 0) return '';
+  const names: Record<string, [string, string]> = {
+    a: ['link', 'links'],
+    button: ['button', 'buttons'],
+    img: ['image', 'images'],
+  };
+  const parts = Object.entries(names)
+    .map(([tag, [one, many]]) => {
+      const n = removed.filter((t) => t === tag).length;
+      return n === 0 ? '' : `${n} ${n === 1 ? one : many}`;
+    })
+    .filter(Boolean);
+  const subject =
+    parts.length > 1
+      ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+      : parts[0];
+  return `${subject} ${removed.length === 1 ? 'was' : 'were'} removed from this text. Undo brings ${removed.length === 1 ? 'it' : 'them'} back.`;
+}
+
+const findById = (nodes: HtmlAstNode[], id: string): HtmlAstNode | null => {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const inner = node.children ? findById(node.children, id) : null;
+    if (inner) return inner;
+  }
+  return null;
+};
+
+/**
+ * The words of a link or button, when they are one piece of text: that is the
+ * label the link panel can change. null when the words are in several pieces
+ * or inside another element, or when there are none (an image link): the panel
+ * then shows no label field.
+ */
+export function labelOf(tree: HtmlAstNode[], astId: string): string | null {
+  const node = findById(tree, astId);
+  if (!node || node.children?.length !== 1) return null;
+  const only = node.children[0];
+  if (only.tag !== 'text' || typeof only.text !== 'string') return null;
+  return only.text.trim() === '' ? null : only.text;
+}
+
+/**
+ * A copy of a tree with the label of one link or button replaced. null when
+ * the element has no single-piece label (see labelOf) or the new label is
+ * empty: nothing is to be stored then.
+ */
+export function withLabel(
+  tree: HtmlAstNode[],
+  astId: string,
+  label: string
+): HtmlAstNode[] | null {
+  if (labelOf(tree, astId) === null || label.trim() === '') return null;
+  const next = JSON.parse(JSON.stringify(tree)) as HtmlAstNode[];
+  findById(next, astId)!.children![0].text = label;
+  return next;
+}
+
+/**
+ * The editor's records for a pane's tree after an edit: every record whose
+ * element is still in the tree, and the records of elements that are new. A
+ * record whose element is gone (a link deleted while typing) is dropped.
+ */
+export function registerForTree(
+  tree: HtmlAstNode[],
+  previous: Record<string, EditableElementMetadata> | undefined,
+  found: Record<string, EditableElementMetadata> = {}
+): Record<string, EditableElementMetadata> {
+  const ids = new Set<string>();
+  const collect = (nodes: HtmlAstNode[]) => {
+    for (const node of nodes) {
+      if (node.id) ids.add(node.id);
+      if (node.children) collect(node.children);
+    }
+  };
+  collect(tree);
+  const register: Record<string, EditableElementMetadata> = {};
+  for (const [id, meta] of Object.entries(previous || {})) {
+    if (ids.has(id)) register[id] = meta;
+  }
+  for (const [id, meta] of Object.entries(found)) {
+    if (ids.has(id) && !register[id]) register[id] = meta;
+  }
+  return register;
 }
 
 export function extractTextFromAst(tree: HtmlAstNode[]): string {
@@ -197,23 +461,6 @@ const escapeAttribute = (value: string) =>
  * Preserves data-ast-id to maintain node identity during regeneration.
  */
 export function serializeAstToHtml(nodes: HtmlAstNode[]): string {
-  const voidTags = new Set([
-    'area',
-    'base',
-    'br',
-    'col',
-    'embed',
-    'hr',
-    'img',
-    'input',
-    'link',
-    'meta',
-    'param',
-    'source',
-    'track',
-    'wbr',
-  ]);
-
   return nodes
     .map((node) => {
       if (node.tag === 'text') return escapeText(node.text || '');
@@ -229,7 +476,7 @@ export function serializeAstToHtml(nodes: HtmlAstNode[]): string {
 
       const openTag = `<${node.tag}${space}${combinedAttrs}>`;
 
-      if (voidTags.has(node.tag)) return openTag;
+      if (VOID_TAGS.has(node.tag)) return openTag;
 
       const children = node.children ? serializeAstToHtml(node.children) : '';
       return `${openTag}${children}</${node.tag}>`;
@@ -250,19 +497,34 @@ function readBunnyPayload(el: HTMLElement): any {
   }
 }
 
+const VOID_TAGS = new Set<string>(CONTRACT.voidTags);
+
 // Layout wrappers the page's sanitizer removes with their classes. As a div
 // each keeps its classes and its place.
-const WRAPPER_TAGS = ['header', 'nav', 'main', 'footer'];
+const WRAPPER_TAGS: string[] = CONTRACT.wrapperTags;
 
 const DEAD_BREAKPOINT = /^(sm|lg|2xl):/;
 
 // What the page's sanitizer keeps on an inline icon: these attributes, on svg
 // and path, and no other. The tree stores the same and nothing more.
-const SVG_ATTRIBUTES = ['viewBox', 'xmlns', 'preserveAspectRatio', 'd', 'fill'];
+const ICON_TAGS: string[] = CONTRACT.iconTags;
+const ICON_ATTRIBUTES: string[] = CONTRACT.iconAttributes;
 
-const keepsSvgAttribute = (el: Element, name: string): boolean =>
-  ['svg', 'path'].includes(el.tagName.toLowerCase()) &&
-  SVG_ATTRIBUTES.includes(name);
+const STORED_ATTRIBUTES = new Set<string>([
+  ...CONTRACT.storedAttributes,
+  ...CONTRACT.editorAttributes,
+  ...CONTRACT.ariaAttributes,
+]);
+const STORED_ATTRIBUTES_BY_TAG: Record<string, string[]> =
+  CONTRACT.storedAttributesByTag;
+
+// Whether the tree stores an attribute of an element. The one list for both
+// tree builders. The backend's check then takes out what the sanitizer would
+// not serve on this element with this value (see ingestCreativeHtml).
+const storesAttribute = (tagName: string, name: string): boolean =>
+  STORED_ATTRIBUTES.has(name) ||
+  (STORED_ATTRIBUTES_BY_TAG[tagName] || []).includes(name) ||
+  (ICON_TAGS.includes(tagName) && ICON_ATTRIBUTES.includes(name));
 
 // How an icon is drawn, when written as attributes the sanitizer does not keep.
 // Each is also a CSS property, so it can be carried by a class instead.
@@ -277,7 +539,7 @@ const SVG_STYLE_ATTRIBUTES = [
 
 // The elements whose text the editor can reach. The tree builder gives each an
 // id, and the backend's renderer makes the same ones editable.
-const TEXT_EDITABLE_TAGS = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li'];
+const TEXT_EDITABLE_TAGS: string[] = CONTRACT.editableTags;
 
 // Elements that only mark up words within a line of text.
 const PHRASING_TAGS = [
@@ -305,9 +567,6 @@ const DISPLAY_CLASS =
 
 const tagOf = (node: Node): string =>
   node.nodeType === 1 ? (node as Element).tagName.toLowerCase() : '';
-
-const isBlankText = (node: Node): boolean =>
-  node.nodeType === 3 && !(node.textContent || '').trim();
 
 // Text, or an element that holds nothing but text and other such elements.
 function isPhrasing(node: Node): boolean {
@@ -352,10 +611,20 @@ function withInline(el: Element): Element {
  * Puts text the editor could not reach into paragraphs, changing nothing a
  * visitor sees. The page resets a paragraph's margins, so a paragraph with the
  * same classes is drawn as the div or span it replaces was.
- * - A div or span that holds only words becomes a p (a span keeps its place in
- *   the line through the class `inline`).
- * - Words that share a parent with other elements are wrapped in a p with the
- *   class `inline`.
+ * - A div or span that holds only words becomes a p itself (a span keeps its
+ *   place in the line through the class `inline`).
+ * - Where words share a parent with other elements: a span becomes a p itself;
+ *   any other element that only marks up words (strong, em, small, code) keeps
+ *   its place and gets a p inside it, around its words; and each unbroken
+ *   stretch of bare text is wrapped in a p of its own.
+ * No element is moved, and two sibling elements are never gathered into one new
+ * parent. A parent that lays its children out in a column or a grid keeps each
+ * child a child, so lines that were apart stay apart (before 2.17.0 they were
+ * joined). The p goes inside a strong and not around it because a p around it
+ * becomes the grid or flex item in its place, with a line of its own height:
+ * measured, that moves the text by a few pixels. The cost of all this is that a
+ * loose sentence with a marked-up word in it becomes more than one editable
+ * piece.
  * Text inside a heading, paragraph or list item is already reachable, and the
  * label of a link or button is final by the editor's own rule: neither is
  * touched.
@@ -377,25 +646,42 @@ function makeTextEditable(el: Element, report: IngestReport): void {
     return;
   }
 
-  for (const run of runs) {
-    const words = run.filter((node) => !isBlankText(node));
-    if (words.length === 1 && tagOf(words[0]) === 'span') {
-      withInline(renameElement(words[0] as Element, 'p'));
-    } else {
-      const paragraph = el.ownerDocument.createElement('p');
-      paragraph.setAttribute('class', 'inline');
-      run[0].parentNode!.insertBefore(paragraph, run[0]);
-      for (const node of run) paragraph.appendChild(node);
-    }
+  const wrapInParagraph = (nodes: Node[]) => {
+    const paragraph = el.ownerDocument.createElement('p');
+    paragraph.setAttribute('class', 'inline');
+    nodes[0].parentNode!.insertBefore(paragraph, nodes[0]);
+    for (const node of nodes) paragraph.appendChild(node);
     note(report, 'text-made-editable');
+  };
+
+  for (const run of runs) {
+    // Bare text is gathered only with the bare text right beside it.
+    let text: Node[] = [];
+    const flushText = () => {
+      if (hasWords(text)) wrapInParagraph(text);
+      text = [];
+    };
+    for (const node of run) {
+      if (node.nodeType === 3) {
+        text.push(node);
+        continue;
+      }
+      flushText();
+      if (node.nodeType !== 1 || !(node.textContent || '').trim()) continue;
+      if (tagOf(node) === 'span') {
+        withInline(renameElement(node as Element, 'p'));
+        note(report, 'text-made-editable');
+      } else {
+        wrapInParagraph(Array.from(node.childNodes));
+      }
+    }
+    flushText();
   }
 
   for (const child of Array.from(el.children)) makeTextEditable(child, report);
 }
 
-// A link, button or image somewhere inside an element.
-const holdsLink = (el: Element): boolean =>
-  el.querySelector('a, button, img') !== null;
+const HANDLE_SELECTOR = CONTRACT.handleTags.join(', ');
 
 function renameElement(el: Element, tagName: string): Element {
   const replacement = el.ownerDocument.createElement(tagName);
@@ -413,8 +699,6 @@ function renameElement(el: Element, tagName: string): Element {
  * - header, nav, main and footer become div, so their classes survive the page's
  *   sanitizer;
  * - h1 becomes h2, because the page title is the page's one h1;
- * - a paragraph that holds a link, button or image becomes a div, so the editor
- *   can reach the link;
  * - text outside a heading, paragraph or list item is put into a paragraph, so
  *   the editor can reach it.
  * - an icon's stroke attributes become classes, so its outline survives the
@@ -455,18 +739,19 @@ export function prepareCreativeHtml(html: string): {
     }
   }
 
-  // A link, button or image inside a paragraph has no handle in the editor.
-  // The paragraph becomes a div with the same classes; the pass below puts its
-  // words back into paragraphs that sit in the same line, beside the link.
-  // A heading or a list item is left alone: neither can become a div without
-  // changing what it is.
-  for (const el of Array.from(doc.body.querySelectorAll('p'))) {
-    if (!holdsLink(el)) continue;
-    renameElement(el, 'div');
-    note(report, 'link-freed');
-  }
-
   for (const el of Array.from(doc.body.children)) makeTextEditable(el, report);
+
+  // A phone number is often written with spaces and brackets:
+  // "tel:+1 (416) 555-0100". The page's sanitizer serves no address with a
+  // space in it, and a bracket ends an action in the link panel. Both only
+  // separate the digits for a reader, so the address loses nothing without
+  // them: "tel:+1416555-0100".
+  for (const el of Array.from(doc.body.querySelectorAll('a[href]'))) {
+    const href = (el.getAttribute('href') || '').trim();
+    if (/^tel:/i.test(href) && /[\s()]/.test(href)) {
+      el.setAttribute('href', href.replace(/[\s()]+/g, ''));
+    }
+  }
 
   for (const el of Array.from(
     doc.body.querySelectorAll('[data-bunny-payload]')
@@ -638,24 +923,6 @@ function processNode(
   }
 
   const attrs: Record<string, string> = {};
-  const allowedAttributes = [
-    'style',
-    'src',
-    'srcset',
-    'alt',
-    'href',
-    'target',
-    'role',
-    'type',
-    'value',
-    'placeholder',
-    'data-file-id',
-    'data-collection',
-    'data-image',
-    'data-callback',
-    'data-external',
-    'data-bunny-payload',
-  ];
 
   if (el.hasAttributes()) {
     for (const attr of Array.from(el.attributes)) {
@@ -664,11 +931,7 @@ function processNode(
           .split(/\s+/)
           .flatMap((c) => registry.lookupClass(c).split(/\s+/));
         attrs['class'] = Array.from(new Set(tokens.filter(Boolean))).join(' ');
-      } else if (
-        allowedAttributes.includes(attr.name) ||
-        /^aria-[a-z]+$/.test(attr.name) ||
-        keepsSvgAttribute(el, attr.name)
-      ) {
+      } else if (storesAttribute(tagName, attr.name)) {
         logger.log(
           `Keeping attribute on <${tagName}>:`,
           attr.name,
@@ -729,33 +992,10 @@ function processRehydratedNode(
   }
 
   const attrs: Record<string, string> = {};
-  const allowedAttributes = [
-    'class',
-    'style',
-    'src',
-    'srcset',
-    'alt',
-    'href',
-    'target',
-    'role',
-    'type',
-    'value',
-    'placeholder',
-    'data-file-id',
-    'data-collection',
-    'data-image',
-    'data-callback',
-    'data-external',
-    'data-bunny-payload',
-  ];
 
   if (el.hasAttributes()) {
     for (const attr of Array.from(el.attributes)) {
-      if (
-        allowedAttributes.includes(attr.name) ||
-        /^aria-[a-z]+$/.test(attr.name) ||
-        keepsSvgAttribute(el, attr.name)
-      ) {
+      if (storesAttribute(tagName, attr.name)) {
         attrs[attr.name] = attr.value;
       }
     }
@@ -790,7 +1030,7 @@ export async function regenerateCreativePane(
   updates: Partial<EditableElementMetadata>
 ): Promise<CreativePanePayload> {
   const deepClone = <T>(obj: T): T => JSON.parse(JSON.stringify(obj));
-  const tree = deepClone(originalPayload.tree);
+  const tree = withoutStoredLinkGuards(deepClone(originalPayload.tree));
   let css = originalPayload.css;
 
   const findAndPatchNode = (nodes: HtmlAstNode[]): HtmlAstNode | null => {
@@ -988,6 +1228,89 @@ export function restoreAssetIdentity(
   return result;
 }
 
+// What a link or button does, beyond where a link points: its action, whether
+// it opens a new tab, and a video button's settings.
+const ACTION_ATTRIBUTES = [
+  'data-callback',
+  'data-external',
+  'data-bunny-payload',
+];
+
+/**
+ * After a refine: a link or button that kept its data-ast-id gets back each
+ * action attribute the pane had and the reply left out. A model returns the
+ * whole pane, and can drop an attribute it was not asked about; the link still
+ * has its address, so nothing else would notice.
+ * - Nothing is put back on a link whose address the reply changed: a different
+ *   destination was asked for.
+ * - lost counts the links and buttons that had an action in the pane and are
+ *   not in the reply under their id at all.
+ */
+export function restoreLinkActions(
+  refined: CreativePanePayload,
+  previous: CreativePanePayload | undefined
+): { payload: CreativePanePayload; lost: number } {
+  if (!previous?.tree) return { payload: refined, lost: 0 };
+
+  const before = new Map<string, HtmlAstNode>();
+  const collect = (nodes: HtmlAstNode[]) => {
+    for (const node of nodes) {
+      if (node.id && (node.tag === 'a' || node.tag === 'button')) {
+        before.set(node.id, node);
+      }
+      if (node.children) collect(node.children);
+    }
+  };
+  collect(previous.tree);
+  if (before.size === 0) return { payload: refined, lost: 0 };
+
+  const result = JSON.parse(JSON.stringify(refined)) as CreativePanePayload;
+  const seen = new Set<string>();
+  const restore = (nodes: HtmlAstNode[]) => {
+    for (const node of nodes) {
+      const was = node.id ? before.get(node.id) : undefined;
+      if (node.id && was && node.tag === was.tag) {
+        seen.add(node.id);
+        const old = was.attrs || {};
+        const attrs = (node.attrs = node.attrs || {});
+        const href = (attrs.href || '').trim();
+        const sameDestination =
+          node.tag === 'button' ||
+          href === '' ||
+          href === '#' ||
+          href === (old.href || '').trim();
+        if (sameDestination) {
+          let restored = false;
+          for (const name of ACTION_ATTRIBUTES) {
+            if (old[name] !== undefined && attrs[name] === undefined) {
+              attrs[name] = old[name];
+              restored = true;
+            }
+          }
+          const wasMeta = previous.editableElements?.[node.id];
+          const nowMeta = result.editableElements?.[node.id];
+          if (restored && wasMeta && nowMeta) {
+            result.editableElements[node.id] = {
+              ...nowMeta,
+              buttonPayload: wasMeta.buttonPayload,
+            };
+          }
+        }
+      }
+      if (node.children) restore(node.children);
+    }
+  };
+  restore(result.tree || []);
+
+  let lost = 0;
+  for (const [id, node] of before) {
+    if (!seen.has(id) && (node.attrs?.['data-callback'] || '').trim() !== '') {
+      lost++;
+    }
+  }
+  return { payload: result, lost };
+}
+
 /**
  * Uploads every pending base64 image of a creative pane and puts the uploaded file
  * in its place. A failed image does not stop the others: the result holds the pane
@@ -1007,6 +1330,8 @@ export async function scanAndReplaceBase64(
   let currentPayload = JSON.parse(
     JSON.stringify(payload)
   ) as CreativePanePayload;
+  // A click guard stored by a text edit before 2.17.0 goes at this save.
+  currentPayload.tree = withoutStoredLinkGuards(currentPayload.tree);
   const elements = currentPayload.editableElements || {};
   const failed: { elementId: string; message: string }[] = [];
   let modifiedCount = 0;
@@ -1087,9 +1412,14 @@ export function cleanHtml(html: string): string {
       // 2. Remove Content Editable attribute
       .replace(/contenteditable="true"/g, '')
       .replace(/contenteditable="false"/g, '')
-      // 3. Remove Editor Interaction Guards
-      .replace(/onclick="return false;"/g, '')
-      .replace(/style="pointer-events: none;"/g, '')
+      // 3. Remove Editor Interaction Guards (the contract's editorLinkGuard). The
+      // guard is the whole style of a link, or the last declaration of it.
+      .split(`onclick="${LINK_GUARD.onclick}"`)
+      .join('')
+      .split(`style="${LINK_GUARD.style}"`)
+      .join('')
+      .split(`; ${LINK_GUARD.style}"`)
+      .join(';"')
       // 4. Remove Internal Upload Metadata
       .replace(/data-file-id="[^"]*"/g, '')
       // 5. Clean up resulting double spaces
