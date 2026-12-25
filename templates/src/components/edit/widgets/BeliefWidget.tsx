@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { useState, useEffect } from 'react';
 import SingleParam from '@/components/fields/SingleParam';
 import { widgetMeta } from '@/constants';
@@ -45,7 +46,7 @@ export default function BeliefWidget({ node, onUpdate }: BeliefWidgetProps) {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+        const goBackend = goBackendUrl();
 
         // Step 1: Get all belief IDs
         const idsResponse = await fetch(`${goBackend}/api/v1/nodes/beliefs`, {

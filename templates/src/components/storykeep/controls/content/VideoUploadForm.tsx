@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { useRef, useState } from 'react';
 import * as tus from 'tus-js-client';
 import { cancelBunnyUpload, createBunnyUpload } from '@/utils/api/bunnyConfig';
@@ -30,7 +31,7 @@ export default function VideoUploadForm({
   hasAAI,
   onChanged,
 }: VideoUploadFormProps) {
-  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+  const goBackend = goBackendUrl();
 
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');

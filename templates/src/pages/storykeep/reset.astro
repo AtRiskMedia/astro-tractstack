@@ -1,4 +1,5 @@
 ---
+import { goBackendForBrowser } from '@/utils/goBackend';
 import { isTenantInitialized, preHealthCheck } from '@/utils/backend';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 
@@ -181,7 +182,7 @@ const customStylesUrl =
                 <div
                   id="resetForm"
                   class="space-y-6"
-                  data-go-backend={goBackend}
+                  data-go-backend={goBackendForBrowser(Astro)}
                   data-tenant-id={tenantId}
                   data-token={token}
                 >

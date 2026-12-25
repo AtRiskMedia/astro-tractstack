@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import type {
   DiscoverySuggestion,
   CategorizedResults,
@@ -43,7 +44,7 @@ export interface TractStackEvent {
 
 function getConfig() {
   return {
-    goBackend: import.meta.env.PUBLIC_GO_BACKEND,
+    goBackend: goBackendUrl(),
   };
 }
 

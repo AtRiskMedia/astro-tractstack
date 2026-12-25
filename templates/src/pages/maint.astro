@@ -1,10 +1,13 @@
 ---
+import { goBackendForBrowser } from '@/utils/goBackend';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 import { safeLocalPath } from '@/utils/safeUrl';
 import { siteLang } from '@/utils/siteLang';
 
 const originalUrl = safeLocalPath(Astro.url.searchParams.get('from'), '/');
-const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+// The Go server's address as the browser has to use it: on a multi-tenant install, a
+// page served under a tenant's own domain calls the Go server under that domain.
+const goBackend = goBackendForBrowser(Astro);
 const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
 const brandConfig = await getBrandConfig(tenantId);

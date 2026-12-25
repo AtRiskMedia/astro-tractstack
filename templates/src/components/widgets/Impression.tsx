@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { navigate } from 'astro:transitions/client';
 import { lispLexer } from '@/utils/actions/lispLexer';
 import { preParseAction } from '@/utils/actions/preParse_Action';
@@ -49,7 +50,7 @@ const Impression = ({ payload, currentPage, config }: ImpressionProps) => {
           beliefValue: 'CLICKED',
           paneId: payload.parentId || '',
         };
-        const backendUrl = import.meta.env.PUBLIC_GO_BACKEND;
+        const backendUrl = goBackendUrl();
 
         await fetch(`${backendUrl}/api/v1/state`, {
           method: 'POST',

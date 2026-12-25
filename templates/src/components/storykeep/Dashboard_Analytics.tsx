@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { useState, useCallback, useMemo, Component } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from '@nanostores/react';
@@ -250,7 +251,7 @@ export default function StoryKeepDashboard_Analytics({
       setIsDownloading(true);
 
       const config = window.TRACTSTACK_CONFIG;
-      const backendUrl = import.meta.env.PUBLIC_GO_BACKEND;
+      const backendUrl = goBackendUrl();
       const response = await fetch(
         `${backendUrl}/api/v1/admin/leads/download`,
         {

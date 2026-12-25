@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import {
   useCallback,
   useEffect,
@@ -223,7 +224,7 @@ export default function VideoPageWizard({
     window.TRACTSTACK_CONFIG?.tenantId ||
     import.meta.env.PUBLIC_TENANTID ||
     'default';
-  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+  const goBackend = goBackendUrl();
 
   // The page's id: the saved page's, or one minted once for a new page.
   const storyFragmentId = useRef(page?.id || ulid()).current;

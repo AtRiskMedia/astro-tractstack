@@ -1,8 +1,15 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { useState, useEffect } from 'react';
 import { useStore } from '@nanostores/react';
 import { skipWizard } from '@/stores/navigation';
 import { fullContentMapStore } from '@/stores/analytics';
-import type { FullContentMapItem, BrandConfig } from '@/types/tractstack';
+import { getDomainsState } from '@/utils/api/domains';
+import { wantedStep, withWantedStep } from '@/utils/domainNames';
+import type {
+  FullContentMapItem,
+  BrandConfig,
+  DomainsState,
+} from '@/types/tractstack';
 
 interface StoryKeepWizardProps {
   fullContentMap: FullContentMapItem[];
@@ -27,8 +34,10 @@ interface WizardData {
   hasSocials: boolean;
 }
 
+// 'wantedDomain' is the one step that is not a fact of the site's content: the domain
+// named when the site was ordered. It is in the list only while it is still to be done.
 type WizardStep = {
-  key: keyof WizardData;
+  key: keyof WizardData | 'wantedDomain';
   message: string;
   buttonText: string;
   href: string;
@@ -128,6 +137,17 @@ export default function Wizard({
 }: StoryKeepWizardProps) {
   const [wizardData, setWizardData] = useState<WizardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [domainsState, setDomainsState] = useState<DomainsState | null>(null);
+
+  // The Go server gives the domains state to a tenant's main admin only, and only on
+  // an install that could act on it. For everyone else there is none, and no step.
+  useEffect(() => {
+    void (async () => {
+      setDomainsState(
+        await getDomainsState(window.TRACTSTACK_CONFIG?.tenantId || 'default')
+      );
+    })();
+  }, []);
   const $skipWizard = useStore(skipWizard);
   const $clientContentMap = useStore(fullContentMapStore);
   const activeContentMap =
@@ -144,7 +164,7 @@ export default function Wizard({
 
         let homeData = null;
         if (homePage) {
-          const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+          const goBackend = goBackendUrl();
           const response = await fetch(
             `${goBackend}/api/v1/nodes/storyfragments/home`,
             {
@@ -194,20 +214,23 @@ export default function Wizard({
     return null;
   }
 
-  const currentStepIndex = wizardSteps.findIndex((step) => {
-    const value = wizardData[step.key];
-    return typeof value === 'boolean' && !value;
-  });
+  const wanted = wantedStep(domainsState);
+  const steps = withWantedStep<WizardStep>(
+    wizardSteps,
+    wanted ? { key: 'wantedDomain', ...wanted } : null
+  );
+  const done = (step: WizardStep): boolean =>
+    step.key === 'wantedDomain' ? false : wizardData[step.key] === true;
+
+  const currentStepIndex = steps.findIndex((step) => !done(step));
 
   if (currentStepIndex === -1) {
     return null;
   }
 
-  const currentStep = wizardSteps[currentStepIndex];
-  const completedSteps = wizardSteps.filter(
-    (step) => wizardData[step.key]
-  ).length;
-  const totalSteps = wizardSteps.length;
+  const currentStep = steps[currentStepIndex];
+  const completedSteps = steps.filter(done).length;
+  const totalSteps = steps.length;
   const progressPercent = (completedSteps / totalSteps) * 100;
 
   return (

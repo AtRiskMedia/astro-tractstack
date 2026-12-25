@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import {
   useEffect,
   useLayoutEffect,
@@ -186,7 +187,7 @@ export const CreativePane = ({
           import.meta.env.PUBLIC_TENANTID ||
           'default';
 
-        const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+        const goBackend = goBackendUrl();
 
         // Only the /sandbox editor sets a sandbox token; it has no session, so its
         // previews go through the sandbox proxy, as callAaiAPI does.

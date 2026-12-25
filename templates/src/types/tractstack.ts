@@ -716,3 +716,96 @@ export interface BookingMetricsResponse {
   pendingLast24h: number;
   confirmedLast24h: number;
 }
+
+// The site's domain and its redirect domains (GET /api/v1/domains). A site has one
+// domain, where its pages and its Go server answer, and any number of redirect domains,
+// which only send the visitor to the domain.
+export interface DomainsCertificate {
+  names: string[];
+  // RFC 3339.
+  notAfter: string;
+}
+
+export interface DomainsRedirect {
+  name: string;
+  // Whether the name's addresses are the site's. A redirect domain may be put behind a
+  // proxy once it is added, so this is not held against it.
+  pointsHere: boolean;
+  // Asked through its own name: 'yes' it redirects to the domain, 'no' it answers
+  // something else (detail says what), 'unreachable' no connection from the server.
+  answers: 'yes' | 'no' | 'unreachable';
+  detail?: string;
+}
+
+export interface DomainsState {
+  domain: string;
+  redirectDomains: DomainsRedirect[];
+  multiTenant: boolean;
+  // The server's challenge domain, or '' when it has none.
+  challengeDomain: string;
+  // The addresses the domain resolves to.
+  addresses: string[];
+  certificate?: DomainsCertificate;
+  // The id of a domains job that is queued or running.
+  job?: string;
+  // This install takes orders from a hub, which names it by its domain.
+  saasNode?: boolean;
+  // Set when the state is one tenant's, on a multi-tenant install: the tenant, and the
+  // address it began at, <tenant>.<the install's domain>. When the tenant's domain is
+  // another, its first address is a redirect domain that stays.
+  tenant?: string;
+  firstAddress?: string;
+  // The domain named when the site was ordered, while it is not yet the domain: 'asked'
+  // when it is no name of the site yet, 'added' when it is a redirect domain.
+  wantedDomain?: string;
+  wantedState?: 'asked' | 'added';
+}
+
+// What DNS says of one name now (POST /api/v1/domains/lookup).
+export interface DomainsLookup {
+  name: string;
+  fault?: string;
+  addressesWanted: string[];
+  addressesFound: string[];
+  pointsHere: boolean;
+  www: boolean;
+  wildcard: boolean;
+  // What _acme-challenge.<name> has to be a CNAME to, when the server does not manage
+  // the name's DNS; '' when the server has no challenge domain.
+  recordWanted: string;
+  recordFound: string;
+  recordOk: boolean;
+  recordError?: string;
+}
+
+// The answer of a check job for one name: what root found. Every value is text.
+export interface DomainsCheck {
+  name: string;
+  fault?: string;
+  // 'zone': the server manages the name's DNS. 'alias': the name has its record.
+  // 'missing': neither; challengeWhy says why.
+  challenge?: 'zone' | 'alias' | 'missing' | '';
+  challengeWhy?: string;
+  recordWanted?: string;
+  recordFound?: string;
+  points?: 'yes' | 'no';
+  pointsWhy?: string;
+  www?: 'yes' | 'no';
+  wildcard?: 'yes' | 'no';
+  ready?: 'yes' | 'no';
+}
+
+export interface DomainsJob {
+  jobId: string;
+  action: 'check' | 'set' | 'promote';
+  names: string[];
+  queuedAt: string;
+  status: 'queued' | 'started' | 'succeeded' | 'failed';
+  // Queued behind another job of the server, a build of a site for one.
+  waiting: boolean;
+  phase?: string;
+  message?: string;
+  startedAt?: string;
+  result?: unknown;
+  logTail?: string;
+}

@@ -1,4 +1,5 @@
 ---
+import { goBackendForBrowser } from '@/utils/goBackend';
 import { isTenantInitialized, preHealthCheck } from '@/utils/backend';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 
@@ -10,7 +11,9 @@ if (healthCheckRedirect !== undefined) {
   return healthCheckRedirect;
 }
 
-const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+// The Go server's address as the browser has to use it: on a multi-tenant install, a
+// page served under a tenant's own domain calls the Go server under that domain.
+const goBackend = goBackendForBrowser(Astro);
 
 const isDev = import.meta.env.DEV;
 const isInitialized = isTenantInitialized(tenantId);

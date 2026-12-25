@@ -925,6 +925,18 @@ export async function injectTemplateFiles(
       dest: 'src/utils/api/advancedConfig.ts',
     },
     {
+      src: resolve('../templates/src/utils/api/domains.ts'),
+      dest: 'src/utils/api/domains.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/domainNames.ts'),
+      dest: 'src/utils/domainNames.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/goBackend.ts'),
+      dest: 'src/utils/goBackend.ts',
+    },
+    {
       src: resolve('../templates/src/utils/api/bunnyConfig.ts'),
       dest: 'src/utils/api/bunnyConfig.ts',
     },
@@ -1475,6 +1487,18 @@ export async function injectTemplateFiles(
         '../templates/src/components/form/advanced/ContentExportSection.tsx'
       ),
       dest: 'src/components/form/advanced/ContentExportSection.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/form/advanced/DomainsSection.tsx'
+      ),
+      dest: 'src/components/form/advanced/DomainsSection.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/form/advanced/DomainsWizard.tsx'
+      ),
+      dest: 'src/components/form/advanced/DomainsWizard.tsx',
     },
 
     // StoryKeep Dashboard Components

@@ -1,3 +1,5 @@
+import { goBackendUrl } from '@/utils/goBackend';
+
 export type ExtendFetchOptions = RequestInit;
 
 function tenantId(): string | null {
@@ -8,15 +10,11 @@ function tenantId(): string | null {
 
 function goBackend(): string {
   if (typeof window === 'undefined') return '';
-  return (
-    (window as any).TRACTSTACK_CONFIG?.backendUrl ||
-    (import.meta as any).env?.PUBLIC_GO_BACKEND ||
-    ''
-  );
+  return goBackendUrl();
 }
 
 /**
- * Every Extend call to PUBLIC_GO_BACKEND: X-Tenant-ID from TRACTSTACK_CONFIG,
+ * Every Extend call to the Go server: X-Tenant-ID from TRACTSTACK_CONFIG,
  * credentials include; skip if tenant id missing.
  */
 export async function extendFetch(
