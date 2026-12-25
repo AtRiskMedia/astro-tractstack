@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { useState, useEffect, useRef } from 'react';
 import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
@@ -117,7 +118,7 @@ export default function SaveModal({
   const [nothingToSave, setNothingToSave] = useState(false);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const isCreateMode = slug === 'create';
-  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+  const goBackend = goBackendUrl();
   const tenantId =
     window.TRACTSTACK_CONFIG?.tenantId ||
     import.meta.env.PUBLIC_TENANTID ||

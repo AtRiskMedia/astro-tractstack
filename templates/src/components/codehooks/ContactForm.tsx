@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { useState, type FormEvent } from 'react';
 
 const NAME_MAX = 100;
@@ -26,7 +27,7 @@ export default function ContactForm() {
     const form = event.currentTarget;
     const data = new FormData(form);
     const config = (window as any).TRACTSTACK_CONFIG || {};
-    const goBackend = config.backendUrl || import.meta.env.PUBLIC_GO_BACKEND;
+    const goBackend = goBackendUrl();
     const tenantId =
       config.tenantId || import.meta.env.PUBLIC_TENANTID || 'default';
     setStatus('sending');

@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { useState, useRef, useEffect, useMemo, type ChangeEvent } from 'react';
 import { ulid } from 'ulid';
 import { useDropdownDirection } from '@/utils/helpers';
@@ -65,7 +66,7 @@ export const ImageUpload = ({
   useEffect(() => {
     const loadFiles = async () => {
       try {
-        const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+        const goBackend = goBackendUrl();
 
         // First, get all file IDs
         const idsResponse = await fetch(`${goBackend}/api/v1/nodes/files`, {

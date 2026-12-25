@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import type {
   CreativePanePayload,
   TemplatePane,
@@ -72,18 +73,15 @@ async function checkTree(
         credentials: 'include',
         body: JSON.stringify({ action: 'ast-check', payload: body }),
       })
-    : await fetch(
-        `${import.meta.env.PUBLIC_GO_BACKEND}/api/v1/fragments/ast-check`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Tenant-ID': tenantId,
-          },
-          credentials: 'include',
-          body: JSON.stringify(body),
-        }
-      );
+    : await fetch(`${goBackendUrl()}/api/v1/fragments/ast-check`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Tenant-ID': tenantId,
+        },
+        credentials: 'include',
+        body: JSON.stringify(body),
+      });
 
   if (!response.ok) {
     throw new Error('Could not check the design. Try again.');

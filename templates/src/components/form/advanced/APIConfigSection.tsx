@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { useEffect, useState } from 'react';
 import { Dialog, Portal } from '@ark-ui/react';
 import StringInput from '../StringInput';
@@ -123,7 +124,7 @@ export default function APIConfigSection({
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const setSectionOpen = (key: string, open: boolean) =>
     setOpenSections((current) => ({ ...current, [key]: open }));
-  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+  const goBackend = goBackendUrl();
 
   // Bunny Stream
   const isDevMode = import.meta.env.DEV;

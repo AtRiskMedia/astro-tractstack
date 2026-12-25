@@ -1,4 +1,5 @@
 ---
+import { goBackendForBrowser } from '@/utils/goBackend';
 import Menu from './Menu';
 import SearchWrapper from '@/components/search/SearchWrapper';
 import { getFullContentMap } from '@/stores/analytics';
@@ -369,7 +370,7 @@ if (hasCart) {
         {/* Iframe Container: loaded only while the modal is open (see the script) */}
         <iframe
           id="admin-sysop-iframe"
-          data-src={`${import.meta.env.PUBLIC_GO_BACKEND}/sysop/?tenant=${encodeURIComponent(tenantId)}`}
+          data-src={`${goBackendForBrowser(Astro)}/sysop/?tenant=${encodeURIComponent(tenantId)}`}
           class="h-full w-full border-0"
           title="Admin System Operations Panel"
         />

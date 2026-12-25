@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { useState } from 'react';
 import PencilIcon from '@heroicons/react/24/outline/PencilIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
@@ -74,7 +75,7 @@ export default function TranscriptsTable({
   onRefresh,
   onChanged,
 }: TranscriptsTableProps) {
-  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+  const goBackend = goBackendUrl();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [isDeleting, setIsDeleting] = useState<string | null>(null);

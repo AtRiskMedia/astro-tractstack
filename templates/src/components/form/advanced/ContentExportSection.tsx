@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { useState } from 'react';
 import ArrowDownTrayIcon from '@heroicons/react/24/outline/ArrowDownTrayIcon';
 
@@ -10,7 +11,7 @@ export default function ContentExportSection() {
       setIsDownloading(true);
 
       const config = window.TRACTSTACK_CONFIG;
-      const backendUrl = import.meta.env.PUBLIC_GO_BACKEND;
+      const backendUrl = goBackendUrl();
       const response = await fetch(`${backendUrl}/api/v1/config/export`, {
         method: 'GET',
         headers: {

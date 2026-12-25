@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { ProfileStorage } from '@/utils/profileStorage';
 
 /**
@@ -8,7 +9,7 @@ import { ProfileStorage } from '@/utils/profileStorage';
 function backend(): { goBackend: string; tenantId: string } {
   const config = (window as any).TRACTSTACK_CONFIG || {};
   return {
-    goBackend: config.backendUrl || import.meta.env.PUBLIC_GO_BACKEND,
+    goBackend: goBackendUrl(),
     tenantId: config.tenantId || import.meta.env.PUBLIC_TENANTID || 'default',
   };
 }

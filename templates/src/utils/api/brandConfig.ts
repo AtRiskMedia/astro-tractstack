@@ -1,3 +1,4 @@
+import { goBackendUrl } from '@/utils/goBackend';
 import { TractStackAPI } from '../api';
 import { convertToLocalState, convertToBackendFormat } from './brandHelpers';
 import type { BrandConfig, BrandConfigState } from '@/types/tractstack';
@@ -128,7 +129,7 @@ export async function getFullBrandConfig(
   tenantId: string,
   cookie?: string
 ): Promise<BrandConfig> {
-  const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
+  const goBackend = goBackendUrl();
   const response = await fetch(`${goBackend}/api/v1/config/brand/full`, {
     method: 'GET',
     credentials: 'include',
