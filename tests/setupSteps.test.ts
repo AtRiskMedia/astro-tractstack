@@ -6,7 +6,9 @@ import {
   isSettled,
   kindSteps,
   polishSteps,
+  QUESTION_KINDS,
   shownKinds,
+  withKind,
   validateFirstRun,
   type KindFacts,
 } from '@/utils/setupSteps';
@@ -49,6 +51,35 @@ describe('the kinds shown', () => {
       shownKinds(brand({ FEATURE_STORE: true, FEATURE_BOOKINGS: true }))
     ).toEqual(['bookings', 'store']);
     expect(shownKinds(brand())).toEqual([]);
+  });
+});
+
+describe('a website and nothing more', () => {
+  it('is the first of five answers, and needs nothing', () => {
+    expect(QUESTION_KINDS.map((kind) => kind.label)).toEqual([
+      'Website',
+      'Video',
+      'Booking',
+      'YouTube',
+      'Shop',
+    ]);
+    expect(QUESTION_KINDS[0].needs).toEqual([]);
+  });
+  it('has no card, and is kept when a kind is added or taken off', () => {
+    const chosen = brand({ STORYKEEPER_KINDS: ['website', 'video'] });
+    expect(shownKinds(chosen)).toEqual(['video']);
+    expect(withKind(chosen, 'store', true)).toEqual([
+      'website',
+      'video',
+      'store',
+    ]);
+    expect(withKind(chosen, 'video', false)).toEqual(['website']);
+  });
+  it('is not put on a site that was never asked', () => {
+    expect(withKind(brand({ FEATURE_STORE: true }), 'video', true)).toEqual([
+      'store',
+      'video',
+    ]);
   });
 });
 

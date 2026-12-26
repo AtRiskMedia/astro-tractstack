@@ -29,6 +29,7 @@ import {
   kindSteps,
   polishSteps,
   shownKinds,
+  withKind,
   whoDoes,
   type KindFacts,
   type SetupStep,
@@ -500,7 +501,7 @@ export default function YourStoryKeep({
                 type="button"
                 onClick={() =>
                   void save({
-                    STORYKEEPER_KINDS: kinds.filter((item) => item !== id),
+                    STORYKEEPER_KINDS: withKind(current, id, false),
                   })
                 }
                 className="mt-2 text-xs text-gray-500 underline hover:text-gray-700"
@@ -519,9 +520,11 @@ export default function YourStoryKeep({
             <button
               key={kind.id}
               type="button"
-              title={kind.line}
+              title={`${kind.line} Needs: ${kind.needs.join(', ')}.`}
               onClick={() =>
-                void save({ STORYKEEPER_KINDS: [...kinds, kind.id] })
+                void save({
+                  STORYKEEPER_KINDS: withKind(current, kind.id, true),
+                })
               }
               className="rounded-full bg-white px-3 py-1 font-bold text-cyan-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50"
             >

@@ -42,10 +42,13 @@ export const SITE_SEO_WARNINGS = {
 
 // The kinds of story a site can keep. Each is a feature of the site; the server's
 // registry says what it needs and whether it is on.
-export interface StoryKind {
-  id: FeatureId;
+export interface StoryKind<Id extends string = FeatureId> {
+  id: Id;
   label: string;
   line: string;
+  // The outside services its way to the finish line goes through, and what adds to it.
+  needs: string[];
+  optional: string[];
   // What is true once every step of its path is done.
   finish: string;
 }
@@ -54,27 +57,52 @@ export const STORY_KINDS: StoryKind[] = [
   {
     id: 'video',
     label: 'Video',
-    line: 'Turn talks and videos into pages.',
+    line: 'A video funnel: from your talk to a page built around its best moments.',
+    needs: ['Bunny Stream', 'AssemblyAI'],
+    optional: [],
     finish: 'Your first talk is a page',
   },
   {
     id: 'bookings',
     label: 'Booking',
-    line: 'Let people book time with you.',
+    line: 'A booking funnel: from first visit to a time in your calendar.',
+    needs: ['Google Calendar', 'Resend'],
+    optional: ['Google Meet', 'Shopify'],
     finish: 'Someone can book you',
   },
   {
     id: 'youtube',
     label: 'YouTube',
-    line: 'Put your channel on your site.',
+    line: 'A channel funnel: from your YouTube videos to your own site.',
+    needs: ['YouTube channel'],
+    optional: [],
     finish: 'Your channel is on your site',
   },
   {
     id: 'store',
     label: 'Shop',
-    line: 'Sell your products.',
+    line: 'A sales funnel: from first visit to checkout.',
+    needs: ['Shopify'],
+    optional: [],
     finish: 'Your first product is for sale',
   },
+];
+
+// A website and nothing more. It is no feature: nothing is connected or switched on, and
+// its way is the list every site has, so it has no card of its own.
+export const WEBSITE_KIND: StoryKind<'website'> = {
+  id: 'website',
+  label: 'Website',
+  line: 'A website funnel: build-your-own.',
+  needs: [],
+  optional: [],
+  finish: 'Your site is open',
+};
+
+// What a new site is asked to choose from.
+export const QUESTION_KINDS: StoryKind<FeatureId | 'website'>[] = [
+  WEBSITE_KIND,
+  ...STORY_KINDS,
 ];
 
 const FEATURE_FLAGS: Record<FeatureId, keyof BrandConfig> = {
@@ -91,6 +119,18 @@ export function shownKinds(brandConfig: BrandConfig): FeatureId[] {
   return STORY_KINDS.map((kind) => kind.id).filter((id) =>
     chosen ? chosen.includes(id) : brandConfig[FEATURE_FLAGS[id]] === true
   );
+}
+
+// The stored answer with a kind added or taken off. It starts from the kinds shown on a
+// site that was never asked, and keeps what has no card (a website).
+export function withKind(
+  brandConfig: BrandConfig,
+  kind: FeatureId,
+  keep: boolean
+): string[] {
+  const chosen = brandConfig.STORYKEEPER_KINDS ?? shownKinds(brandConfig);
+  const others = chosen.filter((id) => id !== kind);
+  return keep ? [...others, kind] : others;
 }
 
 const ROLE_RANK: Record<StepRole, number> = { editor: 0, admin: 1, main: 2 };

@@ -6,12 +6,11 @@ import FileUpload from '@/components/form/FileUpload';
 import { THEME_OPTIONS, getThemeColors } from '@/constants/brandThemes';
 import { saveSetupFields } from '@/utils/api/brandConfig';
 import {
-  STORY_KINDS,
+  QUESTION_KINDS,
   firstAddress,
   validateFirstRun,
   type FirstRunState,
 } from '@/utils/setupSteps';
-import type { FeatureId } from '@/utils/api/featuresConfig';
 import type { BrandConfig } from '@/types/tractstack';
 
 interface FirstRunProps {
@@ -27,7 +26,7 @@ const PRESETS = THEME_OPTIONS.filter((option) => option !== 'Custom');
 // listed in Your StoryKeep.
 export default function FirstRun({ brandConfig, isMain }: FirstRunProps) {
   const [asked, setAsked] = useState(false);
-  const [kinds, setKinds] = useState<FeatureId[]>([]);
+  const [kinds, setKinds] = useState<string[]>([]);
   const [address] = useState(() =>
     firstAddress(brandConfig.SITE_URL, window.location.origin)
   );
@@ -88,12 +87,14 @@ export default function FirstRun({ brandConfig, isMain }: FirstRunProps) {
           aria-labelledby="story-kinds"
           className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2"
         >
-          {STORY_KINDS.map((kind) => {
+          {QUESTION_KINDS.map((kind) => {
             const chosen = kinds.includes(kind.id);
             return (
               <label
                 key={kind.id}
                 className={`flex cursor-pointer items-start gap-3 rounded-lg border-2 p-4 ${
+                  kind.id === 'website' ? 'md:col-span-2' : ''
+                } ${
                   chosen
                     ? 'border-cyan-600 bg-cyan-50'
                     : 'border-gray-200 bg-white hover:border-gray-300'
@@ -109,7 +110,7 @@ export default function FirstRun({ brandConfig, isMain }: FirstRunProps) {
                         : [...kinds, kind.id]
                     )
                   }
-                  className="mt-1 h-5 w-5 rounded border-gray-300 text-cyan-600 focus:ring-cyan-600"
+                  className="mt-1 h-5 w-5 flex-shrink-0 rounded border-gray-300 text-cyan-600 focus:ring-cyan-600"
                 />
                 <span>
                   <span className="block text-lg font-bold text-gray-900">
@@ -118,6 +119,14 @@ export default function FirstRun({ brandConfig, isMain }: FirstRunProps) {
                   <span className="block text-sm text-gray-600">
                     {kind.line}
                   </span>
+                  <span className="mt-2 block text-xs text-gray-700">
+                    <strong>Needs:</strong> {kind.needs.join(', ') || 'nothing'}
+                  </span>
+                  {kind.optional.length > 0 && (
+                    <span className="block text-xs text-gray-700">
+                      <strong>Optional:</strong> {kind.optional.join(', ')}
+                    </span>
+                  )}
                 </span>
               </label>
             );
