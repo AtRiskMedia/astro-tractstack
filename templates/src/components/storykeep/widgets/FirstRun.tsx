@@ -7,6 +7,7 @@ import { THEME_OPTIONS, getThemeColors } from '@/constants/brandThemes';
 import { saveSetupFields } from '@/utils/api/brandConfig';
 import {
   QUESTION_KINDS,
+  WEBSITE_KIND,
   firstAddress,
   validateFirstRun,
   type FirstRunState,
@@ -26,7 +27,7 @@ const PRESETS = THEME_OPTIONS.filter((option) => option !== 'Custom');
 // listed in Your StoryKeep.
 export default function FirstRun({ brandConfig, isMain }: FirstRunProps) {
   const [asked, setAsked] = useState(false);
-  const [kinds, setKinds] = useState<string[]>([]);
+  const [kinds, setKinds] = useState<string[]>([WEBSITE_KIND.id]);
   const [address] = useState(() =>
     firstAddress(brandConfig.SITE_URL, window.location.origin)
   );
@@ -89,11 +90,13 @@ export default function FirstRun({ brandConfig, isMain }: FirstRunProps) {
         >
           {QUESTION_KINDS.map((kind) => {
             const chosen = kinds.includes(kind.id);
+            // Every site is a website.
+            const fixed = kind.id === WEBSITE_KIND.id;
             return (
               <label
                 key={kind.id}
-                className={`flex cursor-pointer items-start gap-3 rounded-lg border-2 p-4 ${
-                  kind.id === 'website' ? 'md:col-span-2' : ''
+                className={`flex items-start gap-3 rounded-lg border-2 p-4 ${
+                  fixed ? 'md:col-span-2' : 'cursor-pointer'
                 } ${
                   chosen
                     ? 'border-cyan-600 bg-cyan-50'
@@ -103,6 +106,7 @@ export default function FirstRun({ brandConfig, isMain }: FirstRunProps) {
                 <input
                   type="checkbox"
                   checked={chosen}
+                  disabled={fixed}
                   onChange={() =>
                     setKinds(
                       chosen

@@ -14,6 +14,7 @@ import { hasTextGenerationStore, isMainAdminStore } from '@/stores/storykeep';
 import type { DesignLibraryEntry } from '@/types/tractstack';
 import { PaneAddMode, type TemplatePane } from '@/types/compositorTypes';
 import { useStore } from '@nanostores/react';
+import { reusablePanes } from './AddPanePanel_reuse';
 import { DesignLibraryStep } from './steps/DesignLibraryStep';
 import { AiCreativeDesignStep } from './steps/AiCreativeDesignStep';
 import { AiStandardDesignStep } from './steps/AiStandardDesignStep';
@@ -288,6 +289,7 @@ const AddPaneNewPanel = ({
         ),
       !isContextPane &&
         !isTemplate &&
+        reusablePanes(nodeId).length > 0 &&
         tile(
           'reuse',
           'Re-use Pane',

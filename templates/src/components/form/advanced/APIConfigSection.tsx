@@ -6,6 +6,9 @@ import BooleanToggle from '../BooleanToggle';
 import EnumSelect from '../EnumSelect';
 import YouTubePrivacyPolicy from './YouTubePrivacyPolicy';
 import CapabilitiesPanel, { CAPABILITIES_PANEL_ID } from './CapabilitiesPanel';
+import { scrollToSection } from '@/utils/scrollToSection';
+import { leftFromSetup, noteLeaving } from '@/utils/setupReturn';
+import type { AdvancedForm } from '@/utils/setupSteps';
 import type { ModuleId } from '@/utils/api/featuresConfig';
 import { saveAdvancedConfig } from '@/utils/api/advancedConfig';
 import {
@@ -35,6 +38,8 @@ interface APIConfigSectionProps {
   scheduling: SchedulingConfig | undefined;
   // From Email and From Name are the main admin's to change.
   isMain: boolean;
+  // One section alone, open, for a step of Your StoryKeep.
+  only?: AdvancedForm;
 }
 
 const API_INTEGRATIONS_ID = 'api-integrations';
@@ -92,6 +97,7 @@ export default function APIConfigSection({
   status,
   scheduling,
   isMain,
+  only,
 }: APIConfigSectionProps) {
   const { state, updateField, errors, isDirty, saveState } = formState;
 
@@ -125,6 +131,10 @@ export default function APIConfigSection({
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const setSectionOpen = (key: string, open: boolean) =>
     setOpenSections((current) => ({ ...current, [key]: open }));
+  // Which section is shown when only one is. The Capabilities panel can lead to another.
+  const [shownSection, setShownSection] = useState<string | undefined>(only);
+  const isAway = (...keys: string[]) =>
+    shownSection !== undefined && !keys.includes(shownSection);
   const goBackend = goBackendUrl();
 
   // Bunny Stream
@@ -210,6 +220,11 @@ export default function APIConfigSection({
     const params = new URLSearchParams(window.location.search);
     const youtubeStatus = params.get('youtube');
     const googleStatus = params.get('google');
+    // Google always returns here. Someone who left from Your StoryKeep is taken back.
+    if (!only && (youtubeStatus || googleStatus) && leftFromSetup()) {
+      window.location.replace(`/storykeep${window.location.search}`);
+      return;
+    }
 
     // Drop a successful callback's status, so a reload does not repeat it.
     const dropStatus = (key: string) => {
@@ -250,6 +265,11 @@ export default function APIConfigSection({
       setScrollTargetId(sectionElementId('calendar'));
     }
 
+    if (only) {
+      if (isMain || !MAIN_ONLY_SETUP.has(only)) setSectionOpen(only, true);
+      return;
+    }
+
     // A link from another screen names the panel or a section in its hash.
     const followHash = () => {
       const target = window.location.hash.slice(1);
@@ -268,10 +288,8 @@ export default function APIConfigSection({
   }, []);
 
   useEffect(() => {
-    if (!scrollTargetId || !capabilitiesReady) return;
-    document
-      .getElementById(scrollTargetId)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (only || !scrollTargetId || !capabilitiesReady) return;
+    scrollToSection(scrollTargetId);
     setScrollTargetId('');
   }, [scrollTargetId, capabilitiesReady]);
 
@@ -507,6 +525,9 @@ export default function APIConfigSection({
   const isSectionOpen = (key: string) =>
     sectionSet[key] || openSections[key] === true;
 
+  // Alone and open, a section needs no switch to open it.
+  const isOnlyForm = (key: string) => !!only && isSectionOpen(key);
+
   // Opens the section where a module is connected and scrolls to it. Calendar and
   // YouTube have no section until the Google OAuth client is saved, so before that
   // they lead to the client's section.
@@ -520,6 +541,7 @@ export default function APIConfigSection({
     if (isMain || !MAIN_ONLY_SETUP.has(key)) {
       setSectionOpen(key, true);
     }
+    if (only) setShownSection(key);
     setScrollTargetId(sectionElementId(key));
   };
 
@@ -599,6 +621,7 @@ export default function APIConfigSection({
   );
 
   const handleGoogleConnect = async () => {
+    noteLeaving(only ? 'calendar' : null);
     setIsGoogleConnecting(true);
     setCalendarError('');
     try {
@@ -621,6 +644,7 @@ export default function APIConfigSection({
   };
 
   const handleYouTubeConnect = async () => {
+    noteLeaving(only ? 'youtube' : null);
     setIsYouTubeConnecting(true);
     try {
       const response = await fetch(
@@ -719,10 +743,13 @@ export default function APIConfigSection({
   return (
     <div id={API_INTEGRATIONS_ID} className="bg-white shadow md:rounded-lg">
       <div className="px-4 py-5 md:p-6">
-        <h3 className="text-base font-bold leading-6 text-gray-900">
+        <h3
+          hidden={!!only}
+          className="text-base font-bold leading-6 text-gray-900"
+        >
           API Integrations
         </h3>
-        <div className="mt-2 max-w-xl text-sm text-gray-500">
+        <div hidden={!!only} className="mt-2 max-w-xl text-sm text-gray-500">
           <p>
             Configure external services to enable drafting help, Commerce, and
             Email.
@@ -736,23 +763,25 @@ export default function APIConfigSection({
         )}
 
         <div className="mt-6 space-y-8">
-          <CapabilitiesPanel
-            tenantId={tenantId}
-            scheduling={scheduling}
-            notice={connectNotice}
-            onOpenModule={openModuleSection}
-            onReady={() => setCapabilitiesReady(true)}
-            bunnyLibraryToFix={bunnyLibraryToFix}
-            onYouTubeEnabledChange={setYouTubeFeatureEnabled}
-            // Switching YouTube on subscribes to the channel's notifications
-            // once. In dev mode YouTube cannot reach the backend, so nothing is
-            // asked of it.
-            onYouTubeSwitchedOn={() => {
-              if (!isDevMode) void handleYouTubeSubscribe();
-            }}
-          />
+          <div hidden={isAway('capabilities')}>
+            <CapabilitiesPanel
+              tenantId={tenantId}
+              scheduling={scheduling}
+              notice={connectNotice}
+              onOpenModule={openModuleSection}
+              onReady={() => setCapabilitiesReady(true)}
+              bunnyLibraryToFix={bunnyLibraryToFix}
+              onYouTubeEnabledChange={setYouTubeFeatureEnabled}
+              // Switching YouTube on subscribes to the channel's notifications
+              // once. In dev mode YouTube cannot reach the backend, so nothing is
+              // asked of it.
+              onYouTubeSwitchedOn={() => {
+                if (!isDevMode) void handleYouTubeSubscribe();
+              }}
+            />
+          </div>
 
-          <p className="text-sm text-gray-700">
+          <p hidden={isAway('claude', 'aai')} className="text-sm text-gray-700">
             Designs and copy are written by:{' '}
             <strong>
               {status === null
@@ -768,6 +797,7 @@ export default function APIConfigSection({
           {/* Claude Section */}
           <div
             id={sectionElementId('claude')}
+            hidden={isAway('claude')}
             className="border-t border-gray-100 pt-6"
           >
             <div className="mb-4 flex items-center justify-between">
@@ -776,7 +806,7 @@ export default function APIConfigSection({
               </h4>
               {renderStatusBadge(claudeConfigured)}
             </div>
-            {!sectionSet.claude && (
+            {!sectionSet.claude && !isOnlyForm('claude') && (
               <>
                 <BooleanToggle
                   label="Set up Claude"
@@ -843,6 +873,7 @@ export default function APIConfigSection({
           {/* AssemblyAI Section */}
           <div
             id={sectionElementId('aai')}
+            hidden={isAway('aai')}
             className="border-t border-gray-100 pt-6"
           >
             <div className="mb-4 flex items-center justify-between">
@@ -851,7 +882,7 @@ export default function APIConfigSection({
               </h4>
               {renderStatusBadge(aaiConfigured)}
             </div>
-            {!sectionSet.aai && (
+            {!sectionSet.aai && !isOnlyForm('aai') && (
               <>
                 <BooleanToggle
                   label="Set up AssemblyAI"
@@ -899,6 +930,7 @@ export default function APIConfigSection({
           {/* Bunny Stream Section */}
           <div
             id={sectionElementId('bunny')}
+            hidden={isAway('bunny')}
             className="border-t border-gray-100 pt-6"
           >
             <div className="mb-4 flex items-center justify-between">
@@ -907,7 +939,7 @@ export default function APIConfigSection({
               </h4>
               {renderStatusBadge(bunnyKeyConfigured && bunnyLibraryConfigured)}
             </div>
-            {!sectionSet.bunny && (
+            {!sectionSet.bunny && !isOnlyForm('bunny') && (
               <>
                 <BooleanToggle
                   label="Set up Bunny Stream"
@@ -1226,6 +1258,7 @@ export default function APIConfigSection({
           {/* Shopify Section */}
           <div
             id={sectionElementId('shopify')}
+            hidden={isAway('shopify')}
             className="border-t border-gray-100 pt-6"
           >
             <div className="mb-4 flex items-center justify-between">
@@ -1241,7 +1274,7 @@ export default function APIConfigSection({
                   shopifyWebhooksConfigured
               )}
             </div>
-            {!sectionSet.shopify && (
+            {!sectionSet.shopify && !isOnlyForm('shopify') && (
               <>
                 <BooleanToggle
                   label="Set up Shopify"
@@ -1414,6 +1447,7 @@ export default function APIConfigSection({
           {/* Resend Section */}
           <div
             id={sectionElementId('resend')}
+            hidden={isAway('resend')}
             className="border-t border-gray-100 pt-6"
           >
             <div className="mb-4 flex items-center justify-between">
@@ -1422,7 +1456,7 @@ export default function APIConfigSection({
               </h4>
               {renderStatusBadge(resendConfigured)}
             </div>
-            {!sectionSet.resend && (
+            {!sectionSet.resend && !isOnlyForm('resend') && (
               <>
                 <BooleanToggle
                   label="Set up Resend"
@@ -1503,6 +1537,7 @@ export default function APIConfigSection({
           {/* Google OAuth client (shared by Calendar and YouTube) */}
           <div
             id={sectionElementId('google')}
+            hidden={isAway('google')}
             className="border-t border-gray-100 pt-6"
           >
             <div className="mb-4 flex items-center justify-between">
@@ -1513,7 +1548,7 @@ export default function APIConfigSection({
                 googleClientIDConfigured && googleClientSecretConfigured
               )}
             </div>
-            {!sectionSet.google && (
+            {!sectionSet.google && !isOnlyForm('google') && (
               <>
                 <BooleanToggle
                   label="Set up a Google OAuth client"
@@ -1717,6 +1752,7 @@ export default function APIConfigSection({
           {googleClientSaved && (
             <div
               id={sectionElementId('calendar')}
+              hidden={isAway('calendar')}
               className="border-t border-gray-100 pt-6"
             >
               <div className="mb-4 flex items-center justify-between">
@@ -1725,7 +1761,7 @@ export default function APIConfigSection({
                 </h4>
                 {renderStatusBadge(googleHasSync)}
               </div>
-              {!sectionSet.calendar && (
+              {!sectionSet.calendar && !isOnlyForm('calendar') && (
                 <BooleanToggle
                   label="Set up Google Calendar + Meet"
                   size="sm"
@@ -1853,6 +1889,7 @@ export default function APIConfigSection({
           {googleClientSaved && (
             <div
               id={sectionElementId('youtube')}
+              hidden={isAway('youtube')}
               className="border-t border-gray-100 pt-6"
             >
               <div className="mb-4 flex items-center justify-between">
@@ -1861,7 +1898,7 @@ export default function APIConfigSection({
                 </h4>
                 {renderYouTubeBadge()}
               </div>
-              {!sectionSet.youtube && (
+              {!sectionSet.youtube && !isOnlyForm('youtube') && (
                 <BooleanToggle
                   label="Set up YouTube"
                   size="sm"

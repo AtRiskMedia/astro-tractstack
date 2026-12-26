@@ -15,6 +15,7 @@ import {
   saveAdvancedConfig,
 } from '@/utils/api/advancedConfig';
 import { getFullBrandConfig, saveBrandConfig } from '@/utils/api/brandConfig';
+import type { AdvancedForm } from '@/utils/setupSteps';
 import UnsavedChangesBar from '@/components/form/UnsavedChangesBar';
 import AuthConfigSection from '@/components/form/advanced/AuthConfigSection';
 import SiteUserManagementSection from '@/components/form/advanced/SiteUserManagementSection';
@@ -32,6 +33,10 @@ interface StoryKeepDashboardAdvancedProps {
   initialize?: boolean;
   isMain?: boolean;
   currentSub?: string;
+  // One section alone, for a step of Your StoryKeep. The page is then not loaded
+  // again after a save: onSaved says that there was one.
+  only?: AdvancedForm;
+  onSaved?: () => void;
 }
 
 export default function StoryKeepDashboard_Advanced({
@@ -39,6 +44,8 @@ export default function StoryKeepDashboard_Advanced({
   initialize = false,
   isMain = false,
   currentSub = '',
+  only,
+  onSaved,
 }: StoryKeepDashboardAdvancedProps) {
   const [status, setStatus] = useState<AdvancedConfigStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -117,17 +124,26 @@ export default function StoryKeepDashboard_Advanced({
       const newStatus = await getAdvancedConfigStatus(tenantId);
       setStatus(newStatus);
 
-      const brandLocalHydrate = convertBrandToLocalState(brandConfigFresh);
       const newState = {
         ...convertAdvancedToLocalState(newStatus),
-        adminEmail: brandLocalHydrate.adminEmail,
-        adminEmailName: brandLocalHydrate.adminEmailName,
+        adminEmail,
+        adminEmailName,
       };
       formState.resetToState(newState);
 
-      window.location.reload();
+      if (onSaved) {
+        onSaved();
+      } else {
+        window.location.reload();
+      }
       return newState;
     },
+    ...(only && {
+      unsavedChanges: {
+        enableBrowserWarning: true,
+        browserWarningMessage: 'What you typed is not saved. Leave anyway?',
+      },
+    }),
   });
 
   useEffect(() => {
@@ -156,6 +172,21 @@ export default function StoryKeepDashboard_Advanced({
       <div className="rounded-md bg-red-50 p-4">
         <div className="text-sm text-red-700">{error}</div>
       </div>
+    );
+  }
+
+  if (only) {
+    return (
+      <>
+        <APIConfigSection
+          formState={formState}
+          status={status}
+          scheduling={brandConfig.SCHEDULING}
+          isMain={isMain}
+          only={only}
+        />
+        <UnsavedChangesBar formState={formState} />
+      </>
     );
   }
 
@@ -217,16 +248,6 @@ export default function StoryKeepDashboard_Advanced({
             </div>
           </div>
         </div>
-      )}
-
-      {/* Reached from a step of Your StoryKeep. */}
-      {new URLSearchParams(window.location.search).has('setup') && (
-        <a
-          href="/storykeep"
-          className="inline-block text-sm font-bold text-cyan-700 underline hover:text-cyan-800"
-        >
-          ← Back to your StoryKeep
-        </a>
       )}
 
       <UnsavedChangesBar formState={formState} />

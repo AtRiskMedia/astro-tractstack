@@ -29,7 +29,9 @@ const StoryFragmentTable = ({
 
   // Helper function to get status display
   const getStatus = (item: FullContentMapItem): string => {
-    if (item.slug === homeSlug) return 'Home';
+    if (item.slug === homeSlug) {
+      return item.isPublished === false ? 'Home (draft)' : 'Home';
+    }
     return item.isPublished === false ? 'Draft' : 'Published';
   };
 

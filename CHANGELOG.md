@@ -11,18 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **A new site is asked "What kind of story are you keeping?"** (`FirstRun.tsx`): Website, Video, Booking, YouTube, Shop, any number or none, each with the outside services it needs. A short screen follows for the site's name, a set of colours, a logo and the address, and both are saved together. A site that is already set up is never asked. The answer is `STORYKEEPER_KINDS` in the brand config; it switches nothing on.
-- **Your StoryKeep** (`YourStoryKeep.tsx`) replaces the Setup Progress card. Every step is in view and can be done in any order, says who may do it, and can be set aside with "Not for me", which is stored (`SETUP_SKIPPED`). Each kind of story has a card with its way from nothing to a published page. What is done is read from the site. The steps are plain functions in `utils/setupSteps.ts`.
-- **Draft pages.** Every new page is a draft. The editor offers Save and Save and publish; once all is saved, Publish; and Unpublish in the page's settings, which names the menus that link to the page. A draft's address answers 404 to visitors, and the page is in no list, sitemap, feed, `llms.txt` or search. Someone signed in to StoryKeep sees it at its own address, marked, with `noindex`. The home page is always published. If only the publishing fails, the save window says the page is saved and offers Publish again.
+- **A new site is asked "What kind of story are you keeping?"** (`FirstRun.tsx`): Website, always ticked, and any of Video, Booking, YouTube and Shop, each with the outside services it needs. A short screen follows for the site's name, a set of colours, a logo and the address, and both are saved together. A site that is already set up is never asked. The answer is `STORYKEEPER_KINDS` in the brand config; it switches nothing on.
+- **Your StoryKeep** (`YourStoryKeep.tsx`) replaces the Setup Progress card. Every step is in view and can be done in any order, says who may do it, and can be set aside with "Not for me", which is stored (`SETUP_SKIPPED`). Each kind of story has a card with its way from nothing to a published page. What is done is read from the site. The steps are plain functions in `utils/setupSteps.ts`. A step that needs a form of Branding or Advanced opens that form alone, over the whole screen (`SetupDialog.tsx`), and closes it when the step is done. Someone who leaves it to sign in with Google is brought back to it.
+- **Draft pages.** Every new page is a draft. The editor offers Save and Save and publish; once all is saved, Publish; and Unpublish in the page's settings, which names the menus that link to the page. A draft's address answers 404 to visitors, and the page is in no list, sitemap, feed, `llms.txt` or search. Someone signed in to StoryKeep sees it at its own address, marked, with `noindex`. A new site's home page is a draft too; once published it stays published. When a draft with a title and a section is saved, the save window asks "Publish this page?". If only the publishing fails, the save window says the page is saved and offers Publish again.
 - StoryKeep has a list of pages of its own (`getStoryKeepContentMap`), which holds drafts. It is fetched with the request's cookie and is never put in the list that visitors' pages share.
 - **Speak to different visitors:** one form (`AskVisitors.tsx`) makes a question, its answers, and a section for each answer shown only to those who gave it. The sections are added in the open editor, not saved, as one step to undo (`utils/compositor/visitorQuestion.ts`).
 - **Make the Page** makes the first page of Booking, YouTube or Shop: a line of words to rewrite and the kind's blocks, with the home page's menu, as a draft (`utils/compositor/blockPage.ts`).
-- Until the home page has a section, visitors see "This site is being set up" (`lib/beingSetUp.ts`). They were sent to the staff sign-in page. Any other page with no sections answers 404.
+- Until the home page is published, visitors see "This site is being set up" (`lib/beingSetUp.ts`). They were sent to the staff sign-in page. Any other page with no sections answers 404.
 - Links can open a tab of the Bookings, Shopify, Transcripts and YouTube areas with `?tab=`.
 
 ### Changed
 
-- The install form has its Install button on the page from the start; it slid up only once something was typed. It asks for a setup code only on an install that has one, and then requires it. It signs the new account in, and says that its username is `admin`.
+- The install form has its Install button on the page from the start, greyed until the form is right; it slid up only once something was typed. It asks for a setup code only on an install that has one, and then requires it. It signs the new account in, and says that its username is `admin`.
 - A form shows an error once its field has been changed and left, or when Save is pressed, which marks every field at fault and goes to the first. Save is no longer greyed out for a reason that is not shown (`useFormState.ts`).
 - Site URL, slogan and footer are no longer required in Branding. An empty slogan or footer clears it.
 - Switching Bookings on asks for opening hours with the time zone, starting from Monday to Friday, 09:00 to 17:00. A site that is on with no hours says that nobody can book.
@@ -34,7 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Links to a section of Branding (`#assets`, `#seo`, `#socials`) go to it.
+- Links to a section of Branding (`#assets`, `#seo`, `#socials`) go to it, and stay on it while the page above it loads. So do links to a section of Advanced.
+- Re-use Pane is not offered when there is no pane to re-use.
 - Setup links use the home page's own address, not `/hello/edit`.
 - Creating or saving a question that the server refused looked as if it had worked.
 - With no footer text, the footer no longer ends in a stray bar.

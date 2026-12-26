@@ -16,7 +16,7 @@ interface InitWizardProps {
 }
 
 export default function InitWizard({ setupCodeNeeded }: InitWizardProps) {
-  const { state, updateField, errors, save, saveState, errorMessage } =
+  const { state, updateField, errors, isValid, save, saveState, errorMessage } =
     useFormState({
       initialData: initialSetupState,
       validator: (data) => validateSetup(data, setupCodeNeeded),
@@ -161,7 +161,7 @@ export default function InitWizard({ setupCodeNeeded }: InitWizardProps) {
 
           <button
             type="submit"
-            disabled={busy}
+            disabled={busy || !isValid}
             className="w-full rounded-md bg-cyan-600 px-5 py-2.5 text-base font-bold text-white hover:bg-cyan-700 disabled:opacity-50"
           >
             {busy ? 'Installing...' : 'Install'}

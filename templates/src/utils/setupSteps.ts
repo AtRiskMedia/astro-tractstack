@@ -15,6 +15,16 @@ import { wantedStep, withWantedStep } from '@/utils/domainNames';
 // What Your StoryKeep lists, worked out from the site as plain functions. A step is
 // done when the site says so; nobody ticks it. "Not for me" is the one thing kept.
 
+// The forms a step can open where it stands: a section of Branding, or of Advanced.
+export type BrandingForm = 'site' | 'assets' | 'seo' | 'socials';
+export type AdvancedForm = ModuleId | 'google' | 'capabilities';
+export type SetupForm = BrandingForm | AdvancedForm;
+
+const BRANDING_FORMS: string[] = ['site', 'assets', 'seo', 'socials'];
+
+export const isAdvancedForm = (form: SetupForm): form is AdvancedForm =>
+  !BRANDING_FORMS.includes(form);
+
 // The least role that can do a step.
 export type StepRole = 'main' | 'admin' | 'editor';
 
@@ -24,6 +34,8 @@ export interface SetupStep {
   title: string;
   detail: string;
   button: string;
+  // Where the step is done: a form opened over the page, or else an address.
+  form?: SetupForm;
   href: string;
   who: StepRole;
   done: boolean;
@@ -211,6 +223,7 @@ export function coreSteps({
   const home = contentMap.find(
     (item) => item.type === 'StoryFragment' && item.slug === homeSlug
   );
+  const homeWritten = !!home?.title?.trim() && !!home.panes?.length;
   const editHome = `/${homeSlug}/edit`;
   const anyMenu = contentMap.some((item) => item.type === 'Menu');
   const steps: SetupStep[] = [
@@ -219,7 +232,8 @@ export function coreSteps({
       title: 'Add your logo',
       detail: 'It is shown at the top of every page.',
       button: 'Upload Logo',
-      href: '/storykeep/branding#assets',
+      form: 'assets',
+      href: '',
       who: 'editor',
       done: !!brandConfig.LOGO,
     },
@@ -228,7 +242,8 @@ export function coreSteps({
       title: 'Write your slogan and footer',
       detail: 'A line about your site, and the line at the foot of every page.',
       button: 'Write Them',
-      href: '/storykeep/branding#site',
+      form: 'site',
+      href: '',
       who: 'editor',
       done: !!brandConfig.SLOGAN?.trim() && !!brandConfig.FOOTER?.trim(),
     },
@@ -237,7 +252,8 @@ export function coreSteps({
       title: "Set your site's address",
       detail: 'Search engines and shared links use it.',
       button: 'Set Address',
-      href: '/storykeep/branding#site',
+      form: 'site',
+      href: '',
       who: 'main',
       done: !!brandConfig.SITE_URL?.trim(),
     },
@@ -247,19 +263,22 @@ export function coreSteps({
       detail:
         'Describe a section and get a draft to edit. It needs a Claude or AssemblyAI key.',
       button: 'Add a Key',
-      href: '/storykeep/advanced#api-section-claude',
+      form: 'claude',
+      href: '',
       who: 'main',
       done: brandConfig.HAS_LLM === true,
     },
     {
       key: 'page',
-      title: 'Write your home page',
+      title: homeWritten
+        ? 'Your home page is ready. Publish it'
+        : 'Write your home page',
       detail:
-        'Until it has a section, visitors see that the site is being set up.',
-      button: 'Edit Home Page',
+        'Until it is published, visitors see that the site is being set up.',
+      button: homeWritten ? 'Open Home Page' : 'Edit Home Page',
       href: editHome,
       who: 'editor',
-      done: !!home?.title?.trim() && !!home.panes?.length,
+      done: homeWritten && home?.isPublished !== false,
     },
     {
       key: 'menu',
@@ -321,7 +340,8 @@ export function polishSteps(brandConfig: BrandConfig): SetupStep[] {
     title,
     detail,
     button,
-    href: `/storykeep/branding#${section}`,
+    form: section,
+    href: '',
     who: 'editor',
     done: !!value?.trim(),
   });
@@ -467,10 +487,6 @@ function pageStep(
   };
 }
 
-const section = (name: string) =>
-  `/storykeep/advanced?setup#api-section-${name}`;
-const SWITCHES = '/storykeep/advanced?setup#capabilities-panel';
-
 // The way from nothing to a kind's finish line.
 export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
   const { contentMap, features, advanced } = facts;
@@ -488,7 +504,8 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
     detail:
       'An id and a secret from Google Cloud. Booking and YouTube share it.',
     button: 'Set Up Google',
-    href: section('google'),
+    form: 'google',
+    href: '',
     who: 'main',
     done:
       advanced?.googleOauthClientIdSet === true &&
@@ -504,7 +521,8 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
           detail:
             'Bunny keeps and plays your video files. You will upload the file itself: a YouTube link cannot be used here.',
           button: 'Connect Bunny',
-          href: section('bunny'),
+          form: 'bunny',
+          href: '',
           who: 'main',
           done: connected('bunny'),
         },
@@ -513,7 +531,8 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
           title: 'Connect AssemblyAI',
           detail: 'It writes the transcript, and turns on drafting help too.',
           button: 'Connect AssemblyAI',
-          href: section('aai'),
+          form: 'aai',
+          href: '',
           who: 'main',
           done: connected('aai'),
         },
@@ -525,7 +544,8 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
               ? 'A transcript needs a few settings in Bunny.'
               : `${facts.bunnyToFix} to fix before a video can get its transcript.`,
           button: 'Check Settings',
-          href: section('bunny'),
+          form: 'bunny',
+          href: '',
           who: 'admin',
           // A video that has its transcript proves the settings.
           done: facts.bunnyToFix === 0 || facts.hasTranscript,
@@ -535,7 +555,8 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
           title: 'Turn Video on',
           detail: 'It adds the Transcripts tab.',
           button: 'Turn On',
-          href: SWITCHES,
+          form: 'capabilities',
+          href: '',
           who: 'admin',
           done: enabled,
         },
@@ -589,9 +610,11 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
           detail:
             'Each booking is added to it, and busy times are not offered.',
           button: 'Connect Calendar',
-          href: section('calendar'),
+          form: 'calendar',
+          href: '',
           who: 'admin',
           done: connected('calendar'),
+          ...(!googleClient.done && { blocked: 'Save a Google client first.' }),
         },
         {
           key: 'bookings.resend',
@@ -599,7 +622,8 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
           detail:
             'It sends the confirmations. It needs your sender email and name.',
           button: 'Connect Resend',
-          href: section('resend'),
+          form: 'resend',
+          href: '',
           who: 'main',
           done: connected('resend'),
         },
@@ -608,7 +632,8 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
           title: 'Say when you are open, and turn Booking on',
           detail: 'Your time zone and opening hours.',
           button: 'Turn On',
-          href: SWITCHES,
+          form: 'capabilities',
+          href: '',
           who: 'admin',
           done: enabled && !status?.unusableWithout?.includes('openingHours'),
         },
@@ -638,16 +663,19 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
           detail:
             'Accept the policy, then sign in with the account that owns it.',
           button: 'Connect YouTube',
-          href: section('youtube'),
+          form: 'youtube',
+          href: '',
           who: 'admin',
           done: connected('youtube'),
+          ...(!googleClient.done && { blocked: 'Save a Google client first.' }),
         },
         {
           key: 'youtube.on',
           title: 'Turn YouTube on',
           detail: 'It adds the YouTube tab.',
           button: 'Turn On',
-          href: SWITCHES,
+          form: 'capabilities',
+          href: '',
           who: 'admin',
           done: enabled,
         },
@@ -685,7 +713,8 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
           title: 'Connect Shopify',
           detail: 'Your store and its keys.',
           button: 'Connect Shopify',
-          href: section('shopify'),
+          form: 'shopify',
+          href: '',
           who: 'main',
           done:
             advanced?.shopifyStorefrontTokenSet === true &&
@@ -700,7 +729,8 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
           detail:
             'Follow the written steps, then say there that you have created them. A test order proves that they work.',
           button: 'See the Steps',
-          href: section('shopify'),
+          form: 'shopify',
+          href: '',
           who: 'admin',
           done: advanced?.userSetupWebhooks === true,
         },
@@ -709,7 +739,8 @@ export function kindSteps(kind: FeatureId, facts: KindFacts): SetupStep[] {
           title: 'Turn Shop on',
           detail: 'It adds the Shopify tab.',
           button: 'Turn On',
-          href: SWITCHES,
+          form: 'capabilities',
+          href: '',
           who: 'admin',
           done: enabled,
         },

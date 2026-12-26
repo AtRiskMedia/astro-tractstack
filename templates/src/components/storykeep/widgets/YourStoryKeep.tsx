@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useStore } from '@nanostores/react';
 import CheckCircleIcon from '@heroicons/react/24/solid/CheckCircleIcon';
 import { fullContentMapStore } from '@/stores/analytics';
-import { announceBrandChange } from '@/stores/navigation';
+import { announceBrandChange, onBrandChange } from '@/stores/navigation';
+import { takeSetupReturn } from '@/utils/setupReturn';
 import { TractStackAPI } from '@/utils/api';
 import { getAdvancedConfigStatus } from '@/utils/api/advancedConfig';
 import { saveSetupFields, type SetupFields } from '@/utils/api/brandConfig';
@@ -21,6 +22,7 @@ import { buildBlockPage } from '@/utils/compositor/blockPage';
 import { executeSavePipeline } from '@/utils/compositor/savePipeline';
 import { fullContentMapStore as editorContentMapStore } from '@/stores/storykeep';
 import AskVisitors from './AskVisitors';
+import SetupDialog from './SetupDialog';
 import {
   STORY_KINDS,
   canDo,
@@ -111,6 +113,7 @@ interface StepRowProps {
   onSkip: (key: string, skip: boolean) => void;
   // Makes the first page of a kind; `making` is the one being made.
   onMake: (kind: FeatureId) => void;
+  onOpenForm: (step: SetupStep) => void;
   making: FeatureId | null;
 }
 
@@ -121,6 +124,7 @@ function StepRow({
   next,
   onSkip,
   onMake,
+  onOpenForm,
   making,
 }: StepRowProps) {
   const setAside = !step.done && skipped.includes(step.key);
@@ -190,7 +194,16 @@ function StepRow({
             {making === step.make ? 'Making it...' : step.button}
           </button>
         )}
-        {able && !step.blocked && !step.make && (
+        {able && !step.blocked && step.form && (
+          <button
+            type="button"
+            onClick={() => onOpenForm(step)}
+            className={buttonClass}
+          >
+            {step.button}
+          </button>
+        )}
+        {able && !step.blocked && !step.make && !step.form && (
           <a href={step.href} className={buttonClass}>
             {step.button}
           </a>
@@ -261,6 +274,36 @@ export default function YourStoryKeep({
     new URLSearchParams(window.location.search).has('ask')
   );
 
+  // The step whose form is open over the page.
+  const [formStep, setFormStep] = useState<Pick<
+    SetupStep,
+    'key' | 'title' | 'detail' | 'form'
+  > | null>(null);
+  const [notice, setNotice] = useState('');
+  // Raised to read again how far the kinds are.
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => onBrandChange(() => setRefresh((count) => count + 1)), []);
+
+  // Back from Google: a connection is said, and a failure opens the form that explains it.
+  useEffect(() => {
+    const back = open ? takeSetupReturn(window.location.search) : null;
+    if (!back) return;
+    const calendar = back.leftFor === 'calendar';
+    if (back.connected) {
+      setNotice(
+        calendar ? 'Your calendar is connected.' : 'Your channel is connected.'
+      );
+      history.replaceState(history.state, '', '/storykeep');
+      return;
+    }
+    setFormStep({
+      key: calendar ? 'bookings.calendar' : 'youtube.channel',
+      title: calendar ? 'Connect your calendar' : 'Connect your channel',
+      detail: '',
+      form: back.leftFor,
+    });
+  }, []);
+
   const current: BrandConfig = { ...brandConfig, ...saved };
   const skipped = current.SETUP_SKIPPED ?? [];
   const kinds = shownKinds(current);
@@ -302,7 +345,37 @@ export default function YourStoryKeep({
     return () => {
       cancelled = true;
     };
-  }, [open, kindsKey]);
+  }, [open, kindsKey, refresh]);
+
+  const closeForm = () => {
+    setFormStep(null);
+    setRefresh((count) => count + 1);
+    if (window.location.search) {
+      history.replaceState(history.state, '', '/storykeep');
+    }
+  };
+
+  // A step's form closes by itself once the site says the step is done.
+  const formStepDone =
+    formStep !== null &&
+    [
+      ...coreSteps({
+        brandConfig: current,
+        contentMap,
+        homeSlug,
+        homeHasMenu: homeMenuId !== '',
+        domains,
+      }),
+      ...polishSteps(current),
+      ...(kindFacts
+        ? kinds.flatMap((id) => kindSteps(id, { ...kindFacts, contentMap }))
+        : []),
+    ].some((step) => step.key === formStep.key && step.done);
+  useEffect(() => {
+    if (!formStepDone || !formStep) return;
+    setNotice(`Done: ${formStep.title}.`);
+    closeForm();
+  }, [formStepDone]);
 
   if (!loaded) return null;
 
@@ -389,6 +462,7 @@ export default function YourStoryKeep({
     skipped,
     onSkip,
     onMake: (kind: FeatureId) => void onMake(kind),
+    onOpenForm: setFormStep,
     making,
   };
 
@@ -436,6 +510,11 @@ export default function YourStoryKeep({
           {coreDone ? 'All set' : `${settled(core)} of ${core.length} done`}
         </span>
       </div>
+      {notice && (
+        <p className="mt-2 text-sm font-bold text-green-700" role="status">
+          {notice}
+        </p>
+      )}
       {saveError && (
         <p className="mt-2 text-sm font-bold text-red-600" role="alert">
           {saveError}
@@ -532,6 +611,16 @@ export default function YourStoryKeep({
             </button>
           ))}
         </div>
+      )}
+      {formStep?.form && (
+        <SetupDialog
+          title={formStep.title}
+          description={formStep.detail}
+          form={formStep.form}
+          brandConfig={current}
+          role={stepRole}
+          onClose={closeForm}
+        />
       )}
     </section>
   );

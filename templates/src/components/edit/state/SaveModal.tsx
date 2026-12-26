@@ -11,6 +11,7 @@ import {
   PublishFailedError,
   SessionExpiredError,
 } from '@/utils/compositor/savePipeline';
+import { setPagePublished } from '@/utils/api/pagePublish';
 import SignInDialog from '@/components/edit/state/SignInDialog';
 
 type SaveStage =
@@ -55,6 +56,12 @@ const INDETERMINATE_STAGES: SaveStage[] = [
   'PUBLISHING',
   'UPDATING_HOME_PAGE',
 ];
+
+// The page open in the editor.
+const openPageId = (): string | null =>
+  Array.from(getCtx().allNodes.get().values()).find(
+    (node) => node.nodeType === 'StoryFragment'
+  )?.id ?? null;
 
 const SandboxUpgradeNotice = ({ onClose }: { onClose: () => void }) => (
   <Dialog.Root open={true} onOpenChange={() => onClose()} modal={true}>
@@ -125,6 +132,11 @@ export default function SaveModal({
   const [needsSignIn, setNeedsSignIn] = useState(false);
   // Everything was saved and only the publishing failed.
   const [notPublished, setNotPublished] = useState(false);
+  // A saved draft with a title and a section is offered for publishing.
+  const [offerPublish, setOfferPublish] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [publishError, setPublishError] = useState('');
+  const [publishedHere, setPublishedHere] = useState(false);
   const isCreateMode = slug === 'create';
   const goBackend = goBackendUrl();
   const tenantId =
@@ -163,7 +175,8 @@ export default function SaveModal({
           tenantId,
           backendUrl: goBackend,
           pendingHomePageId: pendingHomePageIdStore.get(),
-          publishPageId,
+          // The home page a new hosted site arrives with is made to be seen.
+          publishPageId: hydrate ? openPageId() : publishPageId,
         },
         {
           setStage,
@@ -174,6 +187,13 @@ export default function SaveModal({
         }
       );
       if (publishPageId) pagePublishedStore.set(true);
+      setOfferPublish(
+        !isContext &&
+          !hydrate &&
+          !pagePublishedStore.get() &&
+          getCtx().hasTitle.get() &&
+          getCtx().hasPanes.get()
+      );
       setSavedSlug(result.savedSlug);
       setNothingToSave(result.nothingToSave);
     } catch (err) {
@@ -208,11 +228,33 @@ export default function SaveModal({
       setNeedsSignIn(false);
       setSavedSlug(null);
       setNothingToSave(false);
+      setOfferPublish(false);
+      setPublishError('');
+      setPublishedHere(false);
       return;
     }
 
     runSaveProcess();
   }, [show, slug, isContext, isCreateMode, goBackend, tenantId]);
+
+  const handlePublish = async () => {
+    const pageId = openPageId();
+    if (!pageId) return;
+    setIsPublishing(true);
+    setPublishError('');
+    try {
+      await setPagePublished(tenantId, pageId, true);
+      pagePublishedStore.set(true);
+      setPublishedHere(true);
+      setOfferPublish(false);
+    } catch (err) {
+      setPublishError(
+        `Not published: ${err instanceof Error ? err.message : 'try again'}`
+      );
+    } finally {
+      setIsPublishing(false);
+    }
+  };
 
   const handleSignedIn = () => {
     setNeedsSignIn(false);
@@ -380,8 +422,11 @@ export default function SaveModal({
             <div className="border-b border-gray-200 px-6 py-4">
               <div className="flex items-center justify-between">
                 <Dialog.Title className="text-xl font-bold text-gray-900">
-                  {isCreateMode ? 'Creating' : 'Saving'}{' '}
-                  {isContext ? 'Context Pane' : 'Story Fragment'}
+                  {offerPublish && stage === 'COMPLETED'
+                    ? 'Publish this page?'
+                    : `${isCreateMode ? 'Creating' : 'Saving'} ${
+                        isContext ? 'Context Pane' : 'Story Fragment'
+                      }`}
                 </Dialog.Title>
                 <button
                   onClick={() => setShowDebug(!showDebug)}
@@ -435,12 +480,18 @@ export default function SaveModal({
                 <div className="mb-4 rounded bg-green-50 p-3 text-green-800">
                   {nothingToSave
                     ? 'There were no changes to save.'
-                    : publishPageId
+                    : publishPageId || publishedHere
                       ? 'Published. Everyone can see this page now.'
                       : isContext || hydrate || pagePublishedStore.get()
                         ? 'Save completed successfully!'
                         : 'Saved as a draft. Only people signed in to StoryKeep can see it.'}
                 </div>
+              )}
+
+              {publishError && (
+                <p className="mb-4 text-sm font-bold text-red-600" role="alert">
+                  {publishError}
+                </p>
               )}
 
               {stage === 'ERROR' && (
@@ -466,6 +517,16 @@ export default function SaveModal({
                   )}
                   {!hydrate && stage === 'COMPLETED' && (
                     <>
+                      {offerPublish && (
+                        <button
+                          type="button"
+                          onClick={() => void handlePublish()}
+                          disabled={isPublishing}
+                          className="rounded bg-myblue px-4 py-2 font-bold text-white transition-colors hover:bg-myorange disabled:opacity-50"
+                        >
+                          {isPublishing ? 'Publishing...' : 'Publish'}
+                        </button>
+                      )}
                       <a
                         href={visitPageUrl}
                         onClick={() => startLoadingAnimation()}

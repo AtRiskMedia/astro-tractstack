@@ -47,6 +47,10 @@ try {
       const movedTo = await getRedirectSlug(lookup, tenantId);
       if (movedTo) return Astro.redirect(`/${movedTo}`, 301);
     }
+    // The home page is a draft until its author publishes it.
+    if (error.status === 404 && !lookup) {
+      return beingSetUpPage(await getBrandConfig(tenantId));
+    }
     return error;
   }
   console.error('Error fetching storyfragment:', error);

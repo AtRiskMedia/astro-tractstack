@@ -27,6 +27,20 @@ interface PreviewItem {
   index: number;
 }
 
+// The panes a page can re-use: every pane of the site that is not on it already.
+export function reusablePanes(nodeId: string): FullContentMapItem[] {
+  const ctx = getCtx();
+  const page = ctx.allNodes
+    .get()
+    .get(ctx.getClosestNodeTypeFromId(nodeId, 'StoryFragment')) as
+    | StoryFragmentNode
+    | undefined;
+  const used = page?.paneIds || [];
+  return fullContentMapStore
+    .get()
+    .filter((item) => item.type === 'Pane' && !used.includes(item.id));
+}
+
 const ITEMS_PER_PAGE = 4;
 
 const AddPaneReUsePanel = ({
@@ -47,23 +61,7 @@ const AddPaneReUsePanel = ({
   const rootRef = useRevealOnChange<HTMLDivElement>(currentPage);
 
   useEffect(() => {
-    const ctx = getCtx();
-    const storyfragmentId = ctx.getClosestNodeTypeFromId(
-      nodeId,
-      'StoryFragment'
-    );
-    const storyfragmentNode = ctx.allNodes
-      .get()
-      .get(storyfragmentId) as StoryFragmentNode;
-    const usedPaneIds = storyfragmentNode?.paneIds || [];
-
-    const allPanes = fullContentMapStore
-      .get()
-      .filter((item) => item.type === 'Pane');
-    const unusedPanes = allPanes.filter(
-      (pane) => !usedPaneIds.includes(pane.id)
-    );
-    setAvailablePanes(unusedPanes);
+    setAvailablePanes(reusablePanes(nodeId));
   }, [nodeId]);
 
   const collection = useMemo(() => {

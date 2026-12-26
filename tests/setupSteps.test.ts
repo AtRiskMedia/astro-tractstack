@@ -54,6 +54,45 @@ describe('the kinds shown', () => {
   });
 });
 
+describe('the home page step', () => {
+  const step = (more: Partial<FullContentMapItem>) =>
+    coreSteps({
+      brandConfig: brand(),
+      contentMap: [
+        page({ slug: 'start', title: 'Home', panes: ['p'], ...more }),
+      ],
+      homeSlug: 'start',
+      homeHasMenu: false,
+      domains: null,
+    }).find((one) => one.key === 'page')!;
+  it('is done only once the page is published', () => {
+    expect(step({}).done).toBe(true);
+    expect(step({ isPublished: false }).done).toBe(false);
+    expect(step({ isPublished: false }).title).toContain('Publish it');
+  });
+  it('asks to write an empty page first', () => {
+    expect(step({ isPublished: false, panes: [] }).title).toBe(
+      'Write your home page'
+    );
+  });
+});
+
+describe('every step', () => {
+  it('opens a form, or leads somewhere, never neither', () => {
+    const steps = [
+      ...coreSteps({
+        brandConfig: brand(),
+        contentMap: [],
+        homeSlug: 'start',
+        homeHasMenu: false,
+        domains: null,
+      }),
+      ...polishSteps(brand()),
+    ];
+    for (const one of steps) expect(!!one.form || !!one.href).toBe(true);
+  });
+});
+
 describe('a website and nothing more', () => {
   it('is the first of five answers, and needs nothing', () => {
     expect(QUESTION_KINDS.map((kind) => kind.label)).toEqual([

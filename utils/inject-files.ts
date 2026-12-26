@@ -1593,6 +1593,24 @@ export async function injectTemplateFiles(
       dest: 'src/utils/compositor/blockPage.ts',
     },
     {
+      src: resolve('../templates/src/components/form/FullScreenDialog.tsx'),
+      dest: 'src/components/form/FullScreenDialog.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/widgets/SetupDialog.tsx'
+      ),
+      dest: 'src/components/storykeep/widgets/SetupDialog.tsx',
+    },
+    {
+      src: resolve('../templates/src/utils/scrollToSection.ts'),
+      dest: 'src/utils/scrollToSection.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/setupReturn.ts'),
+      dest: 'src/utils/setupReturn.ts',
+    },
+    {
       src: resolve('../templates/src/utils/setupSteps.ts'),
       dest: 'src/utils/setupSteps.ts',
     },

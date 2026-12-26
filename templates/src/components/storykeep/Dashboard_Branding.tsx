@@ -12,6 +12,8 @@ import BrandAssetsSection from '@/components/form/brand/BrandAssetsSection';
 import SiteConfigSection from '@/components/form/brand/SiteConfigSection';
 import SocialLinksSection from '@/components/form/brand/SocialLinksSection';
 import SEOSection from '@/components/form/brand/SEOSection';
+import { scrollToSection } from '@/utils/scrollToSection';
+import type { BrandingForm } from '@/utils/setupSteps';
 import UnsavedChangesBar from '@/components/form/UnsavedChangesBar';
 import type { BrandConfig, BrandConfigState } from '@/types/tractstack';
 
@@ -20,6 +22,8 @@ interface StoryKeepDashboardBrandingProps {
   role: string | null;
   isMain: boolean;
   onBrandConfigUpdate?: (config: BrandConfig) => void;
+  // One section alone, for a step of Your StoryKeep.
+  only?: BrandingForm;
 }
 
 export default function StoryKeepDashboard_Branding({
@@ -27,6 +31,7 @@ export default function StoryKeepDashboard_Branding({
   role,
   isMain,
   onBrandConfigUpdate,
+  only,
 }: StoryKeepDashboardBrandingProps) {
   const [currentBrandConfig, setCurrentBrandConfig] = useState(brandConfig);
   const initialState: BrandConfigState =
@@ -75,34 +80,45 @@ export default function StoryKeepDashboard_Branding({
   // A link from another screen names a section in its hash. The form is drawn
   // after the browser has looked for it, so the page is taken there once it is.
   useEffect(() => {
+    if (only) return;
+    let stop = () => {};
     const followHash = () => {
       const target = window.location.hash.slice(1);
-      if (!target) return;
-      document
-        .getElementById(target)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      stop();
+      if (target) stop = scrollToSection(target);
     };
     followHash();
     window.addEventListener('hashchange', followHash);
-    return () => window.removeEventListener('hashchange', followHash);
+    return () => {
+      stop();
+      window.removeEventListener('hashchange', followHash);
+    };
   }, []);
 
   return (
     <div className="space-y-8">
-      <div className="border-b border-gray-200 pb-4">
-        <h2 className="text-2xl font-bold text-gray-900">
-          Brand Configuration
-        </h2>
-        <p className="mt-2 text-sm text-gray-600">
-          Configure your site's branding, colors, assets, and social presence.
-        </p>
-      </div>
+      {!only && (
+        <div className="border-b border-gray-200 pb-4">
+          <h2 className="text-2xl font-bold text-gray-900">
+            Brand Configuration
+          </h2>
+          <p className="mt-2 text-sm text-gray-600">
+            Configure your site's branding, colors, assets, and social presence.
+          </p>
+        </div>
+      )}
 
-      <SiteConfigSection formState={formState} role={role} isMain={isMain} />
-      <BrandColorsSection formState={formState} />
-      <BrandAssetsSection formState={formState} />
-      <SEOSection formState={formState} />
-      <SocialLinksSection formState={formState} />
+      {(!only || only === 'site') && (
+        <SiteConfigSection formState={formState} role={role} isMain={isMain} />
+      )}
+      {!only && <BrandColorsSection formState={formState} />}
+      {(!only || only === 'assets') && (
+        <BrandAssetsSection formState={formState} />
+      )}
+      {(!only || only === 'seo') && <SEOSection formState={formState} />}
+      {(!only || only === 'socials') && (
+        <SocialLinksSection formState={formState} />
+      )}
 
       <UnsavedChangesBar
         formState={formState}

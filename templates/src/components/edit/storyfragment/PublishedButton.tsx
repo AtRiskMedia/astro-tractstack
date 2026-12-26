@@ -32,8 +32,10 @@ export default function PublishedButton({
       <span
         className={chip}
         title={
-          isHome
-            ? 'The home page is always published.'
+          published
+            ? isHome
+              ? 'The home page stays published.'
+              : 'Everyone can see this page.'
             : 'Only people signed in to StoryKeep can see this page.'
         }
       >
