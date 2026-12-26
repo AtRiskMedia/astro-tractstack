@@ -10,10 +10,11 @@ import ArrowsUpDownIcon from '@heroicons/react/24/outline/ArrowsUpDownIcon';
 import DocumentDuplicateIcon from '@heroicons/react/24/outline/DocumentDuplicateIcon';
 import { NodesContext, getCtx } from '@/stores/nodes';
 import { cloneDeep } from '@/utils/helpers';
-import { hasTextGenerationStore } from '@/stores/storykeep';
+import { hasTextGenerationStore, isMainAdminStore } from '@/stores/storykeep';
 import type { DesignLibraryEntry } from '@/types/tractstack';
 import { PaneAddMode, type TemplatePane } from '@/types/compositorTypes';
 import { useStore } from '@nanostores/react';
+import { reusablePanes } from './AddPanePanel_reuse';
 import { DesignLibraryStep } from './steps/DesignLibraryStep';
 import { AiCreativeDesignStep } from './steps/AiCreativeDesignStep';
 import { AiStandardDesignStep } from './steps/AiStandardDesignStep';
@@ -67,6 +68,7 @@ const AddPaneNewPanel = ({
 }: AddPaneNewPanelProps) => {
   const ctx = providedCtx || getCtx();
   const hasTextGeneration = useStore(hasTextGenerationStore);
+  const isMainAdmin = useStore(isMainAdminStore);
   const isTemplate = useStore(ctx.isTemplate);
   const hasPanes = useStore(ctx.hasPanes);
 
@@ -227,7 +229,7 @@ const AddPaneNewPanel = ({
         tile(
           'standard',
           'Standard Layout',
-          'One column, written and styled by AI.',
+          'One column. Say what it is for and get a draft to edit.',
           <DocumentIcon className={iconClass} />,
           'purple',
           () => handleInitialChoice('ai', 'standard')
@@ -236,7 +238,7 @@ const AddPaneNewPanel = ({
         tile(
           'grid',
           'Two-Column Grid',
-          'Two columns, written and styled by AI.',
+          'Two columns. Say what they are for and get a draft to edit.',
           <SquaresPlusIcon className={iconClass} />,
           'purple',
           () => handleInitialChoice('ai', 'grid')
@@ -245,7 +247,7 @@ const AddPaneNewPanel = ({
         tile(
           'creative',
           'Creative Design',
-          'A free-form section, coded by AI.',
+          'A free-form section. Describe it and get a draft to edit.',
           <PaintBrushIcon className={iconClass} />,
           'pink',
           () => handleInitialChoice('ai', 'creative')
@@ -270,7 +272,7 @@ const AddPaneNewPanel = ({
       !isTemplate &&
         tile(
           'codehook',
-          'Code Hook',
+          'Ready-made Block',
           'Content lists, videos, products and more.',
           <CodeBracketIcon className={iconClass} />,
           'cyan',
@@ -287,6 +289,7 @@ const AddPaneNewPanel = ({
         ),
       !isContextPane &&
         !isTemplate &&
+        reusablePanes(nodeId).length > 0 &&
         tile(
           'reuse',
           'Re-use Pane',
@@ -302,17 +305,18 @@ const AddPaneNewPanel = ({
         {!hasTextGeneration && (
           <div className="rounded-lg border-l-4 border-blue-400 bg-blue-50 p-3 shadow-sm">
             <p className="text-sm text-blue-800">
-              Tract Stack can design panes and write copy for you. Add a Claude
-              or AssemblyAI key under Advanced settings to turn this on. See{' '}
-              <a
-                href="https://freewebpress.org"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-bold underline"
-              >
-                https://freewebpress.org
-              </a>{' '}
-              for detailed instructions.
+              Describe a section and get a draft to edit. This needs a Claude or
+              AssemblyAI key.{' '}
+              {isMainAdmin ? (
+                <a
+                  href="/storykeep/advanced#api-section-claude"
+                  className="font-bold underline"
+                >
+                  Add a key in Advanced
+                </a>
+              ) : (
+                'Ask your main admin to add one.'
+              )}
             </p>
           </div>
         )}

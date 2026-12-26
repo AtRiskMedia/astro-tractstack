@@ -2,20 +2,11 @@ import { useState } from 'react';
 import type { BrandConfigState, TimeBlock } from '@/types/tractstack';
 import type { FormStateReturn } from '@/hooks/useFormState';
 import { TIMEZONE_OPTIONS } from '@/components/form/bookings/timezones';
+import WeeklyHours from '@/components/form/bookings/WeeklyHours';
 
 interface SchedulingSectionProps {
   formState: FormStateReturn<BrandConfigState>;
 }
-
-const DAYS = [
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-  'sunday',
-];
 
 function getUtcFromWallTime(wallTimeIso: string, timeZone: string): string {
   const [datePart, timePart] = wallTimeIso.split('T');
@@ -54,25 +45,6 @@ export default function SchedulingSection({
   const { state, updateField } = formState;
   const config = state.scheduling;
   const [newBlock, setNewBlock] = useState<TimeBlock>({ start: '', end: '' });
-
-  const updateHours = (day: string, field: keyof TimeBlock, value: string) => {
-    const updatedHours = { ...config.businessHours };
-    if (!updatedHours[day]) {
-      updatedHours[day] = { start: '09:00', end: '17:00' };
-    }
-    updatedHours[day] = { ...updatedHours[day], [field]: value };
-    updateField('scheduling', { ...config, businessHours: updatedHours });
-  };
-
-  const toggleDay = (day: string) => {
-    const updatedHours = { ...config.businessHours };
-    if (updatedHours[day]) {
-      delete updatedHours[day];
-    } else {
-      updatedHours[day] = { start: '09:00', end: '17:00' };
-    }
-    updateField('scheduling', { ...config, businessHours: updatedHours });
-  };
 
   const addUnavailableBlock = () => {
     if (!newBlock.start || !newBlock.end) return;
@@ -217,44 +189,12 @@ export default function SchedulingSection({
             Weekly Business Hours
           </h4>
           <div className="mt-6 space-y-6">
-            {DAYS.map((day) => (
-              <div
-                key={day}
-                className="flex flex-wrap items-center gap-4 md:flex-nowrap"
-              >
-                <div className="w-24 text-sm font-bold capitalize text-gray-900 md:w-32">
-                  {day}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toggleDay(day)}
-                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-cyan-700 focus:ring-offset-2 ${config.businessHours[day] ? 'bg-cyan-600' : 'bg-gray-200'}`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${config.businessHours[day] ? 'translate-x-5' : 'translate-x-0'}`}
-                  />
-                </button>
-                {config.businessHours[day] && (
-                  <div className="flex items-center space-x-3">
-                    <input
-                      type="time"
-                      value={config.businessHours[day].start}
-                      onChange={(e) =>
-                        updateHours(day, 'start', e.target.value)
-                      }
-                      className="rounded-md border-gray-300 px-2 shadow-sm focus:border-cyan-700 focus:ring-cyan-700 md:text-sm"
-                    />
-                    <span className="text-xs font-bold text-gray-400">TO</span>
-                    <input
-                      type="time"
-                      value={config.businessHours[day].end}
-                      onChange={(e) => updateHours(day, 'end', e.target.value)}
-                      className="rounded-md border-gray-300 px-2 shadow-sm focus:border-cyan-700 focus:ring-cyan-700 md:text-sm"
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
+            <WeeklyHours
+              hours={config.businessHours}
+              onChange={(businessHours) =>
+                updateField('scheduling', { ...config, businessHours })
+              }
+            />
           </div>
         </div>
 

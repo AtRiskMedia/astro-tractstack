@@ -165,7 +165,7 @@ export const AiRefineDesignStep = ({
           <p className="mt-1 text-sm text-gray-500">
             {fixing > 0
               ? `Fixing ${fixing} ${fixing === 1 ? 'thing' : 'things'} in the first draft.`
-              : 'AI is refactoring your component.'}
+              : 'This may take a few moments.'}
           </p>
         </div>
       </div>
@@ -209,7 +209,7 @@ export const AiRefineDesignStep = ({
         </div>
         <h3 className="mt-2 text-lg font-bold text-gray-900">Refine Design</h3>
         <p className="text-sm text-gray-500">
-          Modify the existing design using AI instructions.
+          Say what to change and get a new draft to review.
         </p>
       </div>
 

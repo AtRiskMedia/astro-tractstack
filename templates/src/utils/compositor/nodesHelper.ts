@@ -3,7 +3,6 @@ import {
   TemplateBeliefNode,
   TemplateBunnyNode,
   TemplateDisclosureNode,
-  TemplateEmailSignUpNode,
   TemplateH2Node,
   TemplateH3Node,
   TemplateH4Node,
@@ -15,7 +14,6 @@ import {
 } from './TemplateNodes';
 import { getCtx, NodesContext } from '@/stores/nodes';
 import { settingsPanelStore } from '@/stores/storykeep';
-import { regexpHook } from '@/constants';
 import { PatchOp } from '@/stores/nodesHistory';
 import { cloneDeep } from '@/utils/helpers';
 import { isPaneNode, isGridLayoutNode } from './typeGuards';
@@ -64,9 +62,6 @@ export const getTemplateNode = (value: ToolAddMode): TemplateNode => {
       break;
     case 'bunny':
       templateNode = cloneDeep(TemplateBunnyNode);
-      break;
-    case 'signup':
-      templateNode = cloneDeep(TemplateEmailSignUpNode);
       break;
     case 'identify':
       templateNode = cloneDeep(TemplateIdentifyAsNode);
@@ -814,9 +809,13 @@ export function addColumn(gridLayoutId: string) {
   redoLogic();
 }
 
+// Any widget's name, known or not: one that was removed is still found, so the
+// editor can say so and the author can delete it.
+const anyHook = /^([A-Za-z]+)\((.*)\)$/;
+
 export function parseCodeHook(node: BaseNode | FlatNode) {
   if ('codeHookParams' in node && Array.isArray(node.codeHookParams)) {
-    const hookMatch = node.copy?.match(regexpHook);
+    const hookMatch = node.copy?.match(anyHook);
 
     if (!hookMatch) return null;
 
@@ -834,7 +833,7 @@ export function parseCodeHook(node: BaseNode | FlatNode) {
     if (!firstChild?.value) return null;
 
     const regexpValues = /((?:[^\\|]+|\\\|?)+)/g;
-    const hookMatch = firstChild.value.match(regexpHook);
+    const hookMatch = firstChild.value.match(anyHook);
 
     if (!hookMatch) return null;
 

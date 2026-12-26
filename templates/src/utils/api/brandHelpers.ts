@@ -157,21 +157,13 @@ export function validateBrandConfig(
   // Validate required fields
   if (!editable.mainAdminFields) {
     // Site URL is not the user's to change.
-  } else if (!state.siteUrl?.trim()) {
-    errors.siteUrl = 'Site URL is required';
-  } else if (!isValidUrl(state.siteUrl)) {
+  } else if (state.siteUrl?.trim() && !isValidUrl(state.siteUrl)) {
+    // Empty is allowed: until it is set it stays a step of Your StoryKeep.
     errors.siteUrl = 'Please enter a valid URL';
   }
 
   if (!isSiteLang(state.siteLang?.trim())) {
     errors.siteLang = 'Enter a language tag such as en, fr or pt-BR';
-  }
-
-  if (!state.slogan?.trim()) {
-    errors.slogan = 'Site slogan is required';
-  }
-  if (!state.footer?.trim()) {
-    errors.footer = 'Site footer is required';
   }
 
   if (editable.mainAdminFields) {

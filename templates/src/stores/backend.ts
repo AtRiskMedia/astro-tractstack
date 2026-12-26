@@ -3,6 +3,8 @@ import { atom } from 'nanostores';
 interface TenantSetupState {
   needsSetup: boolean;
   lastChecked: number;
+  // The first-run form must ask for the code the installer printed.
+  setupCodeNeeded?: boolean;
 }
 
 // What the last health check said of each tenant. A tenant with no entry has

@@ -1,6 +1,6 @@
 {
   "name": "astro-tractstack",
-  "version": "2.17.0",
+  "version": "2.18.0",
   "description": "Astro integration for Tract Stack, the agentic web press.",
   "type": "module",
   "main": "dist/index.js",

@@ -25,7 +25,7 @@ export default function SiteConfigSection({
 
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-6">
-      <h3 className="mb-4 text-lg font-bold text-gray-900">
+      <h3 id="site" className="mb-4 text-lg font-bold text-gray-900">
         Site Configuration
       </h3>
 
@@ -36,7 +36,6 @@ export default function SiteConfigSection({
           label="Site URL"
           type="url"
           placeholder="https://example.com"
-          required={isMain}
           disabled={!isMain}
           error={errors.siteUrl}
         />
@@ -48,7 +47,6 @@ export default function SiteConfigSection({
           label="Site Slogan"
           placeholder="Your site tagline"
           maxLength={142}
-          required={true}
           error={errors.slogan}
         />
 
@@ -58,7 +56,6 @@ export default function SiteConfigSection({
           label="Footer Text"
           placeholder="© 2025 Your Company"
           maxLength={142}
-          required={true}
           error={errors.footer}
         />
 

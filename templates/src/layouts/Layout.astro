@@ -30,6 +30,7 @@ export interface Props {
   sessionId?: string;
   description?: string;
   impressions?: ImpressionNode[];
+  isDraft?: boolean;
 }
 
 const {
@@ -50,6 +51,7 @@ const {
   storyfragmentId = '',
   sessionId = '',
   impressions = [],
+  isDraft = false,
 } = Astro.props;
 
 // The Go server's address as the browser has to use it: on a multi-tenant install, a
@@ -166,6 +168,9 @@ const enableBunny = brandConfig?.HAS_BUNNY === true;
 
     <meta name="storyfragment-id" content={storyfragmentId} />
     <meta name="session-id" content={sessionId} />
+    {isDraft && <meta name="robots" content="noindex" />}
+    {/* view.js sends the sign-in with a draft's own requests. */}
+    {isDraft && <meta name="tractstack-draft" content="true" />}
 
     <meta name="title" content={defaultSocialTitle} />
     <meta

@@ -76,7 +76,7 @@ const ContentSummary = ({ fullContentMap }: ContentSummaryProps) => {
             <div className="text-2xl font-bold text-cyan-600">
               {contentStats.beliefs}
             </div>
-            <div className="text-sm text-gray-600">Beliefs</div>
+            <div className="text-sm text-gray-600">Visitor questions</div>
           </div>
         </div>
         <div className="mt-4 text-center">

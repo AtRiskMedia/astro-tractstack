@@ -115,7 +115,6 @@ export function isValidTag(tagName: string): tagName is Tag {
     'li',
     'ol',
     'ul',
-    'signup',
     'yt',
     'bunny',
     'belief',

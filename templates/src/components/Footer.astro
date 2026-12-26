@@ -155,8 +155,7 @@ const createdDate = created ? new Date(created) : new Date();
             ? `-${new Date().getFullYear()}`
             : ''
         }
-        &nbsp;|&nbsp;
-        {footer}
+        {footer && <Fragment>&nbsp;|&nbsp;{footer}</Fragment>}
       </div>
     </div>
     <div

@@ -149,7 +149,6 @@ export const toolAddModes = [
   'h3',
   'h4',
   'img',
-  'signup',
   'yt',
   'bunny',
   'belief',
@@ -161,7 +160,7 @@ export const toolAddModes = [
 ] as const;
 
 export const regexpHook =
-  /^(identifyAs|youtube|bunny|bunnyContext|toggle|resource|belief|interactiveDisclosure|signup)\((.*)\)$/;
+  /^(identifyAs|youtube|bunny|bunnyContext|toggle|resource|belief|interactiveDisclosure)\((.*)\)$/;
 
 export const toolAddModeTitles: Record<ToolAddMode, string> = {
   p: 'Paragraph',
@@ -169,7 +168,6 @@ export const toolAddModeTitles: Record<ToolAddMode, string> = {
   h3: 'Heading 3',
   h4: 'Heading 4',
   img: 'Image',
-  signup: 'Email Sign-up Widget',
   yt: 'YouTube Video',
   bunny: 'Bunny Video',
   belief: 'Belief Select',
@@ -188,7 +186,6 @@ export const toolAddModesIcons: Record<ToolAddMode, string> = {
   img: 'image.svg',
   yt: '',
   bunny: '',
-  signup: '',
   identify: '',
   toggle: '',
   belief: '',
@@ -274,18 +271,6 @@ export const widgetMeta: WidgetMeta = {
     parameters: [
       { label: 'Type', defaultValue: '?', type: 'string' },
       { label: 'Variation', defaultValue: '?', type: 'string' },
-    ],
-  },
-  signup: {
-    title: `Email Sign Up Widget`,
-    parameters: [
-      {
-        label: 'Contact Persona',
-        defaultValue: 'Major Updates Only',
-        type: 'string',
-      },
-      { label: 'Prompt Text', defaultValue: 'Keep in touch!', type: 'string' },
-      { label: 'Clarify Consent', defaultValue: 'false', type: 'boolean' },
     ],
   },
 };

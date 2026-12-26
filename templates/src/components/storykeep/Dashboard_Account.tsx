@@ -324,6 +324,8 @@ export default function StoryKeepDashboard_Account({
           ...formState,
           save: async () => {
             if (formState.isValid) setConfirmOpen(true);
+            // Nothing is sent: this marks the fields at fault.
+            else await formState.save();
           },
         }}
       />

@@ -6,7 +6,7 @@ import CodeBracketIcon from '@heroicons/react/24/outline/CodeBracketIcon';
 import { codehookMapStore, fullContentMapStore } from '@/stores/storykeep';
 import { getCtx } from '@/stores/nodes';
 import { findUniqueSlug } from '@/utils/helpers';
-import { youtubeCodeHookDefaultOptions } from '@/utils/youtubeViews';
+import { defaultBlockOptions } from '@/utils/compositor/blockPage';
 import { PaneAddMode, type TemplatePane } from '@/types/compositorTypes';
 
 interface AddPaneCodeHookPanelProps {
@@ -74,7 +74,7 @@ const AddPaneCodeHookPanel = ({
     if (!isHookAvailable(selected)) return;
 
     const ctx = getCtx();
-    const youtubeOptions = youtubeCodeHookDefaultOptions(selected);
+    const options = defaultBlockOptions(selected);
     const template: TemplatePane = {
       id: ulid(),
       nodeType: 'Pane',
@@ -87,21 +87,7 @@ const AddPaneCodeHookPanel = ({
       parentId: '',
       codeHookTarget: selected,
       isContextPane: isContextPane,
-      ...(selected === 'shopify-product-grid' || selected === 'service-list'
-        ? {
-            codeHookPayload: {
-              options: JSON.stringify({
-                category: 'product|service',
-                group: '',
-                title: '',
-                bgColor: '#f9f9f9',
-              }),
-            },
-          }
-        : {}),
-      ...(youtubeOptions !== null
-        ? { codeHookPayload: { options: youtubeOptions } }
-        : {}),
+      ...(options !== null && { codeHookPayload: { options } }),
     };
     const targetId =
       isStoryFragment || isContextPane
@@ -135,7 +121,7 @@ const AddPaneCodeHookPanel = ({
           ← All options
         </button>
         <div className="ml-4 flex-none rounded px-2 py-2.5 font-action text-sm font-bold text-cyan-700 shadow-sm">
-          + Add Code Hook
+          + Add a Ready-made Block
         </div>
       </div>
 
@@ -145,7 +131,7 @@ const AddPaneCodeHookPanel = ({
           autoComplete="off"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search for a code hook..."
+          placeholder="Search the blocks..."
           className="w-full max-w-xl rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-cyan-500 focus:ring-cyan-500"
         />
 
@@ -204,7 +190,7 @@ const AddPaneCodeHookPanel = ({
                 Selected: <span className="font-bold">{selected}</span>
               </>
             ) : (
-              'Choose a code hook.'
+              'Choose a block.'
             )}
           </p>
           <button
@@ -212,7 +198,7 @@ const AddPaneCodeHookPanel = ({
             disabled={!selected}
             className="rounded bg-cyan-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Use Selected Hook
+            Use This Block
           </button>
         </div>
       </div>

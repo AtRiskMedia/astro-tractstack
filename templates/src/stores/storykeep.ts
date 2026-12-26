@@ -29,6 +29,13 @@ export const preferredThemeStore = atom<Theme>('light');
 // Designs and copy can be written: the site has a Claude or an AssemblyAI key
 // (HAS_LLM). Transcription asks HAS_AAI instead.
 export const hasTextGenerationStore = atom<boolean>(false);
+// The person editing is the site's main admin, the one who can add keys.
+export const isMainAdminStore = atom<boolean>(false);
+// One line for the author under the editor's tools, until it is dismissed.
+export const editorNoticeStore = atom<string>('');
+// Whether the page in the editor is published. Not part of its nodes: undo must not
+// change what this says. Set when the editor opens a page, and by Publish and Unpublish.
+export const pagePublishedStore = atom<boolean>(true);
 export const codehookMapStore = atom<string[]>([]);
 
 // The id of the page to make the home page at the next save (it follows a rename).
@@ -44,7 +51,6 @@ export type ToolAddMode =
   | 'h3'
   | 'h4'
   | 'img'
-  | 'signup'
   | 'yt'
   | 'bunny'
   | 'belief'

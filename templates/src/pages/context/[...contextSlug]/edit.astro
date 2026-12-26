@@ -2,7 +2,7 @@
 import { ulid } from 'ulid';
 import Layout from '@/layouts/Layout.astro';
 import Header from '@/components/Header.astro';
-import { getFullContentMap } from '@/stores/analytics';
+import { getStoryKeepContentMap } from '@/stores/analytics';
 import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { joinUrlPaths } from '@/utils/helpers';
 import { handleFailedResponse } from '@/utils/backend';
@@ -35,7 +35,7 @@ if (authCheck) {
 }
 // Signed in (checked above): a save that finds the session expired asks this
 // account, and only this one, to sign in again.
-const username = getCurrentUser(Astro)!.username;
+const { username, isMain } = getCurrentUser(Astro)!;
 
 const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
@@ -119,7 +119,7 @@ const pubDatetime = contextPane?.created
   : undefined;
 const modDatetime = contextPane?.changed ? new Date(contextPane.changed) : null;
 
-const fullContentMap = await getFullContentMap(tenantId);
+const fullContentMap = await getStoryKeepContentMap(Astro, tenantId);
 
 // The context page's own social image (since 2.17.0), from the content map.
 // Until then this read a field of the pane that nothing wrote or stored.
@@ -195,6 +195,7 @@ for (const [key, value] of Astro.url.searchParams) {
             fullCanonicalURL={canonicalURL}
             urlParams={urlParams}
             availableCodeHooks={availableCodeHooks}
+            isMain={isMain}
             client:only="react"
           />
         </div>

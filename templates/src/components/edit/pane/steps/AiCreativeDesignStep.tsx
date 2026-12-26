@@ -180,11 +180,11 @@ export const AiCreativeDesignStep = ({
       >
         <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-cyan-600"></div>
         <div className="text-center">
-          <p className="font-bold text-gray-900">Generating Design...</p>
+          <p className="font-bold text-gray-900">Writing your draft...</p>
           <p className="mt-1 text-sm text-gray-500">
             {fixing > 0
               ? `Fixing ${fixing} ${fixing === 1 ? 'thing' : 'things'} in the first draft.`
-              : 'This may take a few moments while AI codes your layout.'}
+              : 'This may take a few moments.'}
           </p>
         </div>
       </div>
@@ -227,8 +227,7 @@ export const AiCreativeDesignStep = ({
           Creative Design
         </h3>
         <p className="text-sm text-gray-500">
-          Describe what you want, and AI will code a unique HTML structure for
-          you.
+          Describe the section you want and get a draft to edit.
         </p>
       </div>
 

@@ -385,7 +385,7 @@ const MagicPathBuilder = ({
                 onChange={(e) => handleBeliefChange(key, e.target.value)}
                 className="w-full rounded-md border px-3 py-2"
               >
-                <option value="">Select a belief</option>
+                <option value="">Select a question</option>
                 {availableBeliefs.map((belief) => (
                   <option key={belief.slug} value={belief.slug}>
                     {belief.title}
@@ -471,7 +471,7 @@ const MagicPathBuilder = ({
       {isShowCondition && (
         <div className="mb-4 rounded-lg border bg-white p-4">
           <div className="mb-2 flex items-center">
-            <h4 className="text-base font-bold">Linked Beliefs</h4>
+            <h4 className="text-base font-bold">Linked questions</h4>
             <span className="ml-2 flex items-center rounded bg-gray-100 px-2 py-1 text-xs text-gray-500">
               <LinkIcon className="mr-1 h-3 w-3" />
               Unset together
@@ -489,7 +489,7 @@ const MagicPathBuilder = ({
               onChange={(e) => setSelectedLinkedBelief(e.target.value)}
               className="flex-1 rounded-md border px-3 py-2"
             >
-              <option value="">Select a belief to link</option>
+              <option value="">Select a question to link</option>
               {availableLinkedBeliefs.map((belief) => (
                 <option key={belief.slug} value={belief.slug}>
                   {belief.title}

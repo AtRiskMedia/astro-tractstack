@@ -478,7 +478,7 @@ describe('the domain named when the site was ordered', () => {
     'hasPanes',
     'hasAnyMenu',
     'hasMenu',
-    'hasSeo',
+    'description',
     'hasLogo',
     'hasWordmark',
   ].map((key) => ({ key }));
@@ -521,7 +521,7 @@ describe('the domain named when the site was ordered', () => {
     });
   });
 
-  it('has its place after the home page is described, before the logo', () => {
+  it('has its place after the home page is described', () => {
     const steps = withWantedStep(fixed, { key: 'wantedDomain' });
     expect(steps).toHaveLength(8);
     expect(steps.map((s) => s.key)).toEqual([
@@ -529,7 +529,7 @@ describe('the domain named when the site was ordered', () => {
       'hasPanes',
       'hasAnyMenu',
       'hasMenu',
-      'hasSeo',
+      'description',
       'wantedDomain',
       'hasLogo',
       'hasWordmark',

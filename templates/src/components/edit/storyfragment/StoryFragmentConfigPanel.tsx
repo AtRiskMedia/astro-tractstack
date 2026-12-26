@@ -10,6 +10,7 @@ import {
 } from '@/stores/storykeep';
 import { getCtx } from '@/stores/nodes';
 import ColorPickerCombo from '@/components/fields/ColorPickerCombo';
+import PublishedButton from './PublishedButton';
 import StoryFragmentSlugPanel from './StoryFragmentPanel_slug';
 import StoryFragmentMenuPanel from './StoryFragmentPanel_menu';
 import StoryFragmentOpenGraphPanel from './StoryFragmentPanel_og';
@@ -277,6 +278,17 @@ const StoryFragmentConfigPanel = ({
                 <span>Striping</span>
               )}
             </button>
+          )}
+
+          {!isSandboxMode && !isTemplate && (
+            <PublishedButton
+              nodeId={nodeId}
+              slug={storyfragmentNode.slug}
+              isHome={
+                storyfragmentNode.slug ===
+                (brandConfigStore.get()?.HOME_SLUG || 'hello')
+              }
+            />
           )}
 
           {brandColors && (

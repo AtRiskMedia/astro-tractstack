@@ -33,7 +33,6 @@ const allowInsert = (
           case 'belief':
           case 'toggle':
           case 'identify':
-          case 'signup':
           case 'img':
             //if (tagName === `ul` || tagNameAdjacent === `ul`) return false;
             return true;
@@ -74,7 +73,6 @@ const allowInsert = (
         case 'interactiveDisclosure':
         case 'toggle':
         case 'identify':
-        case 'signup':
           return false;
         case 'img':
           if (node.tagNameCustom === `img` && tagNameAdjacent !== `ul`)

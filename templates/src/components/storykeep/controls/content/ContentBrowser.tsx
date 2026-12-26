@@ -298,9 +298,14 @@ const ContentBrowser = ({
                       alt={page.title}
                       className="absolute inset-0 h-full w-full rounded-md object-cover"
                     />
-                    {page.slug === homeSlug && (
+                    {page.slug === homeSlug && page.isPublished !== false && (
                       <span className="absolute bottom-1 right-1 inline-flex w-fit items-center rounded-md bg-gray-100 px-2.5 py-0.5 text-xs font-bold text-black">
                         Home
+                      </span>
+                    )}
+                    {page.isPublished === false && (
+                      <span className="absolute bottom-1 right-1 inline-flex w-fit items-center rounded-md bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                        {page.slug === homeSlug ? 'Home (draft)' : 'Draft'}
                       </span>
                     )}
                   </div>

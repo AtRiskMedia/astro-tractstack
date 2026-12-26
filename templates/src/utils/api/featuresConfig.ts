@@ -1,4 +1,5 @@
 import { TractStackAPI } from '../api';
+import type { TimeBlock } from '@/types/tractstack';
 
 // Something the owner connects.
 export type ModuleId =
@@ -14,8 +15,8 @@ export type ModuleId =
 export type FeatureId = 'store' | 'bookings' | 'video' | 'youtube';
 
 // Something the owner sets for a feature to work, besides its modules: Bookings needs
-// the booking time zone.
-export type SettingId = 'timezone';
+// the booking time zone, and opening hours for there to be a time to book.
+export type SettingId = 'timezone' | 'openingHours';
 
 export interface FeatureStatus {
   id: FeatureId;
@@ -28,6 +29,14 @@ export interface FeatureStatus {
   missing: ModuleId[];
   // The settings that are not set.
   missingSettings: SettingId[];
+  // The settings without which it is on but of no use (Bookings: opening hours).
+  unusableWithout: SettingId[];
+}
+
+// What Bookings needs besides its modules, asked for when it is switched on.
+export interface BookingSchedule {
+  timezone?: string;
+  businessHours?: Record<string, TimeBlock>;
 }
 
 export interface FeaturesState {
@@ -49,19 +58,20 @@ export async function getFeatures(tenantId: string): Promise<FeaturesState> {
 
 /**
  * Store one feature's Enable switch; returns the state that is now stored. Switching
- * Bookings on with no stored time zone needs timezone, which is stored with it.
+ * Bookings on needs a time zone and an open day: what is not stored yet is sent
+ * in schedule and stored with it.
  */
 export async function setFeatureEnabled(
   tenantId: string,
   feature: FeatureId,
   enabled: boolean,
-  timezone?: string
+  schedule: BookingSchedule = {}
 ): Promise<FeaturesState> {
   const api = new TractStackAPI(tenantId);
   const response = await api.put<FeaturesState>('/api/v1/config/features', {
     feature,
     enabled,
-    ...(timezone ? { timezone } : {}),
+    ...schedule,
   });
   if (!response.success || !response.data) {
     throw new Error(response.error || 'Failed to save the feature switch');

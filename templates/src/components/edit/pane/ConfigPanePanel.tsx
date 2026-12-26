@@ -6,6 +6,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { useStore } from '@nanostores/react';
+import EyeIcon from '@heroicons/react/24/outline/EyeIcon';
 import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import PaintBrushIcon from '@heroicons/react/24/outline/PaintBrushIcon';
@@ -321,7 +322,7 @@ const ConfigPanePanel = ({
                     onClick={handleCodeHookConfig}
                     className={buttonClass}
                   >
-                    Configure Code Hook
+                    Set up this block
                   </button>
                 )}
                 {!isCodeHook && !isHtmlAstPane && (
@@ -340,15 +341,17 @@ const ConfigPanePanel = ({
               >
                 {hasBeliefPayload(paneNode) ? (
                   <>
-                    <CheckIcon className="inline h-4 w-4" />
+                    <EyeIcon className="inline h-4 w-4" />
                     {` `}
-                    <span className="font-bold">Has Magic Path</span>
+                    <span className="font-bold">
+                      Only some visitors see this
+                    </span>
                   </>
                 ) : (
                   <>
-                    <XMarkIcon className="inline h-4 w-4" />
+                    <EyeIcon className="inline h-4 w-4" />
                     {` `}
-                    <span>No Magic Path</span>
+                    <span>Everyone sees this</span>
                   </>
                 )}
               </button>

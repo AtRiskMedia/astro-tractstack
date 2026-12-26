@@ -1,7 +1,9 @@
+import { withResourceType } from '@/utils/resourceTypes';
+import { useTabFromUrl } from '@/hooks/useTabFromUrl';
+import PreparingFeature from './PreparingFeature';
 import { useEffect, useState } from 'react';
 import { useStore } from '@nanostores/react';
 import { bookingsActiveTabStore } from '@/stores/storykeep';
-import { PRODUCT_SERVICE_BOUND_FIELD } from '@/stores/commerce';
 import ResourceForm from './controls/content/ResourceForm';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
 import {
@@ -46,6 +48,10 @@ export default function StoryKeepDashboard_Bookings({
   isAdmin,
 }: DashboardBookingsProps) {
   const activeTab = useStore(bookingsActiveTabStore);
+  useTabFromUrl(
+    bookingsActiveTabStore,
+    tabs.map((tab) => tab.id)
+  );
 
   const [machineState, setMachineState] = useState<MachineState>('INIT');
   // The brand config as last saved here: Schedule saves the whole of it, so it
@@ -55,6 +61,7 @@ export default function StoryKeepDashboard_Bookings({
   const [internalBrandConfig, setInternalBrandConfig] =
     useState<BrandConfigState | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
 
   const [resources, setResources] = useState<ResourceNode[]>(existingResources);
   // The service form: a service being edited, or null for a new one.
@@ -119,40 +126,17 @@ export default function StoryKeepDashboard_Bookings({
     }
   };
 
-  const handleConfigContinue = async () => {
+  const prepareFeature = async () => {
     if (!internalBrandConfig) return;
     setIsSaving(true);
+    setConfigError(null);
     setMachineState('UPDATE');
 
     try {
-      const updatedKnownResources = { ...internalBrandConfig.knownResources };
-
-      updatedKnownResources['service'] = {
-        gid: { type: 'string', optional: true },
-        group: { type: 'string', optional: true },
-        allowRemote: {
-          type: 'boolean',
-          optional: false,
-          defaultValue: false,
-        },
-        remoteOnly: { type: 'boolean', optional: false, defaultValue: false },
-        bookingLengthMinutes: {
-          type: 'number',
-          optional: false,
-          minNumber: 15,
-          maxNumber: 120,
-          defaultValue: 15,
-        },
-      };
-      // A product set up in the Shopify area before there were services can
-      // now be bound to one.
-      if (updatedKnownResources['product']) {
-        updatedKnownResources['product'] = {
-          ...updatedKnownResources['product'],
-          serviceBound: PRODUCT_SERVICE_BOUND_FIELD,
-        };
-      }
-
+      const updatedKnownResources = withResourceType(
+        internalBrandConfig.knownResources,
+        'service'
+      );
       const freshConfig = await saveBrandConfigWithStateUpdate(
         window.TRACTSTACK_CONFIG?.tenantId || 'default',
         { ...internalBrandConfig, knownResources: updatedKnownResources }
@@ -166,6 +150,9 @@ export default function StoryKeepDashboard_Bookings({
       setMachineState('READY');
     } catch (error) {
       console.error('Failed to configure booking resources:', error);
+      setConfigError(
+        error instanceof Error ? error.message : 'the save failed'
+      );
       setMachineState('CONFIG');
     } finally {
       setIsSaving(false);
@@ -176,45 +163,11 @@ export default function StoryKeepDashboard_Bookings({
 
   if (machineState === 'CONFIG' || machineState === 'UPDATE') {
     return (
-      <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="mb-6 border-b border-gray-100 pb-4">
-          <h2 className="text-xl font-bold text-gray-900">Bookings Setup</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Configure how bookings work with StoryKeep content.
-          </p>
-        </div>
-
-        <div className="space-y-6">
-          <div className="rounded-md bg-blue-50 p-4">
-            <div className="flex">
-              <div className="flex-shrink-0">
-                <span className="text-blue-400">ℹ️</span>
-              </div>
-              <div className="ml-3">
-                <h3 className="text-sm font-bold text-blue-800">
-                  Resource Configuration
-                </h3>
-                <div className="mt-2 text-sm text-blue-700">
-                  <p>
-                    We need to create a 'service' resource type for bookings and
-                    appointments.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-4">
-            <button
-              onClick={handleConfigContinue}
-              disabled={isSaving}
-              className="inline-flex items-center rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 disabled:opacity-50"
-            >
-              {isSaving ? 'Configuring...' : 'Continue'}
-            </button>
-          </div>
-        </div>
-      </div>
+      <PreparingFeature
+        prepare={prepareFeature}
+        error={configError}
+        busy={isSaving}
+      />
     );
   }
 

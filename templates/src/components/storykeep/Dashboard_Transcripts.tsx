@@ -1,3 +1,6 @@
+import { withResourceType } from '@/utils/resourceTypes';
+import { useTabFromUrl } from '@/hooks/useTabFromUrl';
+import PreparingFeature from './PreparingFeature';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useStore } from '@nanostores/react';
 import {
@@ -34,7 +37,6 @@ import { convertToLocalState } from '@/utils/api/brandHelpers';
 import {
   BUNNY_PIPELINE_IN_PROGRESS,
   BUNNY_VIDEO_CATEGORY,
-  BUNNY_VIDEO_SCHEMA,
 } from '@/constants/bunnyVideo';
 import type {
   BrandConfig,
@@ -82,6 +84,12 @@ export default function StoryKeepDashboard_Transcripts({
   username,
 }: DashboardTranscriptsProps) {
   const activeTab = useStore(transcriptsActiveTabStore);
+  useTabFromUrl(transcriptsActiveTabStore, [
+    'imported',
+    'library',
+    'upload',
+    'recipes',
+  ]);
   // Once the Page recipes tab has been opened it stays mounted (hidden on the
   // other tabs), so a recipe being edited survives a tab switch.
   const [recipesOpened, setRecipesOpened] = useState(false);
@@ -668,15 +676,17 @@ export default function StoryKeepDashboard_Transcripts({
     setShowResourceModal(true);
   };
 
-  const handleConfigContinue = async () => {
+  const prepareFeature = async () => {
     if (!internalBrandConfig) return;
     setIsSaving(true);
     setConfigError(null);
     setMachineState('UPDATE');
 
     try {
-      const updatedKnownResources = { ...internalBrandConfig.knownResources };
-      updatedKnownResources[BUNNY_VIDEO_CATEGORY] = { ...BUNNY_VIDEO_SCHEMA };
+      const updatedKnownResources = withResourceType(
+        internalBrandConfig.knownResources,
+        BUNNY_VIDEO_CATEGORY
+      );
 
       const updatedState = {
         ...internalBrandConfig,
@@ -707,52 +717,11 @@ export default function StoryKeepDashboard_Transcripts({
 
   if (machineState === 'CONFIG' || machineState === 'UPDATE') {
     return (
-      <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="mb-6 border-b border-gray-100 pb-4">
-          <h2 className="text-xl font-bold text-gray-900">Transcripts Setup</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Configure how your Bunny Stream videos are kept in StoryKeep.
-          </p>
-        </div>
-
-        <div className="space-y-6">
-          <div className="rounded-md bg-blue-50 p-4">
-            <div className="flex">
-              <div className="flex-shrink-0">
-                <span className="text-blue-400">ℹ️</span>
-              </div>
-              <div className="ml-3">
-                <h3 className="text-sm font-bold text-blue-800">
-                  Resource Configuration
-                </h3>
-                <div className="mt-2 text-sm text-blue-700">
-                  <p>
-                    We need to create a content definition for your videos. This
-                    adds a '{BUNNY_VIDEO_CATEGORY}' resource type; each imported
-                    video becomes one resource of that type.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {configError && (
-            <div className="rounded-md bg-red-50 p-4 text-sm text-red-700">
-              {configError}
-            </div>
-          )}
-
-          <div className="pt-4">
-            <button
-              onClick={handleConfigContinue}
-              disabled={isSaving}
-              className="inline-flex items-center rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 disabled:opacity-50"
-            >
-              {isSaving ? 'Configuring...' : 'Continue'}
-            </button>
-          </div>
-        </div>
-      </div>
+      <PreparingFeature
+        prepare={prepareFeature}
+        error={configError}
+        busy={isSaving}
+      />
     );
   }
 

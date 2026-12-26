@@ -4,7 +4,7 @@ import StoryKeepBackdrop from '@/components/storykeep/StoryKeepBackdrop.astro';
 import StoryKeepDashboard from '@/components/storykeep/Dashboard';
 import StoryKeepDashboard_Content from '@/components/storykeep/Dashboard_Content';
 import { requireAdminOrEditor, isAuthenticated, isAdmin } from '@/utils/auth';
-import { getFullContentMap } from '@/stores/analytics';
+import { getStoryKeepContentMap } from '@/stores/analytics';
 import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { preHealthCheck } from '@/utils/backend';
 import type { FullContentMapItem } from '@/types/compositorTypes';
@@ -40,7 +40,7 @@ const homeSlug = brandConfig.HOME_SLUG || 'hello';
 let fullContentMap: FullContentMapItem[];
 
 try {
-  fullContentMap = await getFullContentMap(tenantId);
+  fullContentMap = await getStoryKeepContentMap(Astro, tenantId);
 } catch (error) {
   return Astro.redirect(
     `/maint?from=${encodeURIComponent(Astro.url.pathname)}`

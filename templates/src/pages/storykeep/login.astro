@@ -19,6 +19,8 @@ const redirectPath = safeLocalPath(
   '/storykeep'
 );
 const forceLogin = url.searchParams.get('force') === 'true';
+// The first sign-in after setup names the account it made.
+const username = url.searchParams.get('username') || '';
 const resetSuccess = url.searchParams.get('reset') === '1';
 
 if (isAuthenticated(Astro) && !forceLogin) {
@@ -178,6 +180,7 @@ const customStylesUrl =
                   name="username"
                   type="text"
                   autocomplete="username"
+                  value={username}
                   required
                   class="block w-full rounded-md border-0 px-3 py-1.5 text-mydarkgrey shadow-sm ring-1 ring-inset ring-mylightgrey placeholder:text-mylightgrey focus:ring-2 focus:ring-inset focus:ring-myorange md:text-sm md:leading-6"
                 />

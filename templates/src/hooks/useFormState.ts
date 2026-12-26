@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 
 // Form validation error types
@@ -43,9 +43,26 @@ export interface FormStateReturn<T> {
   resetToState: (newState: T) => void;
   isDirty: boolean;
   isValid: boolean;
+  // The errors to show: of a field that was changed and then left, or of every
+  // field once a save was tried. isValid is about all of them, shown or not.
   errors: FieldErrors;
   saveState: SaveState;
   errorMessage: string | null;
+}
+
+/**
+ * The errors of the fields a person has changed and left. An error of part of a
+ * field ("menuLinks.0.actionLisp") goes with the field.
+ */
+export function errorsToShow(
+  errors: FieldErrors,
+  fields: ReadonlySet<string>
+): FieldErrors {
+  return Object.fromEntries(
+    Object.entries(errors).filter(
+      ([key]) => fields.has(key) || fields.has(key.split('.')[0])
+    )
+  );
 }
 
 /**
@@ -75,9 +92,36 @@ export function useFormState<T>(
   const isSaving = useRef(false);
 
   // Validation errors
-  const errors = useMemo(() => {
+  const allErrors = useMemo(() => {
     return validator ? validator(state) : {};
   }, [state, validator]);
+
+  // Which errors to show. A field changed since the last focus change waits in
+  // changedFields; leaving it (or any field) moves it to shownFields.
+  const changedFields = useRef(new Set<string>());
+  const [shownFields, setShownFields] = useState<ReadonlySet<string>>(
+    new Set()
+  );
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    const onLeave = () => {
+      if (changedFields.current.size === 0) return;
+      const left = changedFields.current;
+      changedFields.current = new Set();
+      setShownFields((shown) => new Set([...shown, ...left]));
+    };
+    document.addEventListener('focusout', onLeave);
+    return () => document.removeEventListener('focusout', onLeave);
+  }, []);
+  const hideErrors = useCallback(() => {
+    changedFields.current = new Set();
+    setShownFields(new Set());
+    setShowAll(false);
+  }, []);
+  const errors = useMemo(
+    () => (showAll ? allErrors : errorsToShow(allErrors, shownFields)),
+    [allErrors, shownFields, showAll]
+  );
 
   // Computed properties
   const isDirty = useMemo(() => {
@@ -85,8 +129,8 @@ export function useFormState<T>(
   }, [state, originalState]);
 
   const isValid = useMemo(() => {
-    return Object.keys(errors).length === 0;
-  }, [errors]);
+    return Object.keys(allErrors).length === 0;
+  }, [allErrors]);
 
   // Ask before the page is left with unsaved changes. The refs are read when
   // the user leaves. While a save runs, and while its success message shows
@@ -113,6 +157,7 @@ export function useFormState<T>(
         setSaveState('idle');
         setErrorMessage(null);
       }
+      changedFields.current.add(String(field));
 
       setState((currentState) => {
         const newState = {
@@ -134,7 +179,17 @@ export function useFormState<T>(
   // Enhanced save function with state management
   const save = useCallback(async () => {
     // Prevent double-saves
-    if (!isValid || isSaving.current || saveState === 'saving') {
+    if (isSaving.current || saveState === 'saving') {
+      return;
+    }
+    // Nothing is sent: every field at fault is marked, and the first shown.
+    if (!isValid) {
+      setShowAll(true);
+      setTimeout(() => {
+        document
+          .querySelector('[aria-invalid="true"]')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 0);
       return;
     }
 
@@ -175,14 +230,19 @@ export function useFormState<T>(
     setState(originalState);
     setSaveState('idle');
     setErrorMessage(null);
-  }, [originalState]);
+    hideErrors();
+  }, [originalState, hideErrors]);
 
-  const resetToState = useCallback((newState: T) => {
-    setOriginalState(newState);
-    setState(newState);
-    setSaveState('idle');
-    setErrorMessage(null);
-  }, []);
+  const resetToState = useCallback(
+    (newState: T) => {
+      setOriginalState(newState);
+      setState(newState);
+      setSaveState('idle');
+      setErrorMessage(null);
+      hideErrors();
+    },
+    [hideErrors]
+  );
 
   return {
     state,

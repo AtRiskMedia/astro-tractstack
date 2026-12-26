@@ -232,7 +232,7 @@ export const CopyInputStep = ({
     return (
       <div className="mt-4 space-y-4 rounded-md border border-gray-200 bg-white p-4">
         <p className="mb-3 text-xs text-gray-600">
-          Edit the raw prompts sent to the AI. Variables like{' '}
+          Edit the instructions a draft is written from. Variables like{' '}
           <code className="bg-gray-100 px-1 font-mono font-bold">
             {`{{TOPIC}}`}
           </code>{' '}
@@ -349,7 +349,7 @@ export const CopyInputStep = ({
         {showStyleToggle && (
           <div className="flex items-center">
             <BooleanToggle
-              label="Style with AI"
+              label="Draft the styling"
               value={isAiStyling}
               onChange={onIsAiStylingChange}
               size="sm"

@@ -355,7 +355,7 @@ export function promoteSummary(state: DomainsState, name: string): string[] {
   return lines;
 }
 
-// The domain named when the site was ordered, as one step of Setup Progress: its
+// The domain named when the site was ordered, as one step of Your StoryKeep: its
 // sentence, its button, and where the button leads. null when there is none to offer.
 export interface WantedStep {
   message: string;
@@ -381,9 +381,8 @@ export function wantedStep(state: DomainsState | null): WantedStep | null {
   };
 }
 
-// Setup Progress's steps with the wanted domain's step put in its place: after the
-// home page is described, and before the branding steps. With no step to add, the
-// list is the one given.
+// Your StoryKeep's steps with the wanted domain's step put in its place: after the
+// home page is described. With no step to add, the list is the one given.
 export function withWantedStep<T extends { key: string }>(
   steps: T[],
   step: T | null
@@ -391,7 +390,7 @@ export function withWantedStep<T extends { key: string }>(
   if (!step) {
     return steps;
   }
-  const at = steps.findIndex((s) => s.key === 'hasSeo');
+  const at = steps.findIndex((s) => s.key === 'description');
   if (at < 0) {
     return [...steps, step];
   }

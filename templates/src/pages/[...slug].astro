@@ -1,7 +1,7 @@
 ---
 import Layout from '@/layouts/Layout.astro';
 import { getBrandConfig } from '@/utils/api/brandConfig';
-import { getFullContentMap } from '@/stores/analytics';
+import { getFullContentMap, getStoryKeepContentMap } from '@/stores/analytics';
 import { getOrSetSessionId } from '@/lib/session';
 import {
   getStoryData,
@@ -10,6 +10,8 @@ import {
 } from '@/lib/storyData';
 import { fetchCodeHookBladesForPanes } from '@/lib/codeHookHelper';
 import { preHealthCheck } from '@/utils/backend';
+import { isAuthenticated } from '@/utils/auth';
+import { beingSetUpPage } from '@/lib/beingSetUp';
 
 const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
@@ -45,6 +47,10 @@ try {
       const movedTo = await getRedirectSlug(lookup, tenantId);
       if (movedTo) return Astro.redirect(`/${movedTo}`, 301);
     }
+    // The home page is a draft until its author publishes it.
+    if (error.status === 404 && !lookup) {
+      return beingSetUpPage(await getBrandConfig(tenantId));
+    }
     return error;
   }
   console.error('Error fetching storyfragment:', error);
@@ -58,9 +64,14 @@ const storyfragmentTitle = storyData.title || 'Untitled Story';
 const paneIds = storyData.paneIds || [];
 const codeHookTargets = storyData.codeHookTargets || {};
 
-if (paneIds.length === 0) {
-  console.log(`Empty Story Fragment. Redirecting to /storykeep`);
-  return Astro.redirect('/storykeep');
+// A site still being set up, or a page with no sections: the people who can fill it
+// go to StoryKeep. A visitor is told the site is on its way, or finds no such page.
+const brandConfig = await getBrandConfig(tenantId);
+if (!brandConfig.SITE_INIT || paneIds.length === 0) {
+  if (isAuthenticated(Astro)) return Astro.redirect('/storykeep');
+  return !brandConfig.SITE_INIT || storyData.isHome
+    ? beingSetUpPage(brandConfig)
+    : new Response(null, { status: 404, statusText: 'Not Found' });
 }
 
 if (!storyData.fragments) {
@@ -69,16 +80,15 @@ if (!storyData.fragments) {
   );
 }
 
-const fullContentMap = await getFullContentMap(tenantId);
+// A draft is given only to someone signed in to StoryKeep, and is not in the list that
+// visitors have.
+const isDraft = storyData.isPublished === false;
+const fullContentMap = isDraft
+  ? await getStoryKeepContentMap(Astro, tenantId)
+  : await getFullContentMap(tenantId);
 const description = fullContentMap.find(
   (item) => item.id === storyfragmentId
 )?.description;
-const brandConfig = await getBrandConfig(tenantId);
-
-if (!brandConfig.SITE_INIT) {
-  return Astro.redirect('/storykeep');
-}
-
 const codeHookHtml = await fetchCodeHookBladesForPanes({
   paneIds,
   codeHookTargets,
@@ -113,7 +123,24 @@ paneIds.forEach((paneId: string) => {
   sessionId={sessionId}
   impressions={storyData.impressions || []}
   storyfragmentId={storyfragmentId}
+  isDraft={isDraft}
 >
+  {
+    isDraft && (
+      <div
+        role="status"
+        style="background:#1f2937;color:#ffffff;padding:10px 16px;text-align:center;font-size:15px"
+      >
+        Draft: only you can see this, and anyone else signed in to StoryKeep.{' '}
+        <a
+          href={`/${storyData.slug}/edit`}
+          style="font-weight:700;text-decoration:underline"
+        >
+          Edit
+        </a>
+      </div>
+    )
+  }
   <main id="main-content" class="w-full">
     <div class="panes-container">
       {

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { getFullBrandConfig } from '@/utils/api/brandConfig';
 import { classNames } from '@/utils/helpers';
-import Wizard from './widgets/Wizard';
+import { onBrandChange } from '@/stores/navigation';
+import YourStoryKeep from './widgets/YourStoryKeep';
 import type { FullContentMapItem, BrandConfig } from '@/types/tractstack';
 
 interface Tab {
@@ -154,6 +155,17 @@ export default function StoryKeepDashboard({
     }
   }, [brandConfig, internalBrandConfig, loading, onBrandConfigUpdate]);
 
+  // A feature switched on or off below adds or removes its tab at once.
+  useEffect(
+    () =>
+      onBrandChange(() => {
+        getFullBrandConfig(window.TRACTSTACK_CONFIG?.tenantId || 'default')
+          .then(setInternalBrandConfig)
+          .catch(console.error);
+      }),
+    []
+  );
+
   if (!isClient) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -164,38 +176,8 @@ export default function StoryKeepDashboard({
 
   return (
     <div className="mb-12 w-full md:mb-16">
-      {isCurrentlyInitializing ? (
-        <div className="mb-8 rounded-md border border-dashed border-orange-200 bg-orange-50 p-6">
-          <div className="flex">
-            <div className="flex-shrink-0">
-              <span className="text-2xl">⭐</span>
-            </div>
-            <div className="ml-3">
-              <h3 className="text-lg font-bold text-black">
-                Welcome to your StoryKeep
-              </h3>
-              <div className="mt-2 text-sm text-mydarkgrey">
-                <p>
-                  Complete your site's branding configuration to get started.
-                  (And update as often as you like!)
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        // Only render Wizard if we have brandConfig loaded
-        currentBrandConfig && (
-          <Wizard
-            fullContentMap={fullContentMap}
-            homeSlug={homeSlug}
-            brandConfig={currentBrandConfig}
-          />
-        )
-      )}
-
       {/* Tab Navigation */}
-      <div className="border-b border-gray-200">
+      <div className="mb-6 border-b border-gray-200">
         <nav className="-mb-px flex flex-wrap gap-x-8" aria-label="Tabs">
           {tabs.map((tab) => (
             <a
@@ -216,6 +198,37 @@ export default function StoryKeepDashboard({
           ))}
         </nav>
       </div>
+
+      {isCurrentlyInitializing ? (
+        <div className="mb-8 rounded-md border border-dashed border-orange-200 bg-orange-50 p-6">
+          <div className="flex">
+            <div className="flex-shrink-0">
+              <span className="text-2xl">⭐</span>
+            </div>
+            <div className="ml-3">
+              <h3 className="text-lg font-bold text-black">
+                Welcome to your StoryKeep
+              </h3>
+              <div className="mt-2 text-sm text-mydarkgrey">
+                <p>
+                  Complete your site's branding configuration to get started.
+                  (And update as often as you like!)
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        currentBrandConfig && (
+          <YourStoryKeep
+            fullContentMap={fullContentMap}
+            homeSlug={homeSlug}
+            brandConfig={currentBrandConfig}
+            role={role}
+            open={activeTab === 'analytics'}
+          />
+        )
+      )}
     </div>
   );
 }

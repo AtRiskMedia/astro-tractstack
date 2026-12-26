@@ -30,7 +30,7 @@ const CodeHookContainer = ({
   <div className="my-4 w-full bg-gray-50 p-6">
     <div className="mb-4 rounded-lg border-2 border-dashed border-gray-300 bg-slate-50 p-6">
       <h3 className="text-lg text-gray-700">
-        Code Hook:{' '}
+        Ready-made block:{' '}
         <span className="font-action font-bold">
           {payload.target || 'CodeHook not found!'}
         </span>

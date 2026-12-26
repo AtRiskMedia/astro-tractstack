@@ -5,7 +5,6 @@ import { Belief } from '@/components/compositor/elements/Belief';
 import { IdentifyAs } from '@/components/compositor/elements/IdentifyAs';
 import { ToggleBelief } from '@/components/compositor/elements/ToggleBelief';
 import { YouTubeWrapper } from '@/components/compositor/elements/YouTubeWrapper';
-import { SignUp } from '@/components/compositor/elements/SignUp';
 import BunnyVideo from '@/components/compositor/elements/BunnyVideo';
 
 export interface WidgetProps {
@@ -21,7 +20,7 @@ const getWidgetElement = (
   props: WidgetProps,
   classNames: string
 ): ReactElement | null => {
-  const { hook, value1, value2, value3, nodeId } = props;
+  const { hook, value1, value2, value3 } = props;
   if (!hook) return null;
 
   switch (hook) {
@@ -32,18 +31,6 @@ const getWidgetElement = (
             <YouTubeWrapper embedCode={value1} title={value2} />
           </div>
         ) : null;
-
-    case 'signup':
-      return (
-        <div className={`${classNames} pointer-events-none`}>
-          <SignUp
-            id={nodeId}
-            persona={value1 ?? 'Major Updates Only'}
-            prompt={value2 ?? 'Keep in touch!'}
-            clarifyConsent={value3 === 'true'}
-          />
-        </div>
-      );
 
     case 'belief':
       if (value1)
@@ -108,7 +95,15 @@ const getWidgetElement = (
       );
 
     default:
-      return <div>Widget {hook} not found.</div>;
+      // Visitors see nothing here; the note lets the author find and delete it.
+      return (
+        <div className={`${classNames} pointer-events-none`}>
+          <div className="rounded-md border-2 border-dashed border-gray-300 bg-gray-50 p-4 text-center text-sm text-gray-700">
+            The &ldquo;{hook}&rdquo; widget no longer exists. Visitors see
+            nothing here. You can delete it.
+          </div>
+        </div>
+      );
   }
 };
 

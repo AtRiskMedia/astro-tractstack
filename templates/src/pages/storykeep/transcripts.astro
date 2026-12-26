@@ -9,7 +9,7 @@ import {
   isAdmin,
   getCurrentUser,
 } from '@/utils/auth';
-import { getFullContentMap } from '@/stores/analytics';
+import { getStoryKeepContentMap } from '@/stores/analytics';
 import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { preHealthCheck } from '@/utils/backend';
 
@@ -54,7 +54,7 @@ let fullContentMap = [];
 const homeSlug = brandConfig.HOME_SLUG || 'hello';
 
 try {
-  fullContentMap = await getFullContentMap(tenantId);
+  fullContentMap = await getStoryKeepContentMap(Astro, tenantId);
 } catch (error) {
   console.error('Failed to load content map for transcripts:', error);
   return Astro.redirect(

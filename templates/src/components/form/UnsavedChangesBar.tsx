@@ -16,7 +16,8 @@ export default function UnsavedChangesBar<T>({
   cancelLabel = 'Discard',
   className = '',
 }: UnsavedChangesBarProps<T>) {
-  const { isDirty, isValid, save, cancel, saveState, errorMessage } = formState;
+  const { isDirty, isValid, errors, save, cancel, saveState, errorMessage } =
+    formState;
   const [isVisible, setIsVisible] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
 
@@ -128,7 +129,9 @@ export default function UnsavedChangesBar<T>({
       case 'error':
         return errorMessage || 'Failed to save changes';
       default:
-        return message;
+        return !isValid && Object.keys(errors).length > 0
+          ? 'Some fields need fixing. They are marked in red.'
+          : message;
     }
   };
 
@@ -190,17 +193,13 @@ export default function UnsavedChangesBar<T>({
               <button
                 type="button"
                 onClick={handleSave}
-                disabled={!isValid || saveState === 'saving'}
+                disabled={saveState === 'saving'}
                 className={`rounded-md border border-transparent px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:cursor-not-allowed ${
                   saveState === 'saving'
                     ? 'bg-blue-500 opacity-75'
                     : saveState === 'error'
-                      ? isValid
-                        ? 'bg-red-600 hover:bg-red-700 focus:ring-red-500'
-                        : 'bg-red-400 opacity-50'
-                      : isValid
-                        ? 'bg-amber-600 hover:bg-amber-700 focus:ring-amber-500'
-                        : 'bg-amber-400 opacity-50'
+                      ? 'bg-red-600 hover:bg-red-700 focus:ring-red-500'
+                      : 'bg-amber-600 hover:bg-amber-700 focus:ring-amber-500'
                 }`}
               >
                 {saveState === 'saving' ? 'Saving...' : saveLabel}

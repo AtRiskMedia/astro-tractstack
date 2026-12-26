@@ -330,7 +330,7 @@ const StyleCodeHookPanel = ({
                 <div className="relative">
                   <Combobox.Input
                     className={commonInputClass}
-                    placeholder="Select a code hook..."
+                    placeholder="Select a block..."
                     onBlur={handleBlur}
                   />
                   <Combobox.Trigger className="absolute inset-y-0 right-0 flex items-center pr-2">
@@ -372,7 +372,7 @@ const StyleCodeHookPanel = ({
             <div className="mt-2 flex items-center text-amber-500">
               <ExclamationTriangleIcon className="mr-2 h-5 w-5" />
               <span className="text-sm">
-                Warning: Selected code hook is not available
+                Warning: This block is not available
               </span>
             </div>
           )}
