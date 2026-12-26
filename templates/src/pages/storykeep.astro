@@ -4,7 +4,7 @@ import StoryKeepBackdrop from '@/components/storykeep/StoryKeepBackdrop.astro';
 import StoryKeepDashboard from '@/components/storykeep/Dashboard';
 import StoryKeepDashboard_Analytics from '@/components/storykeep/Dashboard_Analytics';
 import { requireAdminOrEditor, isAuthenticated, isAdmin } from '@/utils/auth';
-import { getFullContentMap } from '@/stores/analytics';
+import { getStoryKeepContentMap } from '@/stores/analytics';
 import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { preHealthCheck } from '@/utils/backend';
 
@@ -44,7 +44,8 @@ const homeSlug = brandConfig.HOME_SLUG || 'hello';
 let fullContentMap;
 
 try {
-  fullContentMap = await getFullContentMap(
+  fullContentMap = await getStoryKeepContentMap(
+    Astro,
     Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default'
   );
 } catch (error) {
@@ -78,7 +79,7 @@ try {
           />
         ) : (
           <div class="mt-8 text-gray-500">
-            <p>Complete the setup wizard above to unlock Analytics.</p>
+            <p>Analytics are shown here once your home page has a title.</p>
           </div>
         )
       }

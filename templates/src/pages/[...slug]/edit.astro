@@ -2,7 +2,7 @@
 import { ulid } from 'ulid';
 import Layout from '@/layouts/Layout.astro';
 import Header from '@/components/Header.astro';
-import { getFullContentMap } from '@/stores/analytics';
+import { getStoryKeepContentMap } from '@/stores/analytics';
 import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { joinUrlPaths } from '@/utils/helpers';
 import { handleFailedResponse } from '@/utils/backend';
@@ -35,7 +35,7 @@ if (authCheck) {
 }
 // Signed in (checked above): a save that finds the session expired asks this
 // account, and only this one, to sign in again.
-const username = getCurrentUser(Astro)!.username;
+const { username, isMain } = getCurrentUser(Astro)!;
 
 const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
@@ -62,6 +62,7 @@ if (slug === 'create') {
     parentId: null,
     title: '',
     slug: '',
+    isPublished: false,
     paneIds: [],
     created: new Date(),
     changed: new Date(),
@@ -130,7 +131,8 @@ const ogImage = storyFragment?.socialImagePath
   ? joinUrlPaths(brandConfig?.SITE_URL || ``, storyFragment.socialImagePath)
   : undefined;
 
-const fullContentMap = await getFullContentMap(
+const fullContentMap = await getStoryKeepContentMap(
+  Astro,
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default'
 );
 const description = fullContentMap.find(
@@ -202,6 +204,7 @@ for (const [key, value] of Astro.url.searchParams) {
             fullCanonicalURL={fullCanonicalURL}
             urlParams={urlParams}
             availableCodeHooks={availableCodeHooks}
+            isMain={isMain}
             client:only="react"
           />
         </div>

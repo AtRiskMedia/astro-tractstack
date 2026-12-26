@@ -17,7 +17,7 @@ import {
   type SeoDraft,
   type SeoRow,
 } from '@/utils/seoRows';
-import { SITE_SEO_WARNINGS } from '@/components/storykeep/widgets/Wizard';
+import { SITE_SEO_WARNINGS } from '@/utils/setupSteps';
 import type { BrandConfig, FullContentMapItem } from '@/types/tractstack';
 
 interface SeoTableProps {
@@ -481,6 +481,11 @@ export default function SeoTable({
                         ? `/${row.slug}`
                         : `/context/${row.slug}`}
                     </div>
+                    {row.isDraft && (
+                      <div className="mt-1 inline-flex rounded-full bg-amber-100 px-2 text-xs font-bold leading-5 text-amber-800">
+                        Not published
+                      </div>
+                    )}
                   </td>
                   <td className="max-w-md px-3 py-2">
                     {openId === row.id ? (

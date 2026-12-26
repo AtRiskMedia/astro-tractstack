@@ -218,6 +218,11 @@ function attachHtmxListeners() {
     request.headers['X-StoryFragment-ID'] = config.storyfragmentId;
     request.headers['X-TractStack-Session-ID'] = config.sessionId;
 
+    // A draft's panes are given only to someone signed in to StoryKeep.
+    if (document.querySelector('meta[name="tractstack-draft"]')) {
+      request.credentials = 'include';
+    }
+
     const isState = request.action === '/api/v1/state';
     if (request.action && request.action.startsWith('/api/v1/')) {
       request.action = config.backendUrl + request.action;

@@ -16,6 +16,8 @@ import {
   settingsPanelStore,
   pendingHomePageIdStore,
   saasModalOpenStore,
+  editorNoticeStore,
+  pagePublishedStore,
 } from '@/stores/storykeep';
 import {
   getCtx,
@@ -44,17 +46,21 @@ const StoryKeepHeader = ({
   // Read on every change to the nodes or to the pending home page, which is
   // what hasUnsavedEditorChanges() looks at.
   useStore(ctx.allNodes);
-  useStore(pendingHomePageIdStore);
+  const pendingHomePageId = useStore(pendingHomePageIdStore);
+  const isPublished = useStore(pagePublishedStore);
   const hasUnsavedChanges = hasUnsavedEditorChanges();
   // Reload, tab close, Back and links ask first. The sandbox editor never
   // saves, so it never asks.
   useUnsavedGuard(() => !isSandboxMode && hasUnsavedEditorChanges());
   const hasTitle = useStore(ctx.hasTitle);
   const hasPanes = useStore(ctx.hasPanes);
+  const notice = useStore(editorNoticeStore);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [replayFailed, setReplayFailed] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
+  // The page the open save window is to publish, or null for a save alone.
+  const [publishPageId, setPublishPageId] = useState<string | null>(null);
 
   useEffect(() => {
     const updateUndoRedo = () => {
@@ -90,10 +96,14 @@ const StoryKeepHeader = ({
     return () => window.removeEventListener('resize', handleResize);
   }, [viewport]);
 
-  const handleSave = () => {
+  const handleSave = (publish = false) => {
     if (isSandboxMode) {
       saasModalOpenStore.set(true);
     } else {
+      const page = Array.from(ctx.allNodes.get().values()).find(
+        (node) => node.nodeType === 'StoryFragment'
+      );
+      setPublishPageId(publish && page ? page.id : null);
       setShowSaveModal(true);
     }
   };
@@ -138,8 +148,14 @@ const StoryKeepHeader = ({
     { value: 'desktop', Icon: ComputerDesktopIcon, title: 'Desktop Viewport' },
   ];
 
-  // Save shows exactly when there is something the save would write.
+  // Save shows exactly when there is something the save would write. A draft also has a
+  // way to publish it, and says that there is nothing to save when there is not.
   const shouldShowSave = hasUnsavedChanges;
+  const isDraft = !isContext && !isSandboxMode && !isPublished;
+  // The home page is public, so a draft on its way to being it is not only saved.
+  const canSaveAlone = !(isDraft && pendingHomePageId);
+  const buttonClassName =
+    'rounded-md bg-myblue px-3.5 py-1.5 font-action font-bold text-white disabled:cursor-not-allowed disabled:opacity-50';
 
   if (!hasTitle && !hasPanes) return null;
 
@@ -251,15 +267,60 @@ const StoryKeepHeader = ({
           </button>
         )}
 
-        {shouldShowSave && (
+        {!isContext && !isSandboxMode && (
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+              isDraft
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-green-100 text-green-800'
+            }`}
+          >
+            {isDraft ? 'Draft' : 'Published'}
+          </span>
+        )}
+
+        {canSaveAlone && (shouldShowSave || isDraft) && (
           <button
-            onClick={handleSave}
-            className="rounded-md bg-myblue px-3.5 py-1.5 font-action font-bold text-white hover:bg-myorange"
+            onClick={() => handleSave()}
+            disabled={!shouldShowSave}
+            title={shouldShowSave ? undefined : 'Everything is saved'}
+            className={`${buttonClassName} ${shouldShowSave ? 'hover:bg-myorange' : ''}`}
           >
             Save
           </button>
         )}
+
+        {isDraft && (
+          <button
+            onClick={() => handleSave(true)}
+            disabled={!hasPanes}
+            title={
+              hasPanes
+                ? 'Everyone will be able to see this page'
+                : 'Add a section first'
+            }
+            className={`${buttonClassName} ${hasPanes ? 'hover:bg-myorange' : ''}`}
+          >
+            {shouldShowSave ? 'Save and publish' : 'Publish'}
+          </button>
+        )}
       </div>
+
+      {notice && (
+        <div
+          role="status"
+          className="flex items-start justify-center gap-4 border-t border-gray-200 bg-cyan-50 px-4 py-2 text-sm text-gray-800"
+        >
+          <p className="max-w-3xl">{notice}</p>
+          <button
+            type="button"
+            onClick={() => editorNoticeStore.set('')}
+            className="flex-shrink-0 font-bold text-cyan-700 underline hover:text-cyan-800"
+          >
+            Got it
+          </button>
+        </div>
+      )}
 
       <SaveModal
         slug={slug}
@@ -268,6 +329,7 @@ const StoryKeepHeader = ({
         show={showSaveModal}
         onClose={handleCloseSaveModal}
         isSandboxMode={isSandboxMode}
+        publishPageId={publishPageId}
       />
     </>
   );

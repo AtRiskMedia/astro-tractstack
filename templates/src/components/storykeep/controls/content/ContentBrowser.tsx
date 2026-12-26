@@ -303,6 +303,11 @@ const ContentBrowser = ({
                         Home
                       </span>
                     )}
+                    {page.isPublished === false && (
+                      <span className="absolute bottom-1 right-1 inline-flex w-fit items-center rounded-md bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                        Draft
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-1 flex-col justify-between overflow-hidden">
                     <div className="truncate text-sm text-black">

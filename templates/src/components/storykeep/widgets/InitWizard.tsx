@@ -1,38 +1,48 @@
 import { useFormState } from '@/hooks/useFormState';
 import StringInput from '@/components/form/StringInput';
 import BooleanToggle from '@/components/form/BooleanToggle';
-import UnsavedChangesBar from '@/components/form/UnsavedChangesBar';
 import {
+  MAIN_ADMIN_USERNAME,
+  signInAsMainAdmin,
   initialSetupState,
   setupStateIntercept,
   validateSetup,
   initializeSystem,
 } from '@/utils/api/setupHelpers';
 
-export default function InitWizard() {
-  const formState = useFormState({
-    initialData: initialSetupState,
-    validator: validateSetup,
-    interceptor: setupStateIntercept,
-    onSave: async (data) => {
-      try {
-        await initializeSystem(data);
-        setTimeout(() => {
-          window.location.href = '/storykeep';
-        }, 1000);
-        return data;
-      } catch (error) {
-        console.error('Installation failed:', error);
-        throw error;
-      }
-    },
-  });
+interface InitWizardProps {
+  // A production install printed a code that proves the site is the person's.
+  setupCodeNeeded: boolean;
+}
 
-  const { state, updateField, errors } = formState;
+export default function InitWizard({ setupCodeNeeded }: InitWizardProps) {
+  const { state, updateField, errors, save, saveState, errorMessage } =
+    useFormState({
+      initialData: initialSetupState,
+      validator: (data) => validateSetup(data, setupCodeNeeded),
+      interceptor: setupStateIntercept,
+      onSave: async (data) => {
+        await initializeSystem(data);
+        // The form holds the password, so the new account is signed in with it. If
+        // that fails, the sign-in form opens with the username filled in.
+        const signedIn = await signInAsMainAdmin(data.adminPassword);
+        window.location.href = signedIn
+          ? '/storykeep'
+          : `/storykeep/login?username=${MAIN_ADMIN_USERNAME}`;
+      },
+    });
+  const busy = saveState === 'saving' || saveState === 'success';
 
   return (
-    <div className="mx-auto max-w-2xl p-6" style={{ paddingBottom: '112px' }}>
-      <div className="rounded-lg bg-white p-8 shadow-lg">
+    <div className="mx-auto max-w-2xl p-6">
+      <form
+        className="rounded-lg bg-white p-8 shadow-lg"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
         <div className="mb-8">
           <div className="h-16">
             <img
@@ -42,39 +52,39 @@ export default function InitWizard() {
             />
           </div>
 
-          <h2 className="mb-2 mt-8 text-2xl font-bold text-gray-900">
+          <h1 className="mb-2 mt-8 text-2xl font-bold text-gray-900">
             Install Tract Stack
-          </h2>
+          </h1>
           <p className="text-gray-600">
-            Create your admin account to initialize this node.
+            Create your admin account. Your username is{' '}
+            <strong>{MAIN_ADMIN_USERNAME}</strong>; you will need it to sign in
+            again.
           </p>
         </div>
 
         <div className="space-y-6">
-          {/* Setup code */}
-          <div>
-            <label className="mb-1 block text-sm font-bold text-gray-700">
-              Setup Code
-            </label>
-            <StringInput
-              value={state.setupCode}
-              onChange={(value) => updateField('setupCode', value)}
-              placeholder="xxxxxx-xxxxxx-xxxxxx-xxxxxx"
-              error={errors.setupCode}
-            />
-            <p className="mt-1 text-sm text-gray-500">
-              Printed at the end of a production install, and SETUP_CODE in the
-              backend&apos;s .env. It proves this site is yours, and works once.
-              Leave it empty on a development copy.
-            </p>
-          </div>
+          {setupCodeNeeded && (
+            <div>
+              <StringInput
+                label="Setup Code"
+                required={true}
+                value={state.setupCode}
+                onChange={(value) => updateField('setupCode', value)}
+                placeholder="xxxxxx-xxxxxx-xxxxxx-xxxxxx"
+                error={errors.setupCode}
+              />
+              <p className="mt-1 text-sm text-gray-500">
+                The installer printed it when it finished. It is also SETUP_CODE
+                in the backend&apos;s .env. It proves this site is yours, and
+                works once.
+              </p>
+            </div>
+          )}
 
-          {/* Email */}
           <div>
-            <label className="mb-1 block text-sm font-bold text-gray-700">
-              Email Address *
-            </label>
             <StringInput
+              label="Email Address"
+              required={true}
               value={state.email}
               onChange={(value) => updateField('email', value)}
               type="email"
@@ -86,12 +96,10 @@ export default function InitWizard() {
             </p>
           </div>
 
-          {/* Admin Password */}
           <div>
-            <label className="mb-1 block text-sm font-bold text-gray-700">
-              Admin Password *
-            </label>
             <StringInput
+              label="Admin Password"
+              required={true}
               value={state.adminPassword}
               onChange={(value) => updateField('adminPassword', value)}
               type="password"
@@ -101,72 +109,65 @@ export default function InitWizard() {
             <p className="mt-1 text-sm text-gray-500">Minimum 8 characters</p>
           </div>
 
-          {/* Confirm Password */}
-          <div>
-            <label className="mb-1 block text-sm font-bold text-gray-700">
-              Confirm Password *
-            </label>
-            <StringInput
-              value={state.confirmPassword}
-              onChange={(value) => updateField('confirmPassword', value)}
-              type="password"
-              placeholder="Confirm your password"
-              error={errors.confirmPassword}
-            />
-          </div>
+          <StringInput
+            label="Confirm Password"
+            required={true}
+            value={state.confirmPassword}
+            onChange={(value) => updateField('confirmPassword', value)}
+            type="password"
+            placeholder="Confirm your password"
+            error={errors.confirmPassword}
+          />
 
-          {/* Database Configuration */}
           <div className="rounded-lg border border-gray-200 p-4">
-            <div className="mb-4">
-              <BooleanToggle
-                value={state.tursoEnabled}
-                onChange={(value) => updateField('tursoEnabled', value)}
-                label="Enable Turso Database"
-              />
-              <p className="mt-2 text-sm text-gray-500">
-                By default, we use a local SQLite3 database. Enable this to
-                connect to a Turso instance.
-              </p>
-            </div>
+            <BooleanToggle
+              value={state.tursoEnabled}
+              onChange={(value) => updateField('tursoEnabled', value)}
+              label="Enable Turso Database"
+            />
+            <p className="mt-2 text-sm text-gray-500">
+              By default, we use a local SQLite3 database. Enable this to
+              connect to a Turso instance.
+            </p>
 
             {state.tursoEnabled && (
-              <div className="space-y-4 rounded-lg bg-gray-50 p-4">
-                <div>
-                  <label className="mb-1 block text-sm font-bold text-gray-700">
-                    Turso Database URL *
-                  </label>
-                  <StringInput
-                    value={state.tursoDatabaseURL}
-                    onChange={(value) => updateField('tursoDatabaseURL', value)}
-                    placeholder="libsql://your-database.turso.io"
-                    error={errors.tursoDatabaseURL}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-bold text-gray-700">
-                    Turso Auth Token *
-                  </label>
-                  <StringInput
-                    value={state.tursoAuthToken}
-                    onChange={(value) => updateField('tursoAuthToken', value)}
-                    type="password"
-                    placeholder="Your Turso auth token"
-                    error={errors.tursoAuthToken}
-                  />
-                </div>
+              <div className="mt-4 space-y-4 rounded-lg bg-gray-50 p-4">
+                <StringInput
+                  label="Turso Database URL"
+                  required={true}
+                  value={state.tursoDatabaseURL}
+                  onChange={(value) => updateField('tursoDatabaseURL', value)}
+                  placeholder="libsql://your-database.turso.io"
+                  error={errors.tursoDatabaseURL}
+                />
+                <StringInput
+                  label="Turso Auth Token"
+                  required={true}
+                  value={state.tursoAuthToken}
+                  onChange={(value) => updateField('tursoAuthToken', value)}
+                  type="password"
+                  placeholder="Your Turso auth token"
+                  error={errors.tursoAuthToken}
+                />
               </div>
             )}
           </div>
-        </div>
 
-        <UnsavedChangesBar
-          formState={formState}
-          message="Initialize System"
-          saveLabel="Install"
-          cancelLabel="Clear Form"
-        />
-      </div>
+          {saveState === 'error' && (
+            <p className="text-sm font-bold text-red-600" role="alert">
+              Not installed: {errorMessage}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full rounded-md bg-cyan-600 px-5 py-2.5 text-base font-bold text-white hover:bg-cyan-700 disabled:opacity-50"
+          >
+            {busy ? 'Installing...' : 'Install'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

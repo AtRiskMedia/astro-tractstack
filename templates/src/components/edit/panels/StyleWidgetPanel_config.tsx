@@ -8,7 +8,6 @@ import MultiParam from '@/components/fields/MultiParam';
 import BeliefWidget from '@/components/edit/widgets/BeliefWidget';
 import BunnyWidget from '@/components/edit/widgets/BunnyWidget';
 import IdentifyAsWidget from '@/components/edit/widgets/IdentifyAsWidget';
-import SignupWidget from '@/components/edit/widgets/SignupWidget';
 import ToggleWidget from '@/components/edit/widgets/ToggleWidget';
 import YouTubeWidget from '@/components/edit/widgets/YouTubeWidget';
 import InteractiveDisclosureWidget from '@/components/edit/widgets/InteractiveDisclosureWidget';
@@ -88,7 +87,6 @@ function StyleWidgetConfigPanel({ node }: StyleWidgetConfigPanelProps) {
     identifyAs: () => (
       <IdentifyAsWidget node={node} onUpdate={handleParamUpdate} />
     ),
-    signup: () => <SignupWidget node={node} onUpdate={handleParamUpdate} />,
     toggle: () => <ToggleWidget node={node} onUpdate={handleParamUpdate} />,
     youtube: () => <YouTubeWidget node={node} onUpdate={handleParamUpdate} />,
     interactiveDisclosure: () => (

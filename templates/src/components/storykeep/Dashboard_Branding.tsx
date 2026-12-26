@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { navigate } from 'astro:transitions/client';
 import { useFormState } from '@/hooks/useFormState';
 import {
@@ -71,6 +71,21 @@ export default function StoryKeepDashboard_Branding({
       browserWarningMessage: 'Your brand configuration changes will be lost!',
     },
   });
+
+  // A link from another screen names a section in its hash. The form is drawn
+  // after the browser has looked for it, so the page is taken there once it is.
+  useEffect(() => {
+    const followHash = () => {
+      const target = window.location.hash.slice(1);
+      if (!target) return;
+      document
+        .getElementById(target)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    followHash();
+    window.addEventListener('hashchange', followHash);
+    return () => window.removeEventListener('hashchange', followHash);
+  }, []);
 
   return (
     <div className="space-y-8">

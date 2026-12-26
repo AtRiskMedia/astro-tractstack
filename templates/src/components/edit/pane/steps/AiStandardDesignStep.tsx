@@ -281,7 +281,7 @@ export const AiStandardDesignStep = ({
       }
     } catch (err: any) {
       console.error('AI Generation Error:', err);
-      setError(err.message || 'Failed to generate AI pane.');
+      setError(err.message || 'The draft could not be made.');
     } finally {
       setIsGenerating(false);
       setFixing(0);

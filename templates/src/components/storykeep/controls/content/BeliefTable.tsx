@@ -89,7 +89,7 @@ export default function BeliefTable({
       return `Cannot delete: belief is used by ${usage.length} item(s)`;
     }
 
-    return 'Delete belief';
+    return 'Delete question';
   };
 
   const handleDelete = async (belief: BeliefNode) => {
@@ -121,7 +121,9 @@ export default function BeliefTable({
       onRefresh();
     } catch (error) {
       console.error('Delete failed:', error);
-      alert(error instanceof Error ? error.message : 'Failed to delete belief');
+      alert(
+        error instanceof Error ? error.message : 'Failed to delete the question'
+      );
     } finally {
       setIsDeleting(null);
     }
@@ -132,9 +134,11 @@ export default function BeliefTable({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Beliefs</h2>
+          <h2 className="text-2xl font-bold text-gray-900">
+            Visitor questions
+          </h2>
           <p className="mt-1 text-sm text-gray-600">
-            Manage beliefs for adaptive content and magic paths
+            What you ask your visitors, so each sees the sections meant for them
           </p>
         </div>
         <button
@@ -154,7 +158,7 @@ export default function BeliefTable({
               d="M12 4v16m8-8H4"
             />
           </svg>
-          Create Belief
+          New Question
         </button>
       </div>
 
@@ -162,7 +166,7 @@ export default function BeliefTable({
       <div className="max-w-md">
         <input
           type="text"
-          placeholder="Search beliefs..."
+          placeholder="Search questions..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-cyan-700 focus:ring-cyan-700"
@@ -187,19 +191,19 @@ export default function BeliefTable({
               />
             </svg>
             <h3 className="mt-2 text-sm font-bold text-gray-900">
-              {query ? 'No matching beliefs found' : 'No beliefs'}
+              {query ? 'No matching questions found' : 'No questions yet'}
             </h3>
             <p className="mt-1 text-sm text-gray-500">
               {query
                 ? 'Try adjusting your search terms.'
-                : 'Get started by creating your first belief.'}
+                : 'Get started by writing your first question.'}
             </p>
             {!query && (
               <button
                 onClick={() => onEdit('')}
                 className="mt-4 rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-700"
               >
-                Create Belief
+                New Question
               </button>
             )}
           </div>
@@ -302,7 +306,7 @@ export default function BeliefTable({
                             type="button"
                             onClick={() => onEdit(belief.id)}
                             className="text-cyan-600 hover:text-cyan-900"
-                            title="Edit belief"
+                            title="Edit question"
                           >
                             <PencilIcon className="h-5 w-5" />
                           </button>

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import BooleanToggle from '../BooleanToggle';
-import BookingTimezoneDialog from './BookingTimezoneDialog';
+import BookingScheduleDialog from './BookingScheduleDialog';
 import {
   getFeatures,
   setFeatureEnabled,
   type FeatureId,
   type FeaturesState,
+  type BookingSchedule,
   type FeatureStatus,
   type ModuleId,
 } from '@/utils/api/featuresConfig';
@@ -13,6 +14,7 @@ import {
   getYouTubeSettings,
   type YouTubeSettings,
 } from '@/utils/api/youtubeConfig';
+import { announceBrandChange } from '@/stores/navigation';
 import type { SchedulingConfig } from '@/types/tractstack';
 
 // The id the page scrolls to when Google returns with a new connection.
@@ -94,8 +96,8 @@ export default function CapabilitiesPanel({
   } | null>(null);
   const [youtubeSettings, setYouTubeSettings] =
     useState<YouTubeSettings | null>(null);
-  // Open while Bookings is being switched on without a stored time zone.
-  const [askTimezone, setAskTimezone] = useState(false);
+  // Open while Bookings is being switched on without a stored schedule.
+  const [askSchedule, setAskSchedule] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -141,14 +143,17 @@ export default function CapabilitiesPanel({
     };
   }, [tenantId, youtubeEnabled]);
 
+  // What the schedule lacks for a visitor to find a time to book.
+  const bookings = features?.features.find((item) => item.id === 'bookings');
+  const bookingNeeds = [
+    ...(bookings?.missingSettings ?? []),
+    ...(bookings?.unusableWithout ?? []),
+  ];
+
   const handleToggle = async (feature: FeatureId, enabled: boolean) => {
-    if (
-      feature === 'bookings' &&
-      enabled &&
-      featureById('bookings')?.missingSettings.includes('timezone')
-    ) {
+    if (feature === 'bookings' && enabled && bookingNeeds.length > 0) {
       setSaveError(null);
-      setAskTimezone(true);
+      setAskSchedule(true);
       return;
     }
     setSavingFeature(feature);
@@ -156,6 +161,7 @@ export default function CapabilitiesPanel({
     try {
       const saved = await setFeatureEnabled(tenantId, feature, enabled);
       setFeatures(saved);
+      announceBrandChange();
       if (
         feature === 'youtube' &&
         saved.features.find((item) => item.id === 'youtube')?.enabled === true
@@ -175,11 +181,12 @@ export default function CapabilitiesPanel({
     }
   };
 
-  // Stores the chosen time zone and switches Bookings on; an error stays in the dialog.
-  const handleEnableBookings = async (timezone: string) => {
-    const saved = await setFeatureEnabled(tenantId, 'bookings', true, timezone);
+  // Stores the chosen schedule and switches Bookings on; an error stays in the dialog.
+  const handleEnableBookings = async (schedule: BookingSchedule) => {
+    const saved = await setFeatureEnabled(tenantId, 'bookings', true, schedule);
     setFeatures(saved);
-    setAskTimezone(false);
+    announceBrandChange();
+    setAskSchedule(false);
   };
 
   const renderOptions = (id: FeatureId) => {
@@ -341,6 +348,12 @@ export default function CapabilitiesPanel({
               ) : (
                 <span className="text-green-700">Time zone (set)</span>
               )}
+              {', '}
+              {feature.unusableWithout.includes('openingHours') ? (
+                <span>Opening hours (not set)</span>
+              ) : (
+                <span className="text-green-700">Opening hours (set)</span>
+              )}
             </span>
           )}
         </p>
@@ -362,11 +375,28 @@ export default function CapabilitiesPanel({
                 type="button"
                 onClick={() => {
                   setSaveError(null);
-                  setAskTimezone(true);
+                  setAskSchedule(true);
                 }}
                 className="font-bold text-blue-700 underline hover:text-violet-700"
               >
                 Set the time zone
+              </button>
+            </p>
+          )}
+
+        {feature.enabled &&
+          feature.unusableWithout.includes('openingHours') && (
+            <p className="mt-2 text-xs font-bold text-orange-700">
+              No opening hours: nobody can book.{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setSaveError(null);
+                  setAskSchedule(true);
+                }}
+                className="font-bold text-blue-700 underline hover:text-violet-700"
+              >
+                Set opening hours
               </button>
             </p>
           )}
@@ -414,10 +444,12 @@ export default function CapabilitiesPanel({
         <div className="mt-4 space-y-4">{FEATURE_ORDER.map(renderFeature)}</div>
       )}
 
-      {askTimezone && (
-        <BookingTimezoneDialog
+      {askSchedule && (
+        <BookingScheduleDialog
+          needsTimezone={bookingNeeds.includes('timezone')}
+          needsHours={bookingNeeds.includes('openingHours')}
           onEnable={handleEnableBookings}
-          onCancel={() => setAskTimezone(false)}
+          onCancel={() => setAskSchedule(false)}
         />
       )}
     </div>

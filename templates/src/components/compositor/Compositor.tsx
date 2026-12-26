@@ -9,6 +9,9 @@ import {
   viewportKeyStore,
   fullContentMapStore,
   hasTextGenerationStore,
+  isMainAdminStore,
+  editorNoticeStore,
+  pagePublishedStore,
   urlParamsStore,
   canonicalURLStore,
   preferredThemeStore,
@@ -26,6 +29,10 @@ import { Node } from './Node';
 import { orderSelection } from '@/utils/compositor/selectionRange';
 import { ARTPACKS } from '@/constants/brandThemes';
 import { selectionStore, resetSelectionStore } from '@/stores/selection';
+import {
+  addVisitorQuestion,
+  takeQuestionFor,
+} from '@/utils/compositor/visitorQuestion';
 import type { LoadData } from '@/types/compositorTypes';
 import type {
   Theme,
@@ -46,6 +53,8 @@ export type CompositorProps = {
   ctx?: NodesContext;
   id: string;
   config: BrandConfig;
+  // The editor is open for the site's main admin.
+  isMain?: boolean;
   fullContentMap: FullContentMapItem[];
   availableCodeHooks: string[];
   urlParams: Record<string, string | boolean>;
@@ -318,6 +327,7 @@ export const Compositor = (props: CompositorProps) => {
   useEffect(() => {
     fullContentMapStore.set(props.fullContentMap);
     hasTextGenerationStore.set(props.config?.HAS_LLM || false);
+    isMainAdminStore.set(props.isMain === true);
     urlParamsStore.set(props.urlParams);
     canonicalURLStore.set(props.fullCanonicalURL);
     preferredThemeStore.set(props.config.THEME as Theme);
@@ -340,6 +350,24 @@ export const Compositor = (props: CompositorProps) => {
     if (VERBOSE) console.log(LOG_PREFIX + 'Compositor initializing...');
     getCtx(props).buildNodesTreeFromRowDataMadeNodes(props.nodes);
     hasArtpacksStore.set(ARTPACKS);
+    const opened = getCtx(props).allNodes.get().get(props.id);
+    pagePublishedStore.set(
+      !(opened && 'isPublished' in opened && opened.isPublished === false)
+    );
+    // A question for visitors, made in Your StoryKeep, is added here so that its
+    // author sees it before saving, and can undo it.
+    if (props.urlParams?.ask) {
+      const page = getCtx(props).allNodes.get().get(props.id);
+      const asked =
+        page && 'slug' in page ? takeQuestionFor(String(page.slug)) : null;
+      if (asked) {
+        addVisitorQuestion(getCtx(props), props.id, asked);
+        editorNoticeStore.set(
+          'Each new section shows only to people who chose that answer. Write each one, then save. To try it, open the published page in a private window.'
+        );
+      }
+      history.replaceState(history.state, '', window.location.pathname);
+    }
     setInitialized(true);
     if (VERBOSE)
       console.log(LOG_PREFIX + 'Nodes tree built, initialized set to true.');

@@ -219,6 +219,16 @@ export default function StoryKeepDashboard_Advanced({
         </div>
       )}
 
+      {/* Reached from a step of Your StoryKeep. */}
+      {new URLSearchParams(window.location.search).has('setup') && (
+        <a
+          href="/storykeep"
+          className="inline-block text-sm font-bold text-cyan-700 underline hover:text-cyan-800"
+        >
+          ← Back to your StoryKeep
+        </a>
+      )}
+
       <UnsavedChangesBar formState={formState} />
 
       <div className="space-y-8">

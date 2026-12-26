@@ -10,7 +10,7 @@ import {
   getCurrentUser,
   mustChangePassword,
 } from '@/utils/auth';
-import { getFullContentMap } from '@/stores/analytics';
+import { getStoryKeepContentMap } from '@/stores/analytics';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 import { preHealthCheck } from '@/utils/backend';
 
@@ -51,7 +51,7 @@ let fullContentMap;
 const homeSlug = brandConfig.HOME_SLUG || 'hello';
 
 try {
-  fullContentMap = await getFullContentMap(tenantId);
+  fullContentMap = await getStoryKeepContentMap(Astro, tenantId);
 } catch (error) {
   return Astro.redirect(
     `/maint?from=${encodeURIComponent(Astro.url.pathname)}`

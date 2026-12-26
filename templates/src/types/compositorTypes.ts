@@ -13,7 +13,6 @@ export const toolAddModes = [
   'h3',
   'h4',
   'img',
-  'signup',
   'yt',
   'bunny',
   'belief',
@@ -178,7 +177,6 @@ export type Tag =
   | 'li'
   | 'ol'
   | 'ul'
-  | 'signup'
   | 'yt'
   | 'bunny'
   | 'interactiveDisclosure'
@@ -200,7 +198,6 @@ export const tagTitles: Record<Tag, string> = {
   ul: 'Outer Container',
   parent: 'Pane Styles',
   modal: 'Modal Styles',
-  signup: 'Email Signup Widget',
   yt: 'YouTube Widget',
   bunny: 'Bunny Video Widget',
   interactiveDisclosure: 'Interactive Disclosure',
@@ -293,6 +290,8 @@ export interface StoryFragmentNode extends BaseNode {
   menuId?: string;
   tailwindBgColour?: string;
   socialImagePath?: string | null;
+  // As the page was loaded: false for a draft. A save does not change it.
+  isPublished?: boolean;
   created?: Date;
   changed?: Date;
   impressions?: ImpressionNode[];

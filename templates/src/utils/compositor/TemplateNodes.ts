@@ -138,13 +138,6 @@ export const TemplateBunnyNode = {
   codeHookParams: ['id', 'title'],
 } as TemplateNode;
 
-export const TemplateEmailSignUpNode = {
-  nodeType: 'TagElement',
-  tagName: 'code',
-  copy: 'signup(major|Keep in touch!|false)',
-  codeHookParams: ['major', 'Keep in touch!', 'false'],
-} as TemplateNode;
-
 export const TemplateIdentifyAsNode = {
   nodeType: 'TagElement',
   tagName: 'code',

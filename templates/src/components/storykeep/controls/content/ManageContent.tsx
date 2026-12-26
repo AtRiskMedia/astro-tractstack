@@ -47,7 +47,7 @@ const staticContentManagementTabs: ContentManagementTab[] = [
   { id: 'storyfragments', name: 'Story Fragments' },
   { id: 'menus', name: 'Menus' },
   { id: 'resources', name: 'Resources' },
-  { id: 'beliefs', name: 'Beliefs' },
+  { id: 'beliefs', name: 'Visitor questions' },
   { id: 'panes', name: 'Panes' },
   { id: 'redirects', name: 'Redirects' },
   { id: 'seo', name: 'Search & Share' },
@@ -198,7 +198,7 @@ const ManageContent = ({
       setActiveBeliefForm(belief);
     } catch (error) {
       console.error('Failed to load belief for editing:', error);
-      alert('Failed to load belief. Please try again.');
+      alert('Failed to load the question. Please try again.');
     } finally {
     }
   };

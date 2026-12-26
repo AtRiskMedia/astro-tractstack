@@ -271,10 +271,6 @@ export async function injectTemplateFiles(
       dest: 'src/components/edit/widgets/BunnyImportModal.tsx',
     },
     {
-      src: resolve('../templates/src/components/edit/widgets/SignupWidget.tsx'),
-      dest: 'src/components/edit/widgets/SignupWidget.tsx',
-    },
-    {
       src: resolve(
         '../templates/src/components/edit/widgets/YouTubeWidget.tsx'
       ),
@@ -367,12 +363,6 @@ export async function injectTemplateFiles(
         '../templates/src/components/compositor/elements/IdentifyAs.tsx'
       ),
       dest: 'src/components/compositor/elements/IdentifyAs.tsx',
-    },
-    {
-      src: resolve(
-        '../templates/src/components/compositor/elements/SignUp.tsx'
-      ),
-      dest: 'src/components/compositor/elements/SignUp.tsx',
     },
     {
       src: resolve(
@@ -1465,6 +1455,10 @@ export async function injectTemplateFiles(
       dest: 'src/components/form/bookings/SchedulingSection.tsx',
     },
     {
+      src: resolve('../templates/src/components/form/bookings/WeeklyHours.tsx'),
+      dest: 'src/components/form/bookings/WeeklyHours.tsx',
+    },
+    {
       src: resolve('../templates/src/components/form/bookings/timezones.ts'),
       dest: 'src/components/form/bookings/timezones.ts',
     },
@@ -1490,9 +1484,9 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/form/advanced/BookingTimezoneDialog.tsx'
+        '../templates/src/components/form/advanced/BookingScheduleDialog.tsx'
       ),
-      dest: 'src/components/form/advanced/BookingTimezoneDialog.tsx',
+      dest: 'src/components/form/advanced/BookingScheduleDialog.tsx',
     },
     {
       src: resolve(
@@ -1549,8 +1543,58 @@ export async function injectTemplateFiles(
       dest: 'src/components/storykeep/state/FetchAnalytics.tsx',
     },
     {
-      src: resolve('../templates/src/components/storykeep/widgets/Wizard.tsx'),
-      dest: 'src/components/storykeep/widgets/Wizard.tsx',
+      src: resolve(
+        '../templates/src/components/storykeep/widgets/YourStoryKeep.tsx'
+      ),
+      dest: 'src/components/storykeep/widgets/YourStoryKeep.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/widgets/FirstRun.tsx'
+      ),
+      dest: 'src/components/storykeep/widgets/FirstRun.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/widgets/AskVisitors.tsx'
+      ),
+      dest: 'src/components/storykeep/widgets/AskVisitors.tsx',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/visitorQuestion.ts'),
+      dest: 'src/utils/compositor/visitorQuestion.ts',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/edit/storyfragment/PublishedButton.tsx'
+      ),
+      dest: 'src/components/edit/storyfragment/PublishedButton.tsx',
+    },
+    {
+      src: resolve('../templates/src/utils/api/pagePublish.ts'),
+      dest: 'src/utils/api/pagePublish.ts',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/PreparingFeature.tsx'
+      ),
+      dest: 'src/components/storykeep/PreparingFeature.tsx',
+    },
+    {
+      src: resolve('../templates/src/hooks/useTabFromUrl.ts'),
+      dest: 'src/hooks/useTabFromUrl.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/resourceTypes.ts'),
+      dest: 'src/utils/resourceTypes.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/compositor/blockPage.ts'),
+      dest: 'src/utils/compositor/blockPage.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/setupSteps.ts'),
+      dest: 'src/utils/setupSteps.ts',
     },
     {
       src: resolve(
@@ -2155,6 +2199,14 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/lib/storyData.ts'),
       dest: 'src/lib/storyData.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/openingHours.ts'),
+      dest: 'src/utils/openingHours.ts',
+    },
+    {
+      src: resolve('../templates/src/lib/beingSetUp.ts'),
+      dest: 'src/lib/beingSetUp.ts',
     },
     {
       src: resolve('../templates/src/lib/session.ts'),

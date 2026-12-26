@@ -138,7 +138,11 @@ export interface FullContentMapItem {
   categorySlug?: string;
   // Pane specific
   isContext?: boolean;
+  // The ready-made block a pane shows, when it shows one.
+  codeHook?: string;
   // StoryFragment specific
+  // false for a draft. Only StoryKeep's own list holds drafts.
+  isPublished?: boolean;
   parentId?: string;
   parentTitle?: string;
   parentSlug?: string;
@@ -232,6 +236,11 @@ export interface BrandConfig {
   SCHEDULING?: SchedulingConfig;
   ADMIN_EMAIL?: string;
   ADMIN_EMAIL_NAME?: string;
+  // The kinds of story the owner chose (feature ids). Absent: never asked. []: asked,
+  // and none was chosen. Only saveSetupFields writes it: see there.
+  STORYKEEPER_KINDS?: string[];
+  // The setup steps marked "Not for me".
+  SETUP_SKIPPED?: string[];
 }
 
 export interface BrandConfigState {

@@ -1,5 +1,6 @@
 import { getCtx } from '@/stores/nodes';
 import { TractStackAPI } from '@/utils/api';
+import { goBackendUrl } from '@/utils/goBackend';
 import { pendingHomePageIdStore } from '@/stores/storykeep';
 import type { FullContentMapItem } from '@/types/tractstack';
 import type { LoadData, TractStackNode } from '@/types/compositorTypes';
@@ -77,10 +78,17 @@ export function setupStateIntercept(
 // libsql or https, a host ending in .turso.io, no port, user, path, query or fragment.
 const TURSO_DATABASE_URL = /^(libsql|https):\/\/([a-z0-9-]+\.)+turso\.io\/?$/i;
 
-export function validateSetup(state: SetupWizardState): Record<string, string> {
+export function validateSetup(
+  state: SetupWizardState,
+  setupCodeNeeded = false
+): Record<string, string> {
   if (VERBOSE)
     console.log('[validateSetup] Starting validation for state:', state);
   const errors: Record<string, string> = {};
+
+  if (setupCodeNeeded && !state.setupCode.trim()) {
+    errors.setupCode = 'The setup code is required';
+  }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!state.email.trim()) {
@@ -168,6 +176,37 @@ export async function initializeSystem(state: SetupWizardState): Promise<void> {
 
   if (VERBOSE)
     console.log('[initializeSystem] System initialization successful.');
+}
+
+// The username of the account that setup creates.
+export const MAIN_ADMIN_USERNAME = 'admin';
+
+// Signs in the account that was just created. Straight to Go, as the sign-in page
+// does: Go sets the session cookie on its answer. False when it did not work.
+export async function signInAsMainAdmin(password: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${goBackendUrl()}/api/v1/auth/login`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-Tenant-ID':
+          window.TRACTSTACK_CONFIG?.tenantId ||
+          import.meta.env.PUBLIC_TENANTID ||
+          'default',
+      },
+      body: JSON.stringify({
+        username: MAIN_ADMIN_USERNAME,
+        // Setup stores the password without the spaces around it.
+        password: password.trim(),
+      }),
+    });
+    const result = await response.json();
+    return response.ok && result.status === 'ok';
+  } catch {
+    return false;
+  }
 }
 
 function forceMarkAllDirty(ctx: any) {

@@ -1,10 +1,7 @@
-import {
-  useEffect,
-  useState,
-  useMemo,
-  useCallback,
-  type ReactNode,
-} from 'react';
+import { withResourceType } from '@/utils/resourceTypes';
+import { useTabFromUrl } from '@/hooks/useTabFromUrl';
+import PreparingFeature from './PreparingFeature';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useStore } from '@nanostores/react';
 import {
   youtubeActiveTabStore,
@@ -34,14 +31,11 @@ import {
 import { convertToLocalState } from '@/utils/api/brandHelpers';
 import {
   YOUTUBE_PLAYLIST_CATEGORY,
-  YOUTUBE_PLAYLIST_SCHEMA,
   YOUTUBE_VIDEO_CATEGORY,
-  YOUTUBE_VIDEO_SCHEMA,
 } from '@/constants/youtubeVideo';
 import type {
   BrandConfig,
   BrandConfigState,
-  FieldDefinition,
   FullContentMapItem,
   ResourceConfig,
 } from '@/types/tractstack';
@@ -60,74 +54,15 @@ const tabs = [
   { id: 'settings', name: 'Settings' },
 ];
 
-interface SetupStepProps {
-  title: string;
-  description: string;
-  children: ReactNode;
-  error: string | null;
-  isSaving: boolean;
-  onContinue: () => void;
-}
-
-// The confirm step that adds a resource type to the site before its tab is
-// used for the first time.
-function SetupStep({
-  title,
-  description,
-  children,
-  error,
-  isSaving,
-  onContinue,
-}: SetupStepProps) {
-  return (
-    <>
-      <div className="mb-6 border-b border-gray-100 pb-4">
-        <h2 className="text-xl font-bold text-gray-900">{title}</h2>
-        <p className="mt-1 text-sm text-gray-500">{description}</p>
-      </div>
-
-      <div className="space-y-6">
-        <div className="rounded-md bg-blue-50 p-4">
-          <div className="flex">
-            <div className="flex-shrink-0">
-              <span className="text-blue-400">ℹ️</span>
-            </div>
-            <div className="ml-3">
-              <h3 className="text-sm font-bold text-blue-800">
-                Resource Configuration
-              </h3>
-              <div className="mt-2 text-sm text-blue-700">
-                <p>{children}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {error && (
-          <div className="rounded-md bg-red-50 p-4 text-sm text-red-700">
-            {error}
-          </div>
-        )}
-
-        <div className="pt-4">
-          <button
-            onClick={onContinue}
-            disabled={isSaving}
-            className="inline-flex items-center rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 disabled:opacity-50"
-          >
-            {isSaving ? 'Configuring...' : 'Continue'}
-          </button>
-        </div>
-      </div>
-    </>
-  );
-}
-
 export default function StoryKeepDashboard_YouTube({
   brandConfig,
   fullContentMap,
 }: DashboardYouTubeProps) {
   const activeTab = useStore(youtubeActiveTabStore);
+  useTabFromUrl(
+    youtubeActiveTabStore,
+    tabs.map((tab) => tab.id)
+  );
   const lookup = useStore(youtubeData);
 
   const [machineState, setMachineState] = useState<MachineState>('INIT');
@@ -439,26 +374,21 @@ export default function StoryKeepDashboard_YouTube({
   // Writes a resource type into the site's known resources.
   const installCategory = async (
     current: BrandConfigState,
-    category: string,
-    schema: Record<string, FieldDefinition>
+    category: string
   ) => {
     const freshConfig = await saveBrandConfigWithStateUpdate(tenantId(), {
       ...current,
-      knownResources: { ...current.knownResources, [category]: { ...schema } },
+      knownResources: withResourceType(current.knownResources, category),
     });
     setInternalBrandConfig(freshConfig);
   };
 
-  const handlePlaylistSetupContinue = async () => {
+  const preparePlaylists = async () => {
     if (!internalBrandConfig) return;
     setIsSavingPlaylistSetup(true);
     setPlaylistSetupError(null);
     try {
-      await installCategory(
-        internalBrandConfig,
-        YOUTUBE_PLAYLIST_CATEGORY,
-        YOUTUBE_PLAYLIST_SCHEMA
-      );
+      await installCategory(internalBrandConfig, YOUTUBE_PLAYLIST_CATEGORY);
     } catch (error) {
       console.error('Failed to configure YouTube playlist resources:', error);
       setPlaylistSetupError(
@@ -471,18 +401,14 @@ export default function StoryKeepDashboard_YouTube({
     }
   };
 
-  const handleConfigContinue = async () => {
+  const prepareFeature = async () => {
     if (!internalBrandConfig) return;
     setIsSaving(true);
     setConfigError(null);
     setMachineState('UPDATE');
 
     try {
-      await installCategory(
-        internalBrandConfig,
-        YOUTUBE_VIDEO_CATEGORY,
-        YOUTUBE_VIDEO_SCHEMA
-      );
+      await installCategory(internalBrandConfig, YOUTUBE_VIDEO_CATEGORY);
       setMachineState('READY');
     } catch (error) {
       console.error('Failed to configure YouTube video resources:', error);
@@ -501,19 +427,11 @@ export default function StoryKeepDashboard_YouTube({
 
   if (machineState === 'CONFIG' || machineState === 'UPDATE') {
     return (
-      <div className="mt-8 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <SetupStep
-          title="YouTube Setup"
-          description="Configure how your YouTube videos are kept in StoryKeep."
-          error={configError}
-          isSaving={isSaving}
-          onContinue={() => void handleConfigContinue()}
-        >
-          We need to create a content definition for your videos. This adds a '
-          {YOUTUBE_VIDEO_CATEGORY}' resource type; each imported video becomes
-          one resource of that type.
-        </SetupStep>
-      </div>
+      <PreparingFeature
+        prepare={prepareFeature}
+        error={configError}
+        busy={isSaving}
+      />
     );
   }
 
@@ -664,17 +582,11 @@ export default function StoryKeepDashboard_YouTube({
               />
             </div>
           ) : (
-            <SetupStep
-              title="Playlists Setup"
-              description="Configure how your YouTube playlists are kept in StoryKeep."
+            <PreparingFeature
+              prepare={preparePlaylists}
               error={playlistSetupError}
-              isSaving={isSavingPlaylistSetup}
-              onContinue={() => void handlePlaylistSetupContinue()}
-            >
-              We need to create a content definition for your playlists. This
-              adds a '{YOUTUBE_PLAYLIST_CATEGORY}' resource type; each imported
-              playlist becomes one resource of that type.
-            </SetupStep>
+              busy={isSavingPlaylistSetup}
+            />
           ))}
 
         {activeTab === 'settings' && (

@@ -1,7 +1,12 @@
 ---
-import { isTenantInitialized, preHealthCheck } from '@/utils/backend';
+import {
+  isSetupCodeNeeded,
+  isTenantInitialized,
+  preHealthCheck,
+} from '@/utils/backend';
 import InitWizard from '@/components/storykeep/widgets/InitWizard';
 
+let setupCodeNeeded = true;
 const isMultiTenant = import.meta.env.PUBLIC_ENABLE_MULTI_TENANT === 'true';
 
 // Only run the "Wizard Check" logic if we are NOT in multi-tenant mode.
@@ -13,6 +18,7 @@ if (!isMultiTenant) {
   if (isTenantInitialized(tenantId)) {
     return Astro.redirect('/storykeep');
   }
+  setupCodeNeeded = isSetupCodeNeeded(tenantId);
 }
 
 const isDev = import.meta.env.DEV;
@@ -38,8 +44,8 @@ const mainStylesUrl = isDev
           <img src="/brand/logo.svg" class="h-16 w-auto" alt="Logo" />
         </div>
       ) : (
-        <div class="max-w-5xl p-3.5 md:p-8">
-          <InitWizard client:load />
+        <div class="mx-auto max-w-5xl p-3.5 md:p-8">
+          <InitWizard setupCodeNeeded={setupCodeNeeded} client:load />
         </div>
       )
     }

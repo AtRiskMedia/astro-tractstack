@@ -157,6 +157,33 @@ export function getCachedFullContentMap(tenantId: string): any[] {
   return tenantFullContentMaps.get()[tenantId]?.data ?? [];
 }
 
+// StoryKeep's own list, for the server render of a page only signed-in people see: it
+// holds drafts. It is fetched with the request's cookie and never put in the map above,
+// which visitors' pages share.
+export async function getStoryKeepContentMap(
+  astro: { request: Request },
+  tenantId: string
+): Promise<any[]> {
+  try {
+    const response = await fetch(
+      `${import.meta.env.PUBLIC_GO_BACKEND}/api/v1/content/full-map`,
+      {
+        headers: {
+          'X-Tenant-ID': tenantId,
+          Cookie: astro.request.headers.get('cookie') || '',
+        },
+      }
+    );
+    if (response.ok) return (await response.json()).data.data;
+    console.error('Failed to fetch the StoryKeep list:', response.status);
+  } catch (error) {
+    console.error('Failed to fetch the StoryKeep list:', error);
+  }
+  return getFullContentMap(tenantId);
+}
+
+// The content map as visitors have it. In the browser of someone signed in to StoryKeep
+// the server gives them their own, with drafts.
 export async function getFullContentMap(tenantId: string): Promise<any[]> {
   const api = new TractStackAPI(tenantId);
   const cached = tenantFullContentMaps.get()[tenantId];

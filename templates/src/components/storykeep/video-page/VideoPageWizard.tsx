@@ -28,6 +28,7 @@ import {
 } from '@/utils/api/transcriptHelpers';
 import {
   executeSavePipeline,
+  PublishFailedError,
   SessionExpiredError,
   type SaveStage,
 } from '@/utils/compositor/savePipeline';
@@ -289,6 +290,8 @@ export default function VideoPageWizard({
   // The latest values, for the generation loop and for Accept.
   const instancesRef = useRef(instances);
   instancesRef.current = instances;
+  // The last save's `publish`, for a save that had to wait for a sign-in.
+  const publishRef = useRef(false);
   const busyRef = useRef(false);
   // The context of a failed save of a new page, kept so a second try saves
   // the same panes.
@@ -931,8 +934,13 @@ export default function VideoPageWizard({
     ? !!story.result?.changed && !story.error
     : items.length > 0 && pendingItems.length === 0 && !assembly.error;
 
-  // `confirmed`: the user already agreed to the panes being replaced.
-  const handleAccept = async (confirmed = false) => {
+  // `confirmed`: the user already agreed to the panes being replaced. `publish`: a new
+  // page is a draft, and this makes it public once it is saved.
+  const handleAccept = async (
+    confirmed = false,
+    publish = publishRef.current
+  ) => {
+    publishRef.current = publish;
     if (busyRef.current || !canSave) return;
 
     // Redo runs freely; the save asks once, naming every pane that will be
@@ -1017,6 +1025,7 @@ export default function VideoPageWizard({
           tenantId,
           backendUrl: goBackend,
           pendingHomePageId: null,
+          publishPageId: !isUpdate && publish ? storyFragmentId : null,
         },
         {
           setStage: (stage) =>
@@ -1039,6 +1048,14 @@ export default function VideoPageWizard({
       );
     } catch (error) {
       busyRef.current = false;
+      if (error instanceof PublishFailedError) {
+        // The page is saved, and its editor offers Publish.
+        window.alert(
+          `${error.message}. The page is a draft: press Publish in the editor.`
+        );
+        openPage();
+        return;
+      }
       if (error instanceof SessionExpiredError) {
         setAccept({ kind: 'signing-in' });
         return;
@@ -1608,7 +1625,7 @@ export default function VideoPageWizard({
             {accept.kind === 'save-failed' && (
               <p className="font-bold text-red-700">
                 The page was not saved: {accept.error} Nothing is lost; press{' '}
-                {isUpdate ? 'Save changes' : 'Accept and save'} to try again.
+                {isUpdate ? 'Save changes' : 'Save'} to try again.
               </p>
             )}
             {accept.kind === 'opening' && (
@@ -1687,24 +1704,41 @@ export default function VideoPageWizard({
                 <ChevronRightIcon className="h-5 w-5" />
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => void handleAccept()}
-                disabled={!canAccept}
-                title={
-                  isUpdate
-                    ? canSave
-                      ? 'Save the changes and open the page in the editor'
-                      : 'Nothing has been changed yet'
-                    : pendingItems.length > 0
-                      ? 'Every section needs its copy first'
-                      : 'Save the page and open it in the editor'
-                }
-                className="inline-flex items-center gap-1 rounded-md bg-green-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <CheckIcon className="h-5 w-5" />
-                {isUpdate ? 'Save changes' : 'Accept and save'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleAccept(false, false)}
+                  disabled={!canAccept}
+                  title={
+                    isUpdate
+                      ? canSave
+                        ? 'Save the changes and open the page in the editor'
+                        : 'Nothing has been changed yet'
+                      : pendingItems.length > 0
+                        ? 'Every section needs its copy first'
+                        : 'Save the page as a draft and open it in the editor'
+                  }
+                  className="inline-flex items-center gap-1 rounded-md bg-green-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <CheckIcon className="h-5 w-5" />
+                  {isUpdate ? 'Save changes' : 'Save'}
+                </button>
+                {!isUpdate && (
+                  <button
+                    type="button"
+                    onClick={() => void handleAccept(false, true)}
+                    disabled={!canAccept}
+                    title={
+                      pendingItems.length > 0
+                        ? 'Every section needs its copy first'
+                        : 'Everyone will be able to see this page'
+                    }
+                    className="inline-flex items-center gap-1 rounded-md bg-cyan-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Save and publish
+                  </button>
+                )}
+              </div>
             )}
           </footer>
         )}

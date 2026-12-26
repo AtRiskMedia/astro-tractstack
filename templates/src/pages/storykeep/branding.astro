@@ -9,7 +9,7 @@ import {
   isMainAdmin,
   getCurrentUser,
 } from '@/utils/auth';
-import { getFullContentMap } from '@/stores/analytics';
+import { getStoryKeepContentMap } from '@/stores/analytics';
 import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { preHealthCheck } from '@/utils/backend';
 import type { LoadData } from '@/types/compositorTypes';
@@ -59,13 +59,13 @@ if (initializing) {
   }
 }
 
-const title = 'Branding | StoryKeep';
+const title = initializing ? 'Welcome | StoryKeep' : 'Branding | StoryKeep';
 
 let fullContentMap;
 const homeSlug = brandConfig.HOME_SLUG || 'hello';
 
 try {
-  fullContentMap = await getFullContentMap(tenantId);
+  fullContentMap = await getStoryKeepContentMap(Astro, tenantId);
 } catch (error) {
   return Astro.redirect(
     `/maint?from=${encodeURIComponent(Astro.url.pathname)}`

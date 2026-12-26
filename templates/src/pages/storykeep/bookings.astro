@@ -4,7 +4,7 @@ import StoryKeepBackdrop from '@/components/storykeep/StoryKeepBackdrop.astro';
 import StoryKeepDashboard from '@/components/storykeep/Dashboard';
 import StoryKeepDashboard_Bookings from '@/components/storykeep/Dashboard_Bookings';
 import { requireAdminOrEditor, isAuthenticated, isAdmin } from '@/utils/auth';
-import { getFullContentMap } from '@/stores/analytics';
+import { getStoryKeepContentMap } from '@/stores/analytics';
 import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { getResourcesByIds } from '@/utils/api/resourceConfig';
 import { preHealthCheck } from '@/utils/backend';
@@ -49,7 +49,7 @@ let relevantResources: ResourceNode[] = [];
 const homeSlug = brandConfig.HOME_SLUG || 'hello';
 
 try {
-  fullContentMap = await getFullContentMap(tenantId);
+  fullContentMap = await getStoryKeepContentMap(Astro, tenantId);
   const knownResources = brandConfig.KNOWN_RESOURCES || {};
   const activeCategories = Object.keys(knownResources);
 

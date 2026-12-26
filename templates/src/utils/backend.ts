@@ -157,6 +157,12 @@ export function isTenantInitialized(tenantId: string): boolean {
   return tenantState !== undefined && !tenantState.needsSetup;
 }
 
+// Whether the first-run form must ask for the installer's code. When the server has not
+// said, it asks: a site that needs the code cannot be set up without it.
+export function isSetupCodeNeeded(tenantId: string): boolean {
+  return freshInstallStore.get()[tenantId]?.setupCodeNeeded !== false;
+}
+
 /**
  * Performs a pre-check to detect if the system requires initial setup.
  * This function is designed to work idiomatically with Astro's control flow.
@@ -211,7 +217,11 @@ export async function preHealthCheck(
       // System requires initial setup. Update state and return a redirect Response.
       freshInstallStore.set({
         ...freshInstallStore.get(),
-        [tenantId]: { needsSetup: true, lastChecked: now },
+        [tenantId]: {
+          needsSetup: true,
+          lastChecked: now,
+          setupCodeNeeded: result.setupCodeNeeded === true,
+        },
       });
 
       return new Response(null, {

@@ -13,6 +13,7 @@ import {
   type YouTubePushState,
 } from '@/utils/api/youtubeConfig';
 import {
+  bunnySettingsToFix,
   getBunnyLibraries,
   getBunnyLibraryStatus,
   applyBunnyRecommendedSettings,
@@ -358,7 +359,7 @@ export default function APIConfigSection({
   // How many of the library's settings stand in the way of transcripts, for the
   // Capabilities panel; null until the library's status has been read.
   const bunnyLibraryToFix = bunnyLibraryStatus
-    ? bunnyDevChecklist.filter((item) => item.ok === false).length
+    ? bunnySettingsToFix(bunnyLibraryStatus)
     : null;
 
   const handleBunnyLibraryChange = (libraryId: string) => {
@@ -723,8 +724,8 @@ export default function APIConfigSection({
         </h3>
         <div className="mt-2 max-w-xl text-sm text-gray-500">
           <p>
-            Configure external services to enable advanced features like AI,
-            Commerce, and Email.
+            Configure external services to enable drafting help, Commerce, and
+            Email.
           </p>
         </div>
 

@@ -1,3 +1,4 @@
+import { setPagePublished } from '@/utils/api/pagePublish';
 import {
   getPendingImageOperation,
   clearPendingImageOperation,
@@ -36,6 +37,7 @@ export type SaveStage =
   | 'SAVING_PANES'
   | 'SAVING_STORY_FRAGMENTS'
   | 'LINKING_FILES'
+  | 'PUBLISHING'
   | 'UPDATING_HOME_PAGE'
   | 'COMPLETED'
   | 'ERROR';
@@ -55,6 +57,8 @@ export interface SavePipelineConfig {
   tenantId: string;
   backendUrl: string;
   pendingHomePageId: string | null;
+  /** The page to publish once everything is saved. A save alone never publishes. */
+  publishPageId?: string | null;
 }
 
 export interface SavePipelineResult {
@@ -72,6 +76,17 @@ export class SessionExpiredError extends Error {
   constructor() {
     super('Your sign-in has expired.');
     this.name = 'SessionExpiredError';
+  }
+}
+
+/**
+ * Everything was saved, and the page is still a draft: only the publishing failed. The
+ * same save run again has nothing left to write but that.
+ */
+export class PublishFailedError extends Error {
+  constructor(reason: string) {
+    super(`Saved, but not published: ${reason}`);
+    this.name = 'PublishFailedError';
   }
 }
 
@@ -105,6 +120,7 @@ export async function executeSavePipeline(
     tenantId,
     backendUrl,
     pendingHomePageId,
+    publishPageId = null,
   } = config;
   const {
     setStage,
@@ -175,7 +191,8 @@ export async function executeSavePipeline(
     relevantNodeCount === 0 &&
     nodesWithPendingFiles.length === 0 &&
     storyFragmentsWithPendingImages.length === 0 &&
-    !pendingHomePageId
+    !pendingHomePageId &&
+    !publishPageId
   ) {
     logDebug('No changes to save');
     setStage('COMPLETED');
@@ -861,6 +878,29 @@ export async function executeSavePipeline(
     }
   }
 
+  // Clears the editor's state once what it held is stored.
+  const markSaved = () => {
+    ctx.cleanNodes(ctx.getDirtyNodes().map((node) => node.id));
+    ctx.clearUndoHistory();
+  };
+
+  // Before the home page is moved: a draft cannot be the home page.
+  if (publishPageId) {
+    setStage('PUBLISHING');
+    setIsIndeterminateStage(true);
+    logDebug(`Publishing page ${publishPageId}`);
+    try {
+      await setPagePublished(tenantId, publishPageId, true);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Unknown error';
+      logDebug(`Publishing failed: ${reason}`);
+      markSaved();
+      throw new PublishFailedError(reason);
+    } finally {
+      setIsIndeterminateStage(false);
+    }
+  }
+
   if (pendingHomePageId) {
     setStage('UPDATING_HOME_PAGE');
     setIsIndeterminateStage(true);
@@ -951,9 +991,8 @@ export async function executeSavePipeline(
     ? (ctx.allNodes.get().get(savedNode.id) as PaneNode | StoryFragmentNode)
         ?.slug || null
     : null;
-  ctx.cleanNodes(ctx.getDirtyNodes().map((node) => node.id));
+  markSaved();
   if (pendingHomePageId) pendingHomePageIdStore.set(null);
-  ctx.clearUndoHistory();
 
   setStage('COMPLETED');
   setProgress(100);

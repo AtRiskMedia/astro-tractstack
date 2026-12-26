@@ -29,6 +29,34 @@ export async function saveBrandConfig(
   }
 }
 
+// The answers of setup, and the few fields its first screen asks for. Each is sent alone,
+// so nothing else of the brand config is touched. No other save sends STORYKEEPER_KINDS
+// or SETUP_SKIPPED (convertToBackendFormat leaves them out): a form that was open while
+// they changed would otherwise put the old ones back, or turn "never asked" into "none".
+export type SetupFields = Pick<
+  BrandConfig,
+  | 'STORYKEEPER_KINDS'
+  | 'SETUP_SKIPPED'
+  | 'SITE_INIT'
+  | 'OGTITLE'
+  | 'ADMIN_EMAIL_NAME'
+  | 'BRAND_COLOURS'
+  | 'SITE_URL'
+> & { LOGO_BASE64?: string };
+
+export async function saveSetupFields(
+  tenantId: string,
+  fields: SetupFields
+): Promise<void> {
+  const response = await new TractStackAPI(tenantId).put(
+    '/api/v1/config/brand',
+    fields
+  );
+  if (!response.success) {
+    throw new Error(response.error || 'Could not save');
+  }
+}
+
 export async function getBrandConfig(tenantId: string): Promise<BrandConfig> {
   const api = new TractStackAPI(tenantId);
   try {

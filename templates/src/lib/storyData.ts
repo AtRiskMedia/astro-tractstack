@@ -1,4 +1,5 @@
 import { handleFailedResponse } from '@/utils/backend';
+import { isAuthenticated } from '@/utils/auth';
 import { isPageSlug } from '@/utils/safeUrl';
 import type { ImpressionNode } from '@/types/compositorTypes';
 import {
@@ -18,6 +19,8 @@ export interface StoryData {
   fragments: Record<string, string>;
   menu: any;
   isHome: boolean;
+  // false for a draft, which only a signed-in admin or editor is given.
+  isPublished?: boolean;
   created: string;
   socialImagePath?: string | null;
   // Only on a striped page: the page's `striping` meta value, and what the
@@ -64,6 +67,10 @@ export async function getStoryData(
     headers: {
       'X-Tenant-ID': tenantId,
       'X-TractStack-Session-ID': sessionId,
+      // Someone signed in to StoryKeep sees drafts at their own address.
+      ...(isAuthenticated(astro) && {
+        Cookie: astro.request.headers.get('cookie') || '',
+      }),
     },
   });
 

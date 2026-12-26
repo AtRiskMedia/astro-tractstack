@@ -1,7 +1,5 @@
 import { atom } from 'nanostores';
 
-export const skipWizard = atom<boolean>(false);
-
 export interface ContentNavigationState {
   manageSubtab:
     | 'summary'
@@ -108,4 +106,18 @@ export function restoreTabNavigation() {
   return {
     manageSubtab: state.manageSubtab,
   };
+}
+
+// Raised after a save that changes what the StoryKeep tabs read (a feature switched
+// on or off), so the tabs are drawn again without a page load. The tabs and the
+// screen under them are separate islands.
+const BRAND_CHANGED = 'storykeep:brand-changed';
+
+export function announceBrandChange(): void {
+  window.dispatchEvent(new Event(BRAND_CHANGED));
+}
+
+export function onBrandChange(listener: () => void): () => void {
+  window.addEventListener(BRAND_CHANGED, listener);
+  return () => window.removeEventListener(BRAND_CHANGED, listener);
 }

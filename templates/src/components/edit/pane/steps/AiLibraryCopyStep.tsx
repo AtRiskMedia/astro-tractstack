@@ -220,9 +220,7 @@ export const AiLibraryCopyStep = ({
 
         if (copyMode === 'prompt') {
           if (!shellResult || shellResult === '{}') {
-            throw new Error(
-              'Could not generate a valid AI shell from this design.'
-            );
+            throw new Error('This design could not be used for a draft.');
           }
 
           const copyResult = await writeCopy({

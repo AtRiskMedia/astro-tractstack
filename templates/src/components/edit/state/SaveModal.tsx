@@ -4,10 +4,11 @@ import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
 import { navigate } from 'astro:transitions/client';
 import { getCtx } from '@/stores/nodes';
-import { pendingHomePageIdStore } from '@/stores/storykeep';
+import { pagePublishedStore, pendingHomePageIdStore } from '@/stores/storykeep';
 import { startLoadingAnimation } from '@/utils/helpers';
 import {
   executeSavePipeline,
+  PublishFailedError,
   SessionExpiredError,
 } from '@/utils/compositor/savePipeline';
 import SignInDialog from '@/components/edit/state/SignInDialog';
@@ -21,6 +22,7 @@ type SaveStage =
   | 'SAVING_PANES'
   | 'SAVING_STORY_FRAGMENTS'
   | 'LINKING_FILES'
+  | 'PUBLISHING'
   | 'UPDATING_HOME_PAGE'
   | 'COMPLETED'
   | 'ERROR';
@@ -41,6 +43,8 @@ interface SaveModalProps {
   onClose: () => void;
   isSandboxMode?: boolean;
   hydrate?: boolean;
+  /** Set to publish this page once it is saved. */
+  publishPageId?: string | null;
 }
 
 const INDETERMINATE_STAGES: SaveStage[] = [
@@ -48,6 +52,7 @@ const INDETERMINATE_STAGES: SaveStage[] = [
   'SAVING_PANES',
   'LINKING_FILES',
   'PROCESSING_STYLES',
+  'PUBLISHING',
   'UPDATING_HOME_PAGE',
 ];
 
@@ -100,6 +105,7 @@ export default function SaveModal({
   onClose,
   isSandboxMode = false,
   hydrate = false,
+  publishPageId = null,
 }: SaveModalProps) {
   const [stage, setStage] = useState<SaveStage>('PREPARING');
   const [progress, setProgress] = useState(0);
@@ -117,6 +123,8 @@ export default function SaveModal({
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const [nothingToSave, setNothingToSave] = useState(false);
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  // Everything was saved and only the publishing failed.
+  const [notPublished, setNotPublished] = useState(false);
   const isCreateMode = slug === 'create';
   const goBackend = goBackendUrl();
   const tenantId =
@@ -142,6 +150,7 @@ export default function SaveModal({
     if (isSaving.current) return;
     isSaving.current = true;
     setError(null);
+    setNotPublished(false);
 
     try {
       const result = await executeSavePipeline(
@@ -154,6 +163,7 @@ export default function SaveModal({
           tenantId,
           backendUrl: goBackend,
           pendingHomePageId: pendingHomePageIdStore.get(),
+          publishPageId,
         },
         {
           setStage,
@@ -163,6 +173,7 @@ export default function SaveModal({
           setIsIndeterminateStage,
         }
       );
+      if (publishPageId) pagePublishedStore.set(true);
       setSavedSlug(result.savedSlug);
       setNothingToSave(result.nothingToSave);
     } catch (err) {
@@ -173,6 +184,7 @@ export default function SaveModal({
         setNeedsSignIn(true);
       } else {
         setStage('ERROR');
+        setNotPublished(err instanceof PublishFailedError);
         const errorMessage =
           err instanceof Error && err.message
             ? err.message
@@ -258,6 +270,9 @@ export default function SaveModal({
         break;
       case 'PROCESSING_STYLES':
         description = 'Processing styles...';
+        break;
+      case 'PUBLISHING':
+        description = 'Publishing...';
         break;
       case 'UPDATING_HOME_PAGE':
         description = 'Updating home page...';
@@ -420,13 +435,19 @@ export default function SaveModal({
                 <div className="mb-4 rounded bg-green-50 p-3 text-green-800">
                   {nothingToSave
                     ? 'There were no changes to save.'
-                    : 'Save completed successfully!'}
+                    : publishPageId
+                      ? 'Published. Everyone can see this page now.'
+                      : isContext || hydrate || pagePublishedStore.get()
+                        ? 'Save completed successfully!'
+                        : 'Saved as a draft. Only people signed in to StoryKeep can see it.'}
                 </div>
               )}
 
               {stage === 'ERROR' && (
                 <div className="mb-4 rounded bg-red-50 p-3 text-red-800">
-                  <div className="font-bold">Save failed</div>
+                  <div className="font-bold">
+                    {notPublished ? 'Still a draft' : 'Save failed'}
+                  </div>
                   <div className="mt-1 text-sm">{error}</div>
                 </div>
               )}
@@ -470,6 +491,17 @@ export default function SaveModal({
                         Dashboard
                       </a>
                     </>
+                  )}
+                  {stage === 'ERROR' && notPublished && (
+                    <button
+                      onClick={() => {
+                        setStage('PREPARING');
+                        runSaveProcess();
+                      }}
+                      className="rounded bg-cyan-600 px-4 py-2 text-white transition-colors hover:bg-cyan-700"
+                    >
+                      Publish
+                    </button>
                   )}
                   {stage === 'ERROR' && (
                     <button

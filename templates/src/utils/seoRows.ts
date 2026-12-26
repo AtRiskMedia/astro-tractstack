@@ -14,6 +14,8 @@ export interface SeoRow {
   kind: 'page' | 'context';
   title: string;
   slug: string;
+  // A page that is not published yet: only StoryKeep lists it.
+  isDraft: boolean;
   description: string;
   // A context page has no topics.
   topics: string[];
@@ -37,6 +39,7 @@ export function seoRows(contentMap: FullContentMapItem[]): SeoRow[] {
       kind: isPage ? 'page' : 'context',
       title: item.title,
       slug: item.slug,
+      isDraft: item.isPublished === false,
       description,
       topics,
       imagePath,

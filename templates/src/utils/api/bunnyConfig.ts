@@ -21,6 +21,19 @@ export interface BunnyLibraryStatus {
   hasReferrerRules: boolean;
 }
 
+// How many of a library's settings stand in the way of a transcript.
+export function bunnySettingsToFix(status: BunnyLibraryStatus): number {
+  return [
+    status.enableMP4Fallback,
+    status.keepOriginalFiles,
+    status.exposeOriginals,
+    !status.blockNoneReferrer,
+    !status.hasReferrerRules,
+    !status.zoneSecurityEnabled,
+    !status.enableDRM,
+  ].filter((ready) => !ready).length;
+}
+
 export interface BunnySkippedSetting {
   setting: string;
   reason: string;

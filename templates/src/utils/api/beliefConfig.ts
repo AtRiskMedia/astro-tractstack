@@ -16,6 +16,9 @@ export async function saveBelief(
     `/api/v1/nodes/beliefs/${beliefState.id}`,
     beliefData
   );
+  if (!response.success) {
+    throw new Error(apiErrorMessage(response, 'Failed to save the question'));
+  }
   return response.data as BeliefNode;
 }
 
@@ -30,6 +33,9 @@ export async function createBelief(
   const beliefData = convertToBackendFormat(beliefState);
 
   const response = await api.post('/api/v1/nodes/beliefs/create', beliefData);
+  if (!response.success) {
+    throw new Error(apiErrorMessage(response, 'Failed to create the question'));
+  }
   return response.data as BeliefNode;
 }
 

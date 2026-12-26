@@ -5,6 +5,46 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.18.0] - 2026-12-25
+
+**Before the upgrade, a site made earlier needs this on its database, once:** `ALTER TABLE storyfragments ADD COLUMN is_published BOOLEAN NOT NULL DEFAULT 1;`. Without it every page fails. Every page it has stays published, and 2.17.0 runs on with the column there. A new site is made with it.
+
+### Added
+
+- **A new site is asked "What kind of story are you keeping?"** (`FirstRun.tsx`): Video, Booking, YouTube, Shop, any number or none. A short screen follows for the site's name, a set of colours, a logo and the address, and both are saved together. A site that is already set up is never asked. The answer is `STORYKEEPER_KINDS` in the brand config; it switches nothing on.
+- **Your StoryKeep** (`YourStoryKeep.tsx`) replaces the Setup Progress card. Every step is in view and can be done in any order, says who may do it, and can be set aside with "Not for me", which is stored (`SETUP_SKIPPED`). Each kind of story has a card with its way from nothing to a published page. What is done is read from the site. The steps are plain functions in `utils/setupSteps.ts`.
+- **Draft pages.** Every new page is a draft. The editor offers Save and Save and publish; once all is saved, Publish; and Unpublish in the page's settings, which names the menus that link to the page. A draft's address answers 404 to visitors, and the page is in no list, sitemap, feed, `llms.txt` or search. Someone signed in to StoryKeep sees it at its own address, marked, with `noindex`. The home page is always published. If only the publishing fails, the save window says the page is saved and offers Publish again.
+- StoryKeep has a list of pages of its own (`getStoryKeepContentMap`), which holds drafts. It is fetched with the request's cookie and is never put in the list that visitors' pages share.
+- **Speak to different visitors:** one form (`AskVisitors.tsx`) makes a question, its answers, and a section for each answer shown only to those who gave it. The sections are added in the open editor, not saved, as one step to undo (`utils/compositor/visitorQuestion.ts`).
+- **Make the Page** makes the first page of Booking, YouTube or Shop: a line of words to rewrite and the kind's blocks, with the home page's menu, as a draft (`utils/compositor/blockPage.ts`).
+- Until the home page has a section, visitors see "This site is being set up" (`lib/beingSetUp.ts`). They were sent to the staff sign-in page. Any other page with no sections answers 404.
+- Links can open a tab of the Bookings, Shopify, Transcripts and YouTube areas with `?tab=`.
+
+### Changed
+
+- The install form has its Install button on the page from the start; it slid up only once something was typed. It asks for a setup code only on an install that has one, and then requires it. It signs the new account in, and says that its username is `admin`.
+- A form shows an error once its field has been changed and left, or when Save is pressed, which marks every field at fault and goes to the first. Save is no longer greyed out for a reason that is not shown (`useFormState.ts`).
+- Site URL, slogan and footer are no longer required in Branding. An empty slogan or footer clears it.
+- Switching Bookings on asks for opening hours with the time zone, starting from Monday to Friday, 09:00 to 17:00. A site that is on with no hours says that nobody can book.
+- A feature's tab appears or goes as soon as its switch is changed.
+- The four feature areas make their resource type the first time they are opened. They asked for a click on Continue. The types are in one place, `utils/resourceTypes.ts`.
+- Plain names on screen. Beliefs are Visitor questions; No Magic Path and Has Magic Path are Everyone sees this and Only some visitors see this; Code Hook is Ready-made Block. Nothing stored is renamed.
+- The editor says what the author does and gets, a draft to edit, and no longer that AI writes, styles or codes a section.
+- The notice that a key is needed leads the main admin to Advanced, and tells anyone else who to ask.
+
+### Fixed
+
+- Links to a section of Branding (`#assets`, `#seo`, `#socials`) go to it.
+- Setup links use the home page's own address, not `/hello/edit`.
+- Creating or saving a question that the server refused looked as if it had worked.
+- With no footer text, the footer no longer ends in a stray bar.
+
+### Removed
+
+- The Email Sign-up widget and its "Sign up form" design. It never drew a form on a live site. A pane that still holds one shows visitors nothing, and the editor marks it so it can be deleted.
+
+Needs the matching tractstack-go, which has the draft rule, the two settings and the key checks.
+
 #### [2.17.0] - 2026-12-25
 
 ### Fixed

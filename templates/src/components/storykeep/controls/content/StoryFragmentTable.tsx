@@ -23,13 +23,14 @@ const StoryFragmentTable = ({
   const [isLoading, setIsLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
+  const [draftsOnly, setDraftsOnly] = useState(false);
 
   const itemsPerPage = 20;
 
   // Helper function to get status display
   const getStatus = (item: FullContentMapItem): string => {
     if (item.slug === homeSlug) return 'Home';
-    return 'Published'; // Assuming all fragments are published for now
+    return item.isPublished === false ? 'Draft' : 'Published';
   };
 
   // Subscribe to orphan analysis store
@@ -47,15 +48,18 @@ const StoryFragmentTable = ({
 
   // Apply search filter
   const filteredFragments = useMemo(() => {
-    if (!searchTerm.trim()) return storyFragments;
+    const listed = draftsOnly
+      ? storyFragments.filter((item) => item.isPublished === false)
+      : storyFragments;
+    if (!searchTerm.trim()) return listed;
 
     const search = searchTerm.toLowerCase();
-    return storyFragments.filter(
+    return listed.filter(
       (item) =>
         item.title.toLowerCase().includes(search) ||
         item.slug.toLowerCase().includes(search)
     );
-  }, [storyFragments, searchTerm]);
+  }, [storyFragments, searchTerm, draftsOnly]);
 
   // Calculate pagination
   const totalPages = Math.ceil(filteredFragments.length / itemsPerPage);
@@ -200,6 +204,21 @@ const StoryFragmentTable = ({
           }}
           className="w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-cyan-700 focus:ring-cyan-700"
         />
+        {(draftsOnly ||
+          storyFragments.some((item) => item.isPublished === false)) && (
+          <label className="mt-2 flex items-center gap-2 text-sm text-gray-700">
+            <input
+              type="checkbox"
+              checked={draftsOnly}
+              onChange={(e) => {
+                setDraftsOnly(e.target.checked);
+                setCurrentPage(1);
+              }}
+              className="h-4 w-4 rounded border-gray-300 text-cyan-700 focus:ring-cyan-700"
+            />
+            Drafts only
+          </label>
+        )}
       </div>
 
       {/* Table Container */}
@@ -220,7 +239,7 @@ const StoryFragmentTable = ({
               />
             </svg>
             <h3 className="mt-2 text-sm font-bold text-gray-900">
-              {searchTerm
+              {searchTerm || draftsOnly
                 ? 'No matching story fragments found'
                 : 'No story fragments'}
             </h3>
@@ -301,7 +320,9 @@ const StoryFragmentTable = ({
                             'inline-flex rounded-full px-2 text-xs font-bold leading-5',
                             item.slug === homeSlug
                               ? 'bg-blue-100 text-blue-800'
-                              : 'bg-green-100 text-green-800'
+                              : item.isPublished === false
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-green-100 text-green-800'
                           )}
                         >
                           {getStatus(item)}

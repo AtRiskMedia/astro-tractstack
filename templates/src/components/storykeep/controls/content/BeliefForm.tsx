@@ -92,7 +92,7 @@ export default function BeliefForm({
     },
     unsavedChanges: {
       enableBrowserWarning: true,
-      browserWarningMessage: 'Your belief changes will be lost!',
+      browserWarningMessage: 'Your changes to this question will be lost!',
     },
   });
 
@@ -193,12 +193,12 @@ export default function BeliefForm({
     <div className="space-y-8">
       <div className="border-b border-gray-200 pb-4">
         <h2 className="text-2xl font-bold text-gray-900">
-          {isCreate ? 'Create Belief' : 'Edit Belief'}
+          {isCreate ? 'New Visitor Question' : 'Edit Visitor Question'}
         </h2>
         <p className="mt-2 text-sm text-gray-600">
           {isCreate
-            ? 'Create a new belief to power adaptive content and magic paths.'
-            : 'Edit the belief configuration and scale options.'}
+            ? 'A question for your visitors. Their answers decide which sections they see.'
+            : 'Change the question and the answers it offers.'}
         </p>
       </div>
 
@@ -206,11 +206,11 @@ export default function BeliefForm({
 
       <div className="rounded-md bg-blue-50 p-4">
         <div className="text-sm text-blue-700">
-          <p className="font-bold">What are Beliefs?</p>
+          <p className="font-bold">How do visitor questions work?</p>
           <p className="mt-1">
-            Beliefs power "magic paths" and adaptive content. They track visitor
-            preferences and enable personalized experiences based on user
-            interactions.
+            A widget on a page asks the question. Each section of the page can
+            then show to everyone, or only to visitors who gave a certain
+            answer.
           </p>
           <ul className="mt-2 list-inside list-disc space-y-1">
             <li>
@@ -220,7 +220,10 @@ export default function BeliefForm({
             <li>
               Use <strong>Yes/No</strong> scale for "Toggle Belief" widgets
             </li>
-            <li>Link pane visibility to belief states for adaptive content</li>
+            <li>
+              In the page editor, choose who sees a section with{' '}
+              <strong>Everyone sees this</strong>
+            </li>
           </ul>
         </div>
       </div>
@@ -230,7 +233,7 @@ export default function BeliefForm({
           value={formState.state.title}
           onChange={(value) => formState.updateField('title', value)}
           label="Title"
-          placeholder="Enter belief title"
+          placeholder="The question"
           error={formState.errors.title}
           required
         />
@@ -240,7 +243,7 @@ export default function BeliefForm({
             value={formState.state.slug}
             onChange={(value) => formState.updateField('slug', value)}
             label="Slug"
-            placeholder="Enter belief slug"
+            placeholder="A short name, letters only"
             error={formState.errors.slug}
             disabled={beliefInUse}
             required
@@ -364,8 +367,8 @@ export default function BeliefForm({
 
       <UnsavedChangesBar
         formState={formState}
-        message="You have unsaved belief changes"
-        saveLabel="Save Belief"
+        message="You have unsaved changes to this question"
+        saveLabel="Save Question"
         cancelLabel="Discard Changes"
       />
 

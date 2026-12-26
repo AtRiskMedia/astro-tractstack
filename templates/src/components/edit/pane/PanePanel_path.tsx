@@ -207,7 +207,7 @@ const PaneMagicPathPanel = ({ nodeId, setMode }: PaneMagicPathPanelProps) => {
     <div className="group mb-4 w-full rounded-b-md bg-white px-1.5 py-6 shadow-inner">
       <div className="px-3.5">
         <div className="mb-4 flex justify-between">
-          <h3 className="text-lg font-bold">Magic Paths</h3>
+          <h3 className="text-lg font-bold">Who sees this</h3>
           <div className="space-x-2">
             <button
               onClick={() => setMode(PaneConfigMode.DEFAULT)}

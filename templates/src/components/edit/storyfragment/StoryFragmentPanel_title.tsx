@@ -22,6 +22,9 @@ const StoryFragmentOpenGraphPanel = ({
   const [isValid, setIsValid] = useState(false);
   const [warning, setWarning] = useState(false);
   const [charCount, setCharCount] = useState(0);
+  // Too short is said once the box has been left, not before anything is typed.
+  const [left, setLeft] = useState(false);
+  const tooShort = left && charCount < 5;
 
   const ctx = getCtx();
   const allNodes = ctx.allNodes.get();
@@ -45,6 +48,7 @@ const StoryFragmentOpenGraphPanel = ({
   };
 
   const handleTitleBlur = () => {
+    setLeft(true);
     if (title.length >= 5) {
       // Only update if meets minimum length
       const ctx = getCtx();
@@ -92,7 +96,7 @@ const StoryFragmentOpenGraphPanel = ({
               }
             }}
             className={`w-full rounded-md border px-2 py-1 pr-16 ${
-              charCount < 5
+              tooShort
                 ? 'border-red-500 bg-red-50'
                 : isValid
                   ? 'border-green-500 bg-green-50'
@@ -100,10 +104,10 @@ const StoryFragmentOpenGraphPanel = ({
                     ? 'border-yellow-500 bg-yellow-50'
                     : 'border-gray-300'
             }`}
-            placeholder="Enter story fragment title (50-60 characters recommended)"
+            placeholder="Enter a page title (50-60 characters recommended)"
           />
           <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-2">
-            {charCount < 5 ? (
+            {tooShort ? (
               <ExclamationTriangleIcon className="h-5 w-5 text-red-500" />
             ) : isValid ? (
               <CheckIcon className="h-5 w-5 text-green-500" />
@@ -112,7 +116,7 @@ const StoryFragmentOpenGraphPanel = ({
             ) : null}
             <span
               className={`text-sm ${
-                charCount < 5
+                tooShort
                   ? 'text-red-500'
                   : isValid
                     ? 'text-green-500'
@@ -162,7 +166,7 @@ const StoryFragmentOpenGraphPanel = ({
             </ul>
           </div>
           <div className="py-4">
-            {charCount < 5 && (
+            {tooShort && (
               <span className="text-red-500">
                 Title must be at least 5 characters
               </span>
