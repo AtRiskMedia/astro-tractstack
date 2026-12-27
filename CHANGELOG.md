@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-#### [2.20.0] - 2026-12-26
+#### [2.20.0] - 2026-12-27
 
 **Points, plans and pricing.** For sites that `tractstack-saas` sets up. A site on a server of your own is as it was. No SQL: no table of a site changes. It needs the matching `tractstack-go`.
 
@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Magic paths are found, and you check them** (`PathsCheck.tsx`). A path is content the site has already, taken word for word; one with too little is none, and people are never divided between visitors. A draft stops before its cards and shows the paths, each with the passages it is made of: uncheck one, **Refine with feedback**, **Look for another path**, or **Continue**. **Who comes to you**, with "What would you tell them?", is gone.
 - **A draft shows its steps** while it is made (`Progress.tsx`), each with a clock, and says so when the writing service is slow. It no longer says that you can leave the page.
+- **Skip this wizard** is the new name of **Later**, on the start screen of a new site.
+- **Make it yours** always asks for the slogan and the line at the foot of every page. Before, it did so only with a draft.
 - On the free plan, **Domains** says that a domain comes with Starter, and offers the way back to the first address.
 - A multi-site install knows `<id>.agenticwebpress.org` without asking. `<id>.freewebpress.com` and `<id>.tractstack.com` are looked up as any other name is.
 - Order forms of `/sandbox` say "Site id: the first part of its address" for a plan named `free`.
