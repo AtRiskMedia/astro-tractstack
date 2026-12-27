@@ -23,6 +23,8 @@ describe('template files reach a site', () => {
   for (const folder of [
     'templates/src/utils/compositor',
     'templates/src/components/edit/pane',
+    'templates/src/components/form/advanced',
+    'templates/src/components/storykeep/widgets',
     'templates/src/utils/press',
     'templates/src/components/press',
     'templates/src/components/sandbox',

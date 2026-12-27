@@ -24,7 +24,8 @@ import DraftFrame from './DraftFrame';
 import PressBuild from './PressBuild';
 import PressStart from './PressStart';
 import { card, field, label, primary, quiet, textLink } from './styles';
-import type { BrandConfig } from '@/types/tractstack';
+import HostedPoints from '@/components/form/advanced/HostedPoints';
+import type { BrandConfig, HostedState } from '@/types/tractstack';
 
 interface StartScreenProps {
   brandConfig: BrandConfig;
@@ -108,6 +109,7 @@ export default function StartScreen({
   const [facts, setFacts] = useState<{
     channels: 'any' | 'own' | 'none';
     writes: boolean;
+    points?: HostedState;
   } | null>(null);
   const [build, setBuild] = useState('');
   const [problem, setProblem] = useState('');
@@ -148,7 +150,11 @@ export default function StartScreen({
           !answer.id && isMain
             ? await arrivedSuitcase().catch(() => null)
             : null;
-        setFacts({ channels: answer.channels, writes: answer.writes });
+        setFacts({
+          channels: answer.channels,
+          writes: answer.writes,
+          points: answer.points,
+        });
         // Saved, and then left before the site was set up: that is what is left to do.
         if (!answer.id && !waiting && answer.saved && !setUp) {
           await opened(answer.saved).catch(() => {});
@@ -473,7 +479,7 @@ export default function StartScreen({
           className={textLink}
           onClick={() => setLater(true)}
         >
-          Later
+          Skip this wizard
         </button>
       )}
     </>
@@ -525,6 +531,16 @@ export default function StartScreen({
       mayBring
       way={bringing ? 'bring' : problem ? 'words' : 'address'}
       problem={problem}
+      points={
+        facts.points && (
+          <HostedPoints
+            state={facts.points}
+            tenantId={tenantId()}
+            isMain={isMain}
+            onlyWhenShort
+          />
+        )
+      }
       onBegun={(id) => {
         setProblem('');
         setBringing(false);

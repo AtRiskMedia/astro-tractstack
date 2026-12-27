@@ -25,7 +25,7 @@ export const learningStatus = (view: PressView): string =>
       ? 'Working out who you are'
       : view.steps.cards
         ? 'Dealing your cards'
-        : 'Working out who comes to you';
+        : 'Finding the paths in it';
 
 // What is being learned, as it is learned: their pages, their pictures, then what they say.
 export default function Learning({

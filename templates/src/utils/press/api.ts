@@ -10,13 +10,22 @@ export interface PressLink {
   href: string;
 }
 
+// A path that is in the content: what it is made of, word for word.
 export interface PressVisitor {
   key: string;
   name: string;
   came?: string;
-  needs?: unknown[];
-  by: 'loop' | 'author';
-  line?: string;
+  what?: string;
+  found?: { words: string; from: string }[];
+  items?: string[];
+}
+
+// The paths that were found, for their author to look at. needed: the draft waits for it.
+export interface PressCheck {
+  needed: boolean;
+  offered: PressVisitor[];
+  kept: string[];
+  direction?: string;
 }
 
 export interface PressBrief {
@@ -144,7 +153,6 @@ export interface PressCard {
   gaps: string[] | null;
   facts: { id: string; fact: string; quote: string; from: string }[];
   visitors: PressVisitor[];
-  byAuthor: boolean;
   logo: string;
 }
 
@@ -178,6 +186,7 @@ export interface PressView {
   whole: boolean;
   pages: PressPage[];
   candidate: boolean;
+  check?: PressCheck;
   question: string;
   held: PressPane[];
   // Pages a person changed in the editor.
@@ -220,6 +229,7 @@ export const PRESS_CALLS = {
   keep: ['PUT', '/api/v1/builds/:id/panes/:part'],
   page: ['PUT', '/api/v1/builds/:id/pages/:part'],
   change: ['POST', '/api/v1/builds/:id/change'],
+  paths: ['POST', '/api/v1/builds/:id/paths'],
   picture: ['GET', '/api/v1/builds/:id/pictures/:part?size=:size'],
   full: ['POST', '/api/v1/builds/:id/pictures/full'],
   suitcase: ['GET', '/api/v1/builds/:id/suitcase?release=:release'],
@@ -259,11 +269,14 @@ export function pressPath(
 export class PressError extends Error {
   code: string;
   resets?: string;
-  constructor(code: string, resets?: string) {
+  // The points a hosted site has, when they are too few.
+  left?: number;
+  constructor(code: string, resets?: string, left?: number) {
     super(code);
     this.name = 'PressError';
     this.code = code;
     this.resets = resets;
+    this.left = left;
   }
 }
 
@@ -277,7 +290,8 @@ async function read(response: Response): Promise<any> {
   if (!response.ok) {
     throw new PressError(
       body?.error || `Something went wrong (${response.status}). Try again.`,
-      body?.resets
+      body?.resets,
+      body?.left
     );
   }
   return body;

@@ -71,10 +71,11 @@ export async function saveAdvancedConfig(
   }
 }
 
-// The text services with a key on this site.
+// The text services this site can use.
 export const textServicesSaved = (
   status: AdvancedConfigStatus
 ): TextServiceId[] => [
+  ...(status.hostedPlan ? (['included'] as const) : []),
   ...(status.claudeAPIKeySet ? (['claude'] as const) : []),
   ...(status.openaiAPIKeySet ? (['openai'] as const) : []),
   ...(status.geminiAPIKeySet ? (['gemini'] as const) : []),

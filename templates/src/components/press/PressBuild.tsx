@@ -17,6 +17,8 @@ import { cardPictures } from '@/utils/press/cards';
 import Cards from './Cards';
 import DraftFrame from './DraftFrame';
 import Learning, { learningStatus } from './Learning';
+import PathsCheck from './PathsCheck';
+import Progress from './Progress';
 import WhoYouAre from './WhoYouAre';
 import { card, primary, quiet, textLink } from './styles';
 
@@ -50,13 +52,10 @@ function Paths({
       aria-label="Magic paths"
       className="mb-6 rounded-lg border-2 border-cyan-600 bg-cyan-50 p-4 md:p-6"
     >
-      {!view.card?.byAuthor && (
-        <p className="text-lg font-bold text-gray-900">
-          <span aria-hidden="true">✨ </span>
-          Your {view.source.kind === 'youtube' ? 'channel' : 'site'} is a
-          candidate for magic paths.
-        </p>
-      )}
+      <p className="text-lg font-bold text-gray-900">
+        <span aria-hidden="true">✨ </span>
+        Your magic paths
+      </p>
       <p className="mt-1 text-gray-700">
         Your page changes for each kind of visitor.
       </p>
@@ -147,7 +146,7 @@ export default function PressBuild({
   const [page, setPage] = useState(0);
   const [seenAs, setSeenAs] = useState('');
   const [pictures, setPictures] = useState<Record<string, string>>({});
-  const [askWho, setAskWho] = useState(false);
+  const [showPaths, setShowPaths] = useState(false);
   const run = useRef<PressRun | null>(null);
   const asked = useRef(new Set<string>());
 
@@ -300,14 +299,10 @@ export default function PressBuild({
       {kit ? (
         <p className={`${card} text-sm text-gray-700`}>
           You have changed these pages by hand, so they are kept as they are.
-          Once they are on your own site you can go on asking who comes.
+          Your draft goes on from here in the editor.
         </p>
       ) : (
-        <WhoYouAre
-          view={view}
-          open={askWho}
-          onChanged={() => run.current?.again()}
-        />
+        <WhoYouAre view={view} onChanged={() => run.current?.again()} />
       )}
       {(view.card.gaps || []).length > 0 && (
         <section className={card}>
@@ -337,6 +332,16 @@ export default function PressBuild({
       Start again
     </button>
   );
+
+  // The paths come before the cards, and nothing is written until they were looked at.
+  if (dealt && view.check?.needed) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <PathsCheck view={view} onChanged={() => run.current?.again()} />
+        <div className="mt-4">{startAgain}</div>
+      </div>
+    );
+  }
 
   if (dealt) {
     return (
@@ -368,13 +373,10 @@ export default function PressBuild({
           >
             {status || 'Your draft stopped'}
           </h1>
-          <p className="mt-1 text-gray-600">
-            {finished
-              ? "A first draft from what you've already published. Change anything."
-              : 'You can leave this page and come back: it goes on without you.'}
-          </p>
-          {view.slower && !finished && (
-            <p className="mt-1 text-sm text-gray-600">Going a little slower.</p>
+          {finished && (
+            <p className="mt-1 text-gray-600">
+              A first draft from what you've already published. Change anything.
+            </p>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-4">
@@ -421,6 +423,10 @@ export default function PressBuild({
         </div>
       )}
 
+      {!finished && !failed && (
+        <Progress key={view.built ? 'b' : 'a'} view={view} />
+      )}
+
       {!view.deck && !failed && <Learning view={view} pictures={pictures} />}
 
       {view.built && view.deck && !kit && (
@@ -438,6 +444,26 @@ export default function PressBuild({
         </details>
       )}
 
+      {view.built && view.check && !kit && (
+        <details
+          id="your-paths"
+          className="mb-6"
+          open={showPaths}
+          onToggle={(event) => setShowPaths(event.currentTarget.open)}
+        >
+          <summary className="cursor-pointer text-sm font-bold text-cyan-700">
+            Your paths. Take one off, or look for another.
+          </summary>
+          <div className={`mt-4 ${card}`}>
+            <PathsCheck
+              view={view}
+              onChanged={() => run.current?.again()}
+              bare
+            />
+          </div>
+        </details>
+      )}
+
       {view.card && view.built && (
         <div className={column ? '' : 'grid grid-cols-1 gap-6 xl:grid-cols-3'}>
           <div className={column ? '' : 'xl:col-span-2'}>
@@ -450,27 +476,20 @@ export default function PressBuild({
                   {view.card.language.startsWith('en') ? (
                     <>
                       <p className="text-lg font-bold text-gray-900">
-                        No magic paths, and you don't need them.
+                        No magic paths, so your pages are the same for everyone.
                       </p>
                       <p className="mt-1 text-gray-700">
-                        Everyone who comes to your{' '}
-                        {view.source.kind === 'youtube' ? 'channel' : 'site'}{' '}
-                        wants the same thing from you, so your draft is one page
-                        for all of them.
-                      </p>
-                      <p className="mt-3 text-gray-700">
-                        You know your visitors better than we do.{' '}
                         <button
                           type="button"
                           className={textLink}
                           onClick={() => {
-                            setAskWho(true);
+                            setShowPaths(true);
                             document
-                              .getElementById('who-you-are')
+                              .getElementById('your-paths')
                               ?.scrollIntoView({ block: 'start' });
                           }}
                         >
-                          Tell us who comes
+                          Look for paths again
                         </button>
                       </p>
                     </>
@@ -483,8 +502,8 @@ export default function PressBuild({
               )}
             {view.held.some((pane) => pane.loose) && (
               <p className="mb-6 rounded-md bg-amber-50 p-3 text-sm text-gray-800">
-                A section you changed by hand was for a kind of visitor you took
-                away. It is kept, and everyone sees it now.
+                A section you changed by hand was for a path you took off. It is
+                kept, and everyone sees it now.
               </p>
             )}
             {column && (

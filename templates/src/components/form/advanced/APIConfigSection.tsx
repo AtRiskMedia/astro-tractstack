@@ -778,6 +778,7 @@ export default function APIConfigSection({
                 saved={textServicesSaved(status)}
                 using={textVendor}
                 spend={status.spend}
+                points={status.points}
                 onSaved={() => window.location.reload()}
               />
             )}

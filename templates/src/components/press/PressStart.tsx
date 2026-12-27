@@ -58,6 +58,8 @@ interface PressStartProps {
   // What went wrong with the last build, and where to go on from it.
   problem?: string;
   way?: Way;
+  // Under Go: the points of a hosted site.
+  points?: ReactNode;
   children?: ReactNode;
 }
 
@@ -74,6 +76,7 @@ export default function PressStart({
   onBegun,
   problem = '',
   way: firstWay = 'address',
+  points,
   children,
 }: PressStartProps) {
   const [way, setWay] = useState<Way>(firstWay);
@@ -97,7 +100,7 @@ export default function PressStart({
     } catch (err) {
       setError(
         err instanceof PressError
-          ? pressWords(err.code, err.resets)
+          ? pressWords(err.code, err.resets, err.left)
           : 'The server did not answer. Try again.'
       );
       setBusy(false);
@@ -387,6 +390,8 @@ export default function PressStart({
           </>
         )
       )}
+
+      {way !== 'bring' && points}
 
       {error && (
         <p className="mt-4 text-sm font-bold text-red-600" role="alert">

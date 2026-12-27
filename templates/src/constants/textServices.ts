@@ -1,10 +1,19 @@
 import type { AdvancedConfigUpdateRequest } from '@/types/tractstack';
 
-// The services that can write designs and copy, each through the owner's own key.
-export type TextServiceId = 'claude' | 'openai' | 'gemini' | 'aai';
+// The services that can write designs and copy: the points that come with a hosted site,
+// or the owner's own key.
+export type TextServiceId = 'included' | KeyServiceId;
+export type KeyServiceId = 'claude' | 'openai' | 'gemini' | 'aai';
+
+// Offered only on a site that tractstack-saas set up. It has no key.
+export const INCLUDED_SERVICE = {
+  id: 'included' as const,
+  name: 'Included with your site',
+  about: 'Claude, on the points of your plan. Nothing to set up.',
+};
 
 export interface TextService {
-  id: TextServiceId;
+  id: KeyServiceId;
   name: string;
   about: string;
   // Where the owner makes a key, and what the link says.

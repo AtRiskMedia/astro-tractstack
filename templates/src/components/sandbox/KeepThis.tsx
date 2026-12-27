@@ -345,7 +345,9 @@ export default function KeepThis({
                 {text('name', 'Your name', 'text', { autoComplete: 'name' })}
                 {text(
                   'siteId',
-                  'Site id (you can use your own domain later)',
+                  plan === 'free'
+                    ? 'Site id: the first part of its address'
+                    : 'Site id (you can use your own domain later)',
                   'text',
                   {
                     autoCapitalize: 'none',
