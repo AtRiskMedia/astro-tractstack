@@ -9,6 +9,8 @@ export type ModuleId =
   | 'bunny'
   | 'aai'
   | 'claude'
+  | 'openai'
+  | 'gemini'
   | 'youtube';
 
 // Something the owner enables.

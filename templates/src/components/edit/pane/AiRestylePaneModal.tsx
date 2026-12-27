@@ -176,7 +176,11 @@ export const AiRestylePaneModal = ({
           <div className="flex items-center justify-between border-b p-4">
             <h3 className="flex items-center gap-2 text-lg font-bold">
               <SparklesIcon className="h-5 w-5 text-purple-600" />
-              {isCreative ? 'Refine Creative Pane' : 'Re-Color Pane'}
+              {node?.meta?.brief
+                ? 'Change This Section'
+                : isCreative
+                  ? 'Refine Creative Pane'
+                  : 'Re-Color Pane'}
             </h3>
             <button
               onClick={handleClose}
@@ -199,6 +203,7 @@ export const AiRestylePaneModal = ({
                 }
                 initialCss={node?.htmlAst?.css || ''}
                 previous={node?.htmlAst}
+                brief={node?.meta?.brief}
               />
             </div>
           ) : pending ? (

@@ -106,10 +106,10 @@ export default function AskVisitors({
           Write your home page first: the question goes on a page that has at
           least one section.{' '}
           <a
-            href={`/${homeSlug}/edit`}
+            href="/storykeep/start"
             className="font-bold text-cyan-700 underline hover:text-cyan-800"
           >
-            Edit Home Page
+            Start from what you have
           </a>
         </p>
       </section>

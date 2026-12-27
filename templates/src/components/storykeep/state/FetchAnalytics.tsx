@@ -128,6 +128,10 @@ class AnalyticsService {
       visitorType: filters.visitorType,
       selectedUserId: filters.selectedUserId,
       appliedFilters: filters.appliedFilters,
+      campaign: filters.campaign,
+      arrival: filters.arrival,
+      splitBy: filters.splitBy,
+      saved: filters.saved,
     });
   }
 
@@ -172,7 +176,12 @@ class AnalyticsService {
         params.append('appliedFilters', JSON.stringify(filters.appliedFilters));
       }
 
-      const cacheKey = this.getCacheKey(params);
+      if (filters.campaign) params.append('campaign', filters.campaign);
+      if (filters.arrival) params.append('arrival', filters.arrival);
+      if (filters.splitBy) params.append('split', filters.splitBy);
+
+      // Answers from before the last change of the steps are not used again.
+      const cacheKey = `${filters.saved}|${this.getCacheKey(params)}`;
       const filtersKey = this.getFiltersKey(filters);
       if (!background) {
         this.refreshFetches.delete(filtersKey);
@@ -312,6 +321,7 @@ class AnalyticsService {
         ...filters,
         userCounts: data.userCounts || [],
         availableFilters: data.availableFilters || [],
+        slices: data.slices || [],
       });
 
       if (VERBOSE) console.log('✅ Analytics requests completed successfully');
@@ -418,6 +428,10 @@ export default function FetchAnalytics({
       visitorType: $epinetCustomFilters.visitorType,
       selectedUserId: $epinetCustomFilters.selectedUserId,
       appliedFilters: $epinetCustomFilters.appliedFilters,
+      campaign: $epinetCustomFilters.campaign,
+      arrival: $epinetCustomFilters.arrival,
+      splitBy: $epinetCustomFilters.splitBy,
+      saved: $epinetCustomFilters.saved,
     });
 
     if (filtersSignature === lastFiltersRef.current) {
@@ -439,6 +453,10 @@ export default function FetchAnalytics({
     $epinetCustomFilters.startTimeUTC,
     $epinetCustomFilters.endTimeUTC,
     $epinetCustomFilters.appliedFilters,
+    $epinetCustomFilters.campaign,
+    $epinetCustomFilters.arrival,
+    $epinetCustomFilters.splitBy,
+    $epinetCustomFilters.saved,
     onAnalyticsUpdate,
   ]);
 

@@ -3,6 +3,8 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 const TOKEN_LIFETIME = 2 * 60 * 60 * 1000;
 const SID_PATTERN = /^[0-9a-f]{32}$/;
 const DAY = 24 * 60 * 60 * 1000;
+// A sandbox draft is kept this long, and so is the cookie that finds it again.
+export const SANDBOX_DAYS = 7;
 const DEFAULT_DAILY_AI_CALLS = 300;
 
 // The cookie that ties a sandbox token to the browser the /sandbox page was
@@ -10,7 +12,7 @@ const DEFAULT_DAILY_AI_CALLS = 300;
 export const SANDBOX_SID_COOKIE = 'sandbox_sid';
 
 export type SandboxTokenCheck =
-  | { ok: true; secret: string }
+  | { ok: true; secret: string; sid: string }
   | { ok: false; status: number; error: string };
 
 // The sandbox secret, or null when the sandbox is off: no usable secret, or a
@@ -57,8 +59,12 @@ function cookieValue(request: Request, name: string): string | undefined {
 
 // The token the /sandbox page gives its editor, checked for every sandbox
 // request: the relay (/api/sandbox) and the CSS compile (/api/css). It is
-// valid for two hours and only with the cookie it was minted for.
-export function verifySandboxToken(request: Request): SandboxTokenCheck {
+// valid for two hours and only with the cookie it was minted for. An open page
+// renews it, for which one that ran out is still good (lifetime).
+export function verifySandboxToken(
+  request: Request,
+  lifetime = TOKEN_LIFETIME
+): SandboxTokenCheck {
   const secret = sandboxSecret();
   if (!secret) {
     return {
@@ -86,7 +92,7 @@ export function verifySandboxToken(request: Request): SandboxTokenCheck {
     };
   }
 
-  if (Date.now() - parseInt(timestamp, 10) > TOKEN_LIFETIME) {
+  if (!(Date.now() - parseInt(timestamp, 10) <= lifetime)) {
     return {
       ok: false,
       status: 403,
@@ -110,7 +116,7 @@ export function verifySandboxToken(request: Request): SandboxTokenCheck {
     };
   }
 
-  return { ok: true, secret };
+  return { ok: true, secret, sid };
 }
 
 // PRIVATE_SANDBOX_DAILY_AI_CALLS: unset is 300, a positive whole number is
@@ -138,4 +144,19 @@ export function createDailyCounter(limit: number) {
       return true;
     },
   };
+}
+
+// A page that was left open, or a computer that slept, gets a new token for its old one
+// as long as the cookie lives.
+export const RENEW_LIFETIME = SANDBOX_DAYS * DAY;
+
+// The visitor's network address, for the sandbox's limits. nginx sets X-Real-IP; behind a
+// CDN PRIVATE_SANDBOX_ADDRESS_HEADER names the header it sets. X-Forwarded-For is never
+// read: anyone can write it.
+export function visitorAddress(
+  request: Request,
+  header: string | undefined
+): string {
+  const value = request.headers.get(header?.trim() || 'x-real-ip') || '';
+  return /^[0-9a-fA-F.:]{3,45}$/.test(value.trim()) ? value.trim() : '';
 }

@@ -7,6 +7,7 @@ import { codehookMapStore, fullContentMapStore } from '@/stores/storykeep';
 import { getCtx } from '@/stores/nodes';
 import { findUniqueSlug } from '@/utils/helpers';
 import { defaultBlockOptions } from '@/utils/compositor/blockPage';
+import { codeHookName } from '@/constants/codehooks';
 import { PaneAddMode, type TemplatePane } from '@/types/compositorTypes';
 
 interface AddPaneCodeHookPanelProps {
@@ -45,7 +46,9 @@ const AddPaneCodeHookPanel = ({
       query === ''
         ? [...availableCodeHooks]
         : availableCodeHooks.filter((hook) =>
-            hook.toLowerCase().includes(query.toLowerCase())
+            `${hook} ${codeHookName(hook)}`
+              .toLowerCase()
+              .includes(query.toLowerCase())
           ),
     [availableCodeHooks, query]
   );
@@ -62,9 +65,9 @@ const AddPaneCodeHookPanel = ({
 
   const getDisplayName = (hookName: string) => {
     if (hookName === 'list-content' && !hasStoryFragments) {
-      return `${hookName} (not yet available; no pages found)`;
+      return `${codeHookName(hookName)} (not yet available; no pages found)`;
     }
-    return hookName;
+    return codeHookName(hookName);
   };
 
   const handleUseCodeHook = () => {
@@ -187,7 +190,8 @@ const AddPaneCodeHookPanel = ({
           <p className="text-sm text-gray-600">
             {selected ? (
               <>
-                Selected: <span className="font-bold">{selected}</span>
+                Selected:{' '}
+                <span className="font-bold">{codeHookName(selected)}</span>
               </>
             ) : (
               'Choose a block.'

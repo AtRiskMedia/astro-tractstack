@@ -11,6 +11,7 @@ import {
   getEpinetCustomFilters,
   setEpinetCustomFilters,
   expandHourlyNodeActivity,
+  primaryEpinetId,
   type AppliedFilter,
 } from '@/stores/analytics';
 import { TractStackAPI } from '@/utils/api';
@@ -47,15 +48,10 @@ const EpinetWrapper = ({
   // dashboard and this widget describe the same journey. It is known from the
   // content map, so the server renders the same loading box the browser starts
   // with.
-  const epinetId = useMemo<string | null>(() => {
-    const epinets = fullContentMap.filter((item) => item.type === 'Epinet');
-    const promoted = epinets.filter((item) => item.promoted);
-    const candidates = promoted.length > 0 ? promoted : epinets;
-    if (candidates.length === 0) return null;
-    return candidates.reduce((lowest, item) =>
-      item.id < lowest.id ? item : lowest
-    ).id;
-  }, [fullContentMap]);
+  const epinetId = useMemo<string | null>(
+    () => primaryEpinetId(fullContentMap),
+    [fullContentMap]
+  );
 
   // The data only ever loads in the browser, so a pane with an epinet starts
   // as loading.

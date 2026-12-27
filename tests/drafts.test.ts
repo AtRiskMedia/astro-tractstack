@@ -100,7 +100,6 @@ describe('a save that also publishes', () => {
         slug: 'page',
         isContext: false,
         isCreateMode: false,
-        hydrate: false,
         tenantId: 'default',
         backendUrl: 'http://go',
         pendingHomePageId: null,

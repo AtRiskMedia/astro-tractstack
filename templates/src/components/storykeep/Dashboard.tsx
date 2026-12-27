@@ -54,13 +54,8 @@ export default function StoryKeepDashboard({
         },
         {
           id: 'pages',
-          name: 'Web Pages',
+          name: 'Content',
           current: activeTab === 'pages',
-        },
-        {
-          id: 'manage',
-          name: 'Manage Content',
-          current: activeTab === 'manage',
         },
         {
           id: 'branding',

@@ -1,0 +1,14 @@
+---
+export const partial = true;
+import ListBlock from '@/components/codehooks/ListBlock';
+import { resolveListBlock } from '@/lib/listBlock';
+import { parseCodeHookBladeContext } from '@/lib/codeHookHelper';
+
+const { tenantId, optionsStr } = parseCodeHookBladeContext(
+  Astro.url.searchParams,
+  Astro.locals
+);
+const list = await resolveListBlock('events-list', tenantId, optionsStr);
+---
+
+<ListBlock {...list} />

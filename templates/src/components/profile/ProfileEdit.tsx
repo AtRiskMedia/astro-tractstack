@@ -34,7 +34,7 @@ async function updateProfile(payload: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        firstname: payload.firstname,
+        firstName: payload.firstname,
         email: payload.email,
         codeword: payload.codeword,
         contactPersona: payload.persona,
@@ -42,13 +42,21 @@ async function updateProfile(payload: {
         sessionId: sessionData.sessionId,
         consent: currentConsent, // Include actual consent value
         isUpdate: true, // This is an update operation
+        // Without this an update is a sign-in, and stores nothing.
+        saveProfile: true,
       }),
     });
 
     const result = await response.json();
 
     if (!result.success) {
-      return { success: false, error: result.error || 'Profile update failed' };
+      return {
+        success: false,
+        error:
+          response.status === 401
+            ? 'That is not your codeword.'
+            : result.error || 'Your profile could not be saved.',
+      };
     }
 
     // Store updated profile data and tokens - use lowercase field names consistently
@@ -58,7 +66,7 @@ async function updateProfile(payload: {
         contactPersona:
           result.profile.contactPersona || result.profile.ContactPersona,
         email: result.profile.email || result.profile.Email,
-        shortBio: result.profile.shortBio || result.profile.ShortBio,
+        shortBio: result.profile.shortBio ?? result.profile.ShortBio ?? '',
       });
     }
 
@@ -95,6 +103,7 @@ export const ProfileEdit = ({ onSuccess, onError }: ProfileEditProps) => {
   const [bio, setBio] = useState('');
   const [codeword, setCodeword] = useState('');
   const [saved, setSaved] = useState(false);
+  const [problem, setProblem] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [personaSelected, setPersonaSelected] = useState(contactPersona[0]);
 
@@ -145,6 +154,7 @@ export const ProfileEdit = ({ onSuccess, onError }: ProfileEditProps) => {
     setSubmitted(true);
     setIsLoading(true);
     setSaved(false);
+    setProblem('');
 
     if (firstname && codeword && email && personaSelected.id) {
       const result = await updateProfile({
@@ -159,6 +169,7 @@ export const ProfileEdit = ({ onSuccess, onError }: ProfileEditProps) => {
         setSaved(true);
         onSuccess?.();
       } else {
+        setProblem(result.error || 'Your profile could not be saved.');
         onError?.(result.error || 'Profile update failed');
       }
     } else {
@@ -253,8 +264,7 @@ export const ProfileEdit = ({ onSuccess, onError }: ProfileEditProps) => {
               id="email"
               autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={isLoading}
+              readOnly
               className={classNames(
                 `mt-2 block w-full rounded-md bg-white p-3 text-base shadow-sm focus:border-cyan-600 focus:ring-cyan-600`,
                 submitted && email === `` ? `border-red-500` : `border-gray-300`
@@ -381,6 +391,12 @@ export const ProfileEdit = ({ onSuccess, onError }: ProfileEditProps) => {
               <span className="px-4 text-xs text-red-500">Required field.</span>
             )}
           </div>
+
+          {problem && (
+            <p role="alert" className="col-span-3 px-4 text-red-500">
+              {problem}
+            </p>
+          )}
 
           {saved ? (
             <div className="col-span-3 flex items-center justify-center py-12 font-action text-green-600">

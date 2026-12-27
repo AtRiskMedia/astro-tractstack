@@ -2,19 +2,17 @@ import { atom } from 'nanostores';
 
 export interface ContentNavigationState {
   manageSubtab:
-    | 'summary'
-    | 'storyfragments'
+    | 'pages'
     | 'panes'
+    | 'seo'
     | 'menus'
     | 'resources'
     | 'beliefs'
-    | 'redirects'
-    | 'epinets'
-    | 'files';
+    | 'redirects';
 }
 
 const defaultContentNavigationState: ContentNavigationState = {
-  manageSubtab: 'summary',
+  manageSubtab: 'pages',
 };
 
 const CONTENT_NAVIGATION_STORAGE_KEY = 'tractstack_content_navigation_state';
@@ -27,8 +25,12 @@ function loadContentNavigationFromStorage(): ContentNavigationState {
       // Ensure we only merge valid keys, ignoring old 'subtab' if present
       return {
         ...defaultContentNavigationState,
+        // Two screens of before 2.19.0 are now Pages.
         manageSubtab:
-          parsed.manageSubtab || defaultContentNavigationState.manageSubtab,
+          !parsed.manageSubtab ||
+          ['summary', 'storyfragments'].includes(parsed.manageSubtab)
+            ? defaultContentNavigationState.manageSubtab
+            : parsed.manageSubtab,
       };
     }
   } catch (error) {
@@ -61,7 +63,7 @@ contentNavigationStore.subscribe((state) => {
 
 export const contentNavigationActions = {
   /**
-   * Set manage content sub-subtab (summary, storyfragments, etc.)
+   * Set manage content sub-subtab (pages, panes, etc.)
    */
   setManageSubtab: (subtab: ContentNavigationState['manageSubtab']) => {
     const currentState = contentNavigationStore.get();

@@ -226,20 +226,21 @@ describe('text-generation errors', () => {
       'No reply came back in time. Try again.'
     );
     expect(llmErrorMessage('llm:off:')).toBe(
-      'Add a Claude or AssemblyAI key under Advanced settings to use this.'
+      'Choose what writes your designs and copy, under Advanced settings, to use this.'
     );
     expect(llmErrorMessage('llm:failed:claude')).toBe(
       'The request to Claude failed. Try again.'
     );
   });
 
-  it('offers AssemblyAI as the way out of no credit only when its key is set', () => {
-    expect(llmKindMessage('credit', 'claude', true)).toBe(
-      'Your Claude account is out of credit. Add credit with Claude, or remove the Claude key under Advanced settings to use AssemblyAI.'
+  it('names whose account is out of credit, and the way out', () => {
+    expect(llmKindMessage('credit', 'openai')).toBe(
+      'Your OpenAI account is out of credit. Add credit there, or choose another service under Advanced settings.'
     );
-    expect(llmKindMessage('credit', 'claude', false)).toBe(
-      'Your Claude account is out of credit. Add credit with Claude.'
-    );
+    expect(parseLLMErrorCode('llm:key:gemini')).toEqual({
+      kind: 'key',
+      vendor: 'gemini',
+    });
   });
 
   it('leaves any other error text as it is', () => {

@@ -4,13 +4,17 @@ import { Dialog, Portal } from '@ark-ui/react';
 import StringInput from '../StringInput';
 import BooleanToggle from '../BooleanToggle';
 import EnumSelect from '../EnumSelect';
+import TextServiceForm from './TextServiceForm';
 import YouTubePrivacyPolicy from './YouTubePrivacyPolicy';
 import CapabilitiesPanel, { CAPABILITIES_PANEL_ID } from './CapabilitiesPanel';
 import { scrollToSection } from '@/utils/scrollToSection';
 import { leftFromSetup, noteLeaving } from '@/utils/setupReturn';
 import type { AdvancedForm } from '@/utils/setupSteps';
 import type { ModuleId } from '@/utils/api/featuresConfig';
-import { saveAdvancedConfig } from '@/utils/api/advancedConfig';
+import {
+  saveAdvancedConfig,
+  textServicesSaved,
+} from '@/utils/api/advancedConfig';
 import {
   subscribeYouTubePush,
   type YouTubePushState,
@@ -102,8 +106,6 @@ export default function APIConfigSection({
   const { state, updateField, errors, isDirty, saveState } = formState;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isRemovingClaudeKey, setIsRemovingClaudeKey] = useState(false);
-  const [removeClaudeKeyError, setRemoveClaudeKeyError] = useState('');
   const [isYouTubePolicyOpen, setIsYouTubePolicyOpen] = useState(false);
   const [isGoogleConnecting, setIsGoogleConnecting] = useState(false);
   const [isGoogleDisconnecting, setIsGoogleDisconnecting] = useState(false);
@@ -410,9 +412,7 @@ export default function APIConfigSection({
 
   // Status flags
   const aaiConfigured = status?.aaiAPIKeySet;
-  const claudeConfigured = status?.claudeAPIKeySet;
-  // Which service writes designs and copy: Claude when its key is set, else
-  // AssemblyAI when its key is set, else nothing.
+  const youtubeReadingConfigured = status?.youtubeAPIKeySet;
   const textVendor = status?.textVendor || '';
   const shopifyStorefrontConfigured = status?.shopifyStorefrontTokenSet;
   const shopifySecretConfigured = status?.shopifyApiSecretSet;
@@ -505,7 +505,8 @@ export default function APIConfigSection({
   const googleClientSaved = youtubeCredentialsSaved;
   // An unset section is collapsed behind its switch; a set one is always shown.
   const sectionSet: Record<string, boolean> = {
-    claude: Boolean(claudeConfigured),
+    claude: Boolean(textVendor),
+    'youtube-reading': Boolean(youtubeReadingConfigured),
     aai: Boolean(aaiConfigured),
     bunny: Boolean(bunnyKeyConfigured || bunnyLibraryConfigured),
     shopify: Boolean(
@@ -564,29 +565,6 @@ export default function APIConfigSection({
       );
     }
     return renderStatusBadge(false);
-  };
-
-  // Removes the stored Claude key at once (it is not part of the form's save:
-  // an empty key field keeps what is stored). Designs and copy then go through
-  // AssemblyAI when its key is set, or are off.
-  const handleRemoveClaudeKey = async () => {
-    const confirmed = window.confirm(
-      aaiConfigured
-        ? 'Remove the Claude key? Designs and copy will be written through AssemblyAI.'
-        : 'Remove the Claude key? Designs and copy will be turned off.'
-    );
-    if (!confirmed) return;
-    setIsRemovingClaudeKey(true);
-    setRemoveClaudeKeyError('');
-    try {
-      await saveAdvancedConfig(tenantId, { REMOVE_CLAUDE_API_KEY: true });
-      window.location.reload();
-    } catch (error) {
-      setRemoveClaudeKeyError(
-        error instanceof Error ? error.message : 'The key could not be removed.'
-      );
-      setIsRemovingClaudeKey(false);
-    }
   };
 
   const renderStatusBadge = (isConfigured: boolean | undefined) => {
@@ -781,20 +759,7 @@ export default function APIConfigSection({
             />
           </div>
 
-          <p hidden={isAway('claude', 'aai')} className="text-sm text-gray-700">
-            Designs and copy are written by:{' '}
-            <strong>
-              {status === null
-                ? '...'
-                : textVendor === 'claude'
-                  ? 'Claude'
-                  : textVendor === 'aai'
-                    ? 'AssemblyAI'
-                    : 'nothing yet: add a Claude or AssemblyAI key'}
-            </strong>
-          </p>
-
-          {/* Claude Section */}
+          {/* What writes designs and copy. Its links from other screens say "claude". */}
           <div
             id={sectionElementId('claude')}
             hidden={isAway('claude')}
@@ -802,69 +767,94 @@ export default function APIConfigSection({
           >
             <div className="mb-4 flex items-center justify-between">
               <h4 className="text-sm font-bold text-gray-900">
-                Claude (designs and copy)
+                Designs and copy
               </h4>
-              {renderStatusBadge(claudeConfigured)}
+              {renderStatusBadge(Boolean(textVendor))}
             </div>
-            {!sectionSet.claude && !isOnlyForm('claude') && (
-              <>
-                <BooleanToggle
-                  label="Set up Claude"
-                  size="sm"
-                  value={isSectionOpen('claude')}
-                  onChange={(value) => setSectionOpen('claude', value)}
-                  disabled={!isMain}
-                />
-                {!isMain && (
-                  <p className="mt-1 text-xs text-gray-500">
-                    Only the main admin can change this.
-                  </p>
-                )}
-              </>
+            {status && (
+              <TextServiceForm
+                tenantId={tenantId}
+                isMain={isMain}
+                saved={textServicesSaved(status)}
+                using={textVendor}
+                spend={status.spend}
+                onSaved={() => window.location.reload()}
+              />
             )}
-            {isSectionOpen('claude') && (
+          </div>
+
+          {/* The key for reading channels: no part of the YouTube feature. */}
+          <div
+            id={sectionElementId('youtube-reading')}
+            hidden={isAway('youtube-reading')}
+            className="border-t border-gray-100 pt-6"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h4 className="text-sm font-bold text-gray-900">
+                YouTube channels (first drafts)
+              </h4>
+              {renderStatusBadge(youtubeReadingConfigured)}
+            </div>
+            {!sectionSet['youtube-reading'] && (
+              <BooleanToggle
+                label="Set up reading any channel"
+                size="sm"
+                value={isSectionOpen('youtube-reading')}
+                onChange={(value) => setSectionOpen('youtube-reading', value)}
+                disabled={!isMain}
+              />
+            )}
+            {!isMain && (
+              <p className="mt-1 text-xs text-gray-500">
+                Only the main admin can change this.
+              </p>
+            )}
+            {isSectionOpen('youtube-reading') && (
               <>
                 <StringInput
-                  label="API Key"
-                  value={state.claudeApiKey}
-                  onChange={(value) => updateField('claudeApiKey', value)}
+                  label="YouTube Data API Key"
+                  value={state.youtubeApiKey}
+                  onChange={(value) => updateField('youtubeApiKey', value)}
                   type="password"
                   placeholder={
-                    claudeConfigured
+                    youtubeReadingConfigured
                       ? '••••••••••••••••'
-                      : 'Enter Claude API key'
+                      : 'Enter YouTube Data API key'
                   }
                   disabled={!isMain}
-                  error={errors.claudeApiKey}
+                  error={errors.youtubeApiKey}
                 />
-                {!isMain && (
-                  <p className="mt-1 text-xs text-gray-500">
-                    Only the main admin can change this.
-                  </p>
-                )}
                 <p className="mt-2 text-xs text-gray-500">
-                  Optional. With a Claude key, designs and copy are written
-                  through your own Claude account. Without one they are written
-                  through AssemblyAI. The key is checked with Claude when you
-                  save.
-                  {claudeConfigured && ' Leave blank to keep the existing key.'}
+                  Optional. Lets a first draft start from any channel's public
+                  videos, here and in this site's sandbox. A channel you connect
+                  below can be read without it. The key is checked with YouTube
+                  when you save.
+                  {youtubeReadingConfigured &&
+                    ' Leave blank to keep the existing key.'}
                 </p>
-                {claudeConfigured && isMain && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleRemoveClaudeKey}
-                      disabled={isRemovingClaudeKey}
-                      className="mt-2 text-xs font-bold text-red-700 underline hover:text-red-900 disabled:opacity-50"
-                    >
-                      {isRemovingClaudeKey ? 'Removing...' : 'Remove key'}
-                    </button>
-                    {removeClaudeKeyError && (
-                      <p className="mt-1 text-xs text-red-700">
-                        {removeClaudeKeyError}
-                      </p>
-                    )}
-                  </>
+                {youtubeReadingConfigured && isMain && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!window.confirm('Remove the YouTube Data API key?')) {
+                        return;
+                      }
+                      saveAdvancedConfig(tenantId, {
+                        REMOVE_YOUTUBE_API_KEY: true,
+                      })
+                        .then(() => window.location.reload())
+                        .catch((error) =>
+                          window.alert(
+                            error instanceof Error
+                              ? error.message
+                              : 'The key could not be removed.'
+                          )
+                        );
+                    }}
+                    className="mt-2 text-xs font-bold text-red-700 underline hover:text-red-900"
+                  >
+                    Remove key
+                  </button>
                 )}
               </>
             )}
@@ -919,8 +909,8 @@ export default function APIConfigSection({
                   </p>
                 )}
                 <p className="mt-2 text-xs text-gray-500">
-                  Needed for transcripts. Also writes designs and copy when no
-                  Claude key is set.
+                  Needed for transcripts. It can also write designs and copy, if
+                  you choose it above.
                   {aaiConfigured && ' Leave blank to keep the existing key.'}
                 </p>
               </>

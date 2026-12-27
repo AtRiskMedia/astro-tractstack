@@ -94,7 +94,7 @@ describe('every step', () => {
 });
 
 describe('a website and nothing more', () => {
-  it('is the first of five answers, and needs nothing', () => {
+  it('is the first of five answers, and needs only Tract Stack', () => {
     expect(QUESTION_KINDS.map((kind) => kind.label)).toEqual([
       'Website',
       'Video',
@@ -102,7 +102,7 @@ describe('a website and nothing more', () => {
       'YouTube',
       'Shop',
     ]);
-    expect(QUESTION_KINDS[0].needs).toEqual([]);
+    expect(QUESTION_KINDS[0].needs).toEqual(['Tract Stack']);
   });
   it('has no card, and is kept when a kind is added or taken off', () => {
     const chosen = brand({ STORYKEEPER_KINDS: ['website', 'video'] });
@@ -154,7 +154,8 @@ describe('the core steps', () => {
     expect(steps().filter((step) => step.href.startsWith('/hello'))).toEqual(
       []
     );
-    expect(get(steps(), 'page').href).toBe('/start/edit');
+    // Not to an empty page: that is one choice among others there.
+    expect(get(steps(), 'page').href).toBe('/storykeep/start');
   });
 
   it('are done by what the site holds', () => {
@@ -238,6 +239,8 @@ describe('the way to each kind', () => {
     bunny: false,
     aai: false,
     claude: false,
+    openai: false,
+    gemini: false,
     youtube: false,
   };
   const facts = (more: Partial<KindFacts> = {}): KindFacts => ({

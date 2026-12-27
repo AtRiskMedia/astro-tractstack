@@ -1,3 +1,5 @@
+import { accountName, type TextServiceId } from '@/constants/textServices';
+
 // A failed text-generation call comes back from the backend as a code,
 // "llm:<kind>:<vendor>", never as display text. This file holds the words.
 
@@ -11,7 +13,7 @@ export type LLMErrorKind =
   | 'off'
   | 'failed';
 
-export type LLMVendor = 'claude' | 'aai' | '';
+export type LLMVendor = TextServiceId | '';
 
 const KINDS: LLMErrorKind[] = [
   'truncated',
@@ -24,12 +26,7 @@ const KINDS: LLMErrorKind[] = [
   'failed',
 ];
 
-export const vendorName = (vendor: LLMVendor): string =>
-  vendor === 'claude'
-    ? 'Claude'
-    : vendor === 'aai'
-      ? 'AssemblyAI'
-      : 'the text service';
+const VENDORS = ['claude', 'openai', 'gemini', 'aai'];
 
 // Reads "llm:<kind>:<vendor>", or returns null for any other text.
 export function parseLLMErrorCode(
@@ -40,18 +37,13 @@ export function parseLLMErrorCode(
   const kind = (KINDS as string[]).includes(match[1])
     ? (match[1] as LLMErrorKind)
     : 'failed';
-  const vendor = match[2] === 'claude' || match[2] === 'aai' ? match[2] : '';
+  const vendor = VENDORS.includes(match[2]) ? (match[2] as LLMVendor) : '';
   return { kind, vendor };
 }
 
-// The words for one kind of failure. hasAssemblyAI says an AssemblyAI key is
-// stored, which is when removing the Claude key is a way out of "no credit".
-export function llmKindMessage(
-  kind: LLMErrorKind,
-  vendor: LLMVendor,
-  hasAssemblyAI = false
-): string {
-  const name = vendorName(vendor);
+// The words for one kind of failure.
+export function llmKindMessage(kind: LLMErrorKind, vendor: LLMVendor): string {
+  const name = accountName(vendor);
   switch (kind) {
     case 'truncated':
       return 'The reply was too long for this step, so nothing was used. Ask for less in one pane, or split it into two.';
@@ -60,15 +52,13 @@ export function llmKindMessage(
     case 'key':
       return `${name} rejected the API key. Check it under Advanced settings.`;
     case 'credit':
-      return vendor === 'claude' && hasAssemblyAI
-        ? 'Your Claude account is out of credit. Add credit with Claude, or remove the Claude key under Advanced settings to use AssemblyAI.'
-        : `Your ${name} account is out of credit. Add credit with ${name}.`;
+      return `Your ${name} account is out of credit. Add credit there, or choose another service under Advanced settings.`;
     case 'busy':
       return `${name} is busy. Wait a minute and try again.`;
     case 'timeout':
       return 'No reply came back in time. Try again.';
     case 'off':
-      return 'Add a Claude or AssemblyAI key under Advanced settings to use this.';
+      return 'Choose what writes your designs and copy, under Advanced settings, to use this.';
     default:
       return `The request to ${name} failed. Try again.`;
   }
@@ -76,11 +66,8 @@ export function llmKindMessage(
 
 // Turns an error text from the backend into what the user reads: the words for
 // a text-generation code, or the text itself when it is anything else.
-export function llmErrorMessage(
-  text: string | undefined | null,
-  hasAssemblyAI = false
-): string {
+export function llmErrorMessage(text: string | undefined | null): string {
   const parsed = parseLLMErrorCode(text);
   if (!parsed) return text || '';
-  return llmKindMessage(parsed.kind, parsed.vendor, hasAssemblyAI);
+  return llmKindMessage(parsed.kind, parsed.vendor);
 }

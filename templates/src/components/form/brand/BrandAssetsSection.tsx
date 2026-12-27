@@ -12,6 +12,7 @@ const WORDMARK_MODE_OPTIONS = [
   { value: 'default', label: 'Show Logo and Wordmark' },
   { value: 'wordmark', label: 'Wordmark Only' },
   { value: 'logo', label: 'Logo Only' },
+  { value: 'name', label: 'Logo and Site Name, in Your Heading Font' },
 ];
 
 export default function BrandAssetsSection({

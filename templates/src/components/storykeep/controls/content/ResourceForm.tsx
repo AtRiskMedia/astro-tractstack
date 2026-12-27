@@ -32,6 +32,9 @@ import type {
   FieldErrors,
 } from '@/types/tractstack';
 
+// Text fields that hold more than a line.
+const LONG_FIELDS = ['text', 'answer'];
+
 interface ResourceFormProps {
   resourceData?: ResourceConfig;
   fullContentMap: FullContentMapItem[];
@@ -448,6 +451,36 @@ export default function ResourceForm({
               error={fieldError}
               required={!fieldDef.optional}
             />
+          );
+        }
+
+        // The long words of a person, a notice, an event or a question; and any text that
+        // has lines, which a one-line box would run together.
+        if (
+          LONG_FIELDS.includes(fieldName) ||
+          String(fieldValue || '').includes('\n')
+        ) {
+          return (
+            <div key={fieldName} className="space-y-1">
+              <label
+                htmlFor={`field-${fieldName}`}
+                className="block text-sm font-bold text-gray-700"
+              >
+                {fieldName.charAt(0).toUpperCase() + fieldName.slice(1)}
+              </label>
+              <textarea
+                id={`field-${fieldName}`}
+                rows={6}
+                value={fieldValue || ''}
+                onChange={(event) =>
+                  updateOptionsField(fieldName, event.target.value)
+                }
+                className="block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-cyan-600"
+              />
+              {fieldError && (
+                <p className="text-sm text-red-600">{fieldError}</p>
+              )}
+            </div>
           );
         }
 

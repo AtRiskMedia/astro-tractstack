@@ -15,7 +15,6 @@ import {
   viewportKeyStore,
   settingsPanelStore,
   pendingHomePageIdStore,
-  saasModalOpenStore,
   editorNoticeStore,
   pagePublishedStore,
 } from '@/stores/storykeep';
@@ -97,15 +96,11 @@ const StoryKeepHeader = ({
   }, [viewport]);
 
   const handleSave = (publish = false) => {
-    if (isSandboxMode) {
-      saasModalOpenStore.set(true);
-    } else {
-      const page = Array.from(ctx.allNodes.get().values()).find(
-        (node) => node.nodeType === 'StoryFragment'
-      );
-      setPublishPageId(publish && page ? page.id : null);
-      setShowSaveModal(true);
-    }
+    const page = Array.from(ctx.allNodes.get().values()).find(
+      (node) => node.nodeType === 'StoryFragment'
+    );
+    setPublishPageId(publish && page ? page.id : null);
+    setShowSaveModal(true);
   };
 
   const handleCloseSaveModal = () => {
@@ -188,7 +183,7 @@ const StoryKeepHeader = ({
         </div>
 
         {/* Visit Page Icon */}
-        <div className="relative">
+        <div className={isSandboxMode ? 'hidden' : 'relative'}>
           <button
             onClick={handleVisitPage}
             title="Visit Page"
@@ -279,7 +274,8 @@ const StoryKeepHeader = ({
           </span>
         )}
 
-        {canSaveAlone && (shouldShowSave || isDraft) && (
+        {/* The sandbox keeps every change by itself (components/sandbox). */}
+        {!isSandboxMode && canSaveAlone && (shouldShowSave || isDraft) && (
           <button
             onClick={() => handleSave()}
             disabled={!shouldShowSave}

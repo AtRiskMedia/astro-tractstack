@@ -5,6 +5,55 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.19.0] - 2026-12-26
+
+**The agentic press.** Give the address of a website or a YouTube channel, some words, or three short answers, and see your site dealt back to you as cards, then drafted, up to ten pages of it, from your own material. No SQL: the new tables make themselves, and no table that exists is changed.
+
+### Added
+
+- **Start from what you have** (`/storykeep/start`, `components/press`). It reads a site's public pages, or a channel's public videos, and shows what it finds as it finds it: pages, pictures, facts, and how many people, events and pieces of news. Who it thinks you are can be put right. The pages are saved as drafts, with a button to publish them together. A page with content is never changed. Leave the screen and come back: it goes on without you.
+- **Cards** (`Cards.tsx`). Before anything is written, the site is dealt back as a row of cards, each a recipe with the reason it was dealt: Home, Magic paths, Services, People, News, Events, Questions, Our story, Our work, Visit, Take part, Watch. **Build my site** accepts them. **Advanced** turns cards off and on, names their pages, picks which services get one, and changes their order. A page can be added after the build, and nothing else is made again.
+- **Four list blocks: People, News, Events, Questions** (`people-list`, `news-list`, `events-list`, `questions-list`), for any site. They show records kept in Content, in the site's eight colours and two fonts, on four backgrounds whose contrast Branding checks. A past event leaves "upcoming" by itself. News shows short notices and pages with the topic `news` together. The setup screen makes the category when there is none.
+- **A draft fills those lists** with the site's own people, news, events and questions, every word copied from the source. Longer articles become pages of their own, on the day they were first published. A category the site has already is never changed.
+- **A new site has its own words and pictures from the first day.** A draft writes its slogan, its description and the line at the foot of every page, shown in **Make it yours** to change. The tab icon is made of the logo, or of the site's first letter. Every drafted page has a description of its own and a picture for shared links: the one it opens with, or a card in the site's colours. Until now a new site showed Tract Stack's.
+- **Magic paths.** When people come to a site for different reasons, its draft asks one question and has a section for each answer: what that visitor came to find out, with the hours, prices and conditions from the site's own pages. A site where everyone wants the same thing gets no such card. Under **Who comes to you** the author can rename, remove or add a kind of visitor, and the author's word wins.
+- **Change this section**, in the editor, on a section that was drafted: Shorter, Bolder, Plainer, Another layout, Start again, or in your own words. What the section was made from stays with it. Creative Design can work **in this page's look**.
+- **Choose what writes: Claude, ChatGPT, Gemini or AssemblyAI**, each through the owner's own account, in one form (`TextServiceForm.tsx`) on the start screen and in Advanced. A key is checked before it is saved. With several, one click changes which is used. AssemblyAI, which uses Claude, now sees pictures, shows facts as they are found, and plans with the same model as a Claude key. Every call is priced and kept (`llm_spend`), and Advanced says about what the month has cost.
+- **The sandbox** (`/sandbox`) opens on the same screen, with no account. A visitor's draft is kept for 7 days in their browser's name, can be changed in the editor, and can be downloaded. `src/custom/sandbox.ts` is the site's own part: a hub that hosts drafts, and the words of "Want a hand?". An admin sees how far its visitors come, in Analytics. Limits: 50 drafts a day, 2 a browser, 3 an address, 10 section changes and 2 changes to who comes for each.
+- **Bring a draft:** a downloaded draft (`.suitcase.json`) opens on any site, in the start screen.
+- **Fonts** in Branding: ten pairs, any family of the open library, or your own file, all served by the site.
+- **Mailing list** block, a way to leave from every email and from the profile, and a record of what each person agreed to.
+- **Campaigns:** a link with a name, which can open a magic path. Each is seen in the journey chart, as is the site a visitor came from.
+- **Slices:** the Dashboard for everyone, new or returning visitors, known leads, a campaign, or any answer, and two of them at once.
+- **Your journey's steps** can be seen and changed under the chart.
+- **"May we remember you for your next visit?"**, asked once, after a visitor has said something about themselves.
+- A site can show its **name, in its heading font**, for a wordmark. A new site starts with it.
+- `YOUTUBE_API_KEY` in Advanced lets drafts start from any public channel. A connected channel can be read without it.
+
+### Changed
+
+- The list of pages that blocks are given says when each was `created`.
+- Someone who leaves a new site half set up comes back to their draft, or to what is left to do. They were asked what kind of story they keep again.
+- Web Pages and Manage Content are one tab, **Content**, with the numbers of each page beside it. `/storykeep/manage` leads there.
+- "Write your home page" in Your StoryKeep leads to the start screen, where an empty page is one choice.
+- A new site chooses its kinds of story, then the start screen. **Make it yours** comes once the draft is saved, and is filled in from it.
+- Leads are linked to their visits, so **Known Leads will rise** from this release on.
+- Someone who checks out is no longer put down for "Major updates".
+- The profile page says what the server keeps. It said that everything stayed in the browser.
+- The contact form block has a heading, a line and a button of its own.
+
+### Fixed
+
+- Returning visitors who gave no answer were missing from Anonymous Traffic when the journey begins with a question.
+- Saving a journey dropped its mark as the one the Dashboard shows.
+
+### Removed
+
+- The old suitcase of a hosted order, with `HydrateWizard.tsx`. A site that has the file keeps it; nothing uses it, and it can be deleted.
+- `saasModalOpenStore` is set by nothing. It stays for this release, so that a site's own code still builds.
+
+Needs the matching tractstack-go.
+
 #### [2.18.0] - 2026-12-25
 
 **Before the upgrade, a site made earlier needs this on its database, once:** `ALTER TABLE storyfragments ADD COLUMN is_published BOOLEAN NOT NULL DEFAULT 1;`. Without it every page fails. Every page it has stays published, and 2.17.0 runs on with the column there. A new site is made with it.

@@ -444,7 +444,9 @@ export default function CheckoutModal({
           email,
           firstName: name,
           codeword,
-          contactPersona: 'major',
+          // Buying is not asking to be written to; booking emails are sent all the same.
+          contactPersona: 'none',
+          source: 'checkout',
           shortBio: '',
           sessionId: handshake.sessionId,
           consent: '1',

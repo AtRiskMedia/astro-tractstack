@@ -46,8 +46,23 @@ export const ProfileConsent = () => {
           </Switch.Control>
           <Switch.HiddenInput />
         </Switch.Root>
-        <span className="text-sm text-gray-700">Remember my preferences</span>
+        <span className="text-sm text-gray-700">
+          Remember me in this browser
+        </span>
       </div>
+      <p className="pt-4 text-base text-black">
+        <button
+          type="button"
+          className="text-blue-600 underline hover:text-black"
+          onClick={() => {
+            ProfileStorage.clearSession();
+            window.location.href = '/';
+          }}
+        >
+          Forget me
+        </button>{' '}
+        clears this browser. Your next visit is a stranger's.
+      </p>
       <p className="pt-12 text-base">
         Already connected?
         <button

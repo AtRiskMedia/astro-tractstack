@@ -26,7 +26,7 @@ export const urlParamsStore = atom<Record<string, string | boolean>>({});
 export const canonicalURLStore = atom<string>('');
 export const preferredThemeStore = atom<Theme>('light');
 
-// Designs and copy can be written: the site has a Claude or an AssemblyAI key
+// Designs and copy can be written: the site has a key for a text service
 // (HAS_LLM). Transcription asks HAS_AAI instead.
 export const hasTextGenerationStore = atom<boolean>(false);
 // The person editing is the site's main admin, the one who can add keys.
@@ -42,6 +42,7 @@ export const codehookMapStore = atom<string[]>([]);
 // Reset whenever the editor builds its tree.
 export const pendingHomePageIdStore = atom<string | null>(null);
 
+// Kept for one release: a site's own window from before 2.19.0 imports it. Nothing sets it.
 export const saasModalOpenStore = atom<boolean>(false);
 export const sandboxTokenStore = atom<string | null>(null);
 

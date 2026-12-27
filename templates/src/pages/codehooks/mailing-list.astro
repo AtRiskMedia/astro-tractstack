@@ -1,0 +1,23 @@
+---
+export const partial = true;
+import MailingList from '@/components/codehooks/MailingList';
+import { parseCodeHookBladeContext } from '@/lib/codeHookHelper';
+import { getFeatureFlags } from '@/lib/featureFlags';
+import { MAILING_LIST_HOOK, parseFormBlockOptions } from '@/utils/formBlocks';
+
+const { tenantId, optionsStr } = parseCodeHookBladeContext(
+  Astro.url.searchParams,
+  Astro.locals
+);
+const { contact, store } = await getFeatureFlags(tenantId);
+const options = parseFormBlockOptions(MAILING_LIST_HOOK, optionsStr);
+// A shop's checkout asks a known email for its codeword, and only an email could give a
+// subscriber one: without Resend a shop's pane shows nothing.
+const offered = contact || !store;
+---
+
+{
+  offered && (
+    <MailingList options={options} hasResend={contact} client:visible />
+  )
+}

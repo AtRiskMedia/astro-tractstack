@@ -9,8 +9,7 @@ import { classNames } from '@/utils/helpers';
 import { getMenuById } from '@/utils/api/menuConfig';
 import { getBeliefById } from '@/utils/api/beliefConfig';
 import { getResource } from '@/utils/api/resourceConfig';
-import ContentSummary from './ContentSummary';
-import StoryFragmentTable from './StoryFragmentTable';
+import PagesView from './PagesView';
 import PaneTable from './PaneTable';
 import MenuTable from './MenuTable';
 import MenuForm from './MenuForm';
@@ -43,16 +42,12 @@ interface ContentManagementTab {
 }
 
 const staticContentManagementTabs: ContentManagementTab[] = [
-  { id: 'summary', name: 'Summary' },
-  { id: 'storyfragments', name: 'Story Fragments' },
-  { id: 'menus', name: 'Menus' },
-  { id: 'resources', name: 'Resources' },
+  { id: 'pages', name: 'Pages' },
+  { id: 'panes', name: 'Sections' },
   { id: 'beliefs', name: 'Visitor questions' },
-  { id: 'panes', name: 'Panes' },
-  { id: 'redirects', name: 'Redirects' },
+  { id: 'menus', name: 'Menus' },
   { id: 'seo', name: 'Search & Share' },
-  //{ id: 'epinets', name: 'Epinets' },
-  //{ id: 'files', name: 'Files' },
+  { id: 'redirects', name: 'Redirects' },
 ];
 
 const ManageContent = ({
@@ -62,7 +57,7 @@ const ManageContent = ({
 }: ManageContentProps) => {
   const [brandConfig, setBrandConfig] = useState<BrandConfig | null>(null);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('summary');
+  const [activeTab, setActiveTab] = useState('pages');
   const [navigationRestored, setNavigationRestored] = useState(false);
   const [currentContentMap, setCurrentContentMap] =
     useState<FullContentMapItem[]>(initialContentMap);
@@ -129,13 +124,13 @@ const ManageContent = ({
   const resourceCategories = Object.keys(knownResources);
 
   const contentManagementTabs: ContentManagementTab[] = [
-    ...staticContentManagementTabs.filter((tab) => tab.id !== 'resources'),
-    { id: 'resources', name: 'Resources' },
+    ...staticContentManagementTabs,
     ...resourceCategories.map((category) => ({
       id: category,
       name: category.charAt(0).toUpperCase() + category.slice(1),
       isResourceCategory: true,
     })),
+    { id: 'resources', name: 'Kinds of thing' },
   ];
 
   // Restore navigation state when component mounts
@@ -306,14 +301,12 @@ const ManageContent = ({
 
     // Static tab content
     switch (activeTab) {
-      case 'summary':
-        return <ContentSummary fullContentMap={currentContentMap} />;
-
-      case 'storyfragments':
+      case 'pages':
         return (
-          <StoryFragmentTable
+          <PagesView
             fullContentMap={currentContentMap}
             homeSlug={homeSlug}
+            onRefresh={refreshData}
           />
         );
 
@@ -373,24 +366,6 @@ const ManageContent = ({
 
       case 'redirects':
         return <RedirectTable fullContentMap={currentContentMap} />;
-
-      //case 'epinets':
-      //  return (
-      //    <div className="rounded-lg bg-white p-8 text-center shadow">
-      //      <div className="text-lg text-gray-600">
-      //        Epinets management - Coming soon
-      //      </div>
-      //    </div>
-      //  );
-
-      //case 'files':
-      //  return (
-      //    <div className="rounded-lg bg-white p-8 text-center shadow">
-      //      <div className="text-lg text-gray-600">
-      //        Files management - Coming soon
-      //      </div>
-      //    </div>
-      //  );
 
       default:
         return null;

@@ -305,8 +305,8 @@ const AddPaneNewPanel = ({
         {!hasTextGeneration && (
           <div className="rounded-lg border-l-4 border-blue-400 bg-blue-50 p-3 shadow-sm">
             <p className="text-sm text-blue-800">
-              Describe a section and get a draft to edit. This needs a Claude or
-              AssemblyAI key.{' '}
+              Describe a section and get a draft to edit. This needs a key for
+              Claude, ChatGPT, Gemini or AssemblyAI.{' '}
               {isMainAdmin ? (
                 <a
                   href="/storykeep/advanced#api-section-claude"

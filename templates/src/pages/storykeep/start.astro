@@ -1,0 +1,68 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import StoryKeepBackdrop from '@/components/storykeep/StoryKeepBackdrop.astro';
+import StoryKeepDashboard from '@/components/storykeep/Dashboard';
+import StartScreen from '@/components/press/StartScreen';
+import { requireAdminOrEditor, isAdmin, isMainAdmin } from '@/utils/auth';
+import { getStoryKeepContentMap } from '@/stores/analytics';
+import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
+import { preHealthCheck } from '@/utils/backend';
+import { codeHookBladeIds } from '@/lib/codeHookBlades';
+import { offeredCodeHooks } from '@/constants/codehooks';
+
+// Where a site starts from what its author has already published. Open before the site is
+// set up: "Make it yours" is on this screen then.
+const tenantId =
+  Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
+
+const healthCheckRedirect = await preHealthCheck(tenantId);
+if (healthCheckRedirect !== undefined) {
+  return healthCheckRedirect;
+}
+
+const authCheck = requireAdminOrEditor(Astro);
+if (authCheck) {
+  return authCheck;
+}
+
+const brandConfig = await loadStoryKeepBrandConfig(Astro, tenantId);
+if (brandConfig instanceof Response) {
+  return brandConfig;
+}
+const role = isAdmin(Astro) ? 'admin' : 'editor';
+const initializing = !brandConfig.SITE_INIT;
+if (initializing && role !== 'admin') {
+  return Astro.redirect('/storykeep/branding');
+}
+const homeSlug = brandConfig.HOME_SLUG || 'hello';
+const fullContentMap = await getStoryKeepContentMap(Astro, tenantId);
+const title = 'Start from what you have | StoryKeep';
+---
+
+<Layout title={title} slug="storykeep" isStoryKeep={true}>
+  <main id="main-content" class="relative min-h-screen w-full">
+    <StoryKeepBackdrop brandConfig={brandConfig} />
+    <div class="max-w-5xl p-3.5 md:p-8">
+      {
+        !initializing && (
+          <StoryKeepDashboard
+            client:only="react"
+            fullContentMap={fullContentMap}
+            homeSlug={homeSlug}
+            activeTab="pages"
+            role={role}
+            initializing={false}
+          />
+        )
+      }
+      <StartScreen
+        client:only="react"
+        brandConfig={brandConfig}
+        isMain={isMainAdmin(Astro)}
+        homeSlug={homeSlug}
+        blocks={offeredCodeHooks(codeHookBladeIds, brandConfig)}
+        privacyUrl="/privacy"
+      />
+    </div>
+  </main>
+</Layout>

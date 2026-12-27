@@ -1,0 +1,126 @@
+---
+// Asks once, after a visitor has said something about themselves, whether to be remembered.
+// Yes is the consent of the profile page: this browser and no name. Leaving it alone is no.
+// Making a profile is another thing, and has its own link.
+---
+
+<div
+  id="remember-bar"
+  role="region"
+  aria-label="May we remember you?"
+  hidden
+  style="position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#ffffff;color:#111827;border-top:1px solid #d1d5db;box-shadow:0 -2px 12px rgba(0,0,0,.12)"
+>
+  <div
+    style="max-width:64rem;margin:0 auto;padding:.875rem 1rem;display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center"
+  >
+    <p style="flex:1 1 18rem;margin:0;font-size:1rem">
+      <strong>Welcome.</strong> May we remember you for your next visit?
+    </p>
+    <button type="button" data-remember="yes" class="remember-choice"
+      >Yes</button
+    >
+    <button type="button" data-remember="no" class="remember-choice"
+      >No thanks</button
+    >
+    <p
+      style="margin:0;font-size:.875rem;display:flex;flex-wrap:wrap;gap:0 .35rem"
+    >
+      <a href="/storykeep/profile" style="text-decoration:underline"
+        >What we'd keep</a
+      ><span>or</span><a
+        href="/storykeep/profile?introduce=1"
+        style="text-decoration:underline">introduce yourself</a
+      >
+    </p>
+  </div>
+</div>
+
+<style is:global>
+  .remember-choice {
+    padding: 0.5rem 1rem;
+    border: 1px solid #111827;
+    border-radius: 0.375rem;
+    background: #ffffff;
+    color: #111827;
+    font-weight: 700;
+    min-width: 6.5rem;
+  }
+  .remember-choice:hover {
+    background: #f3f4f6;
+  }
+  #remember-me-container.remember-asks {
+    position: relative;
+  }
+  #remember-me-container.remember-asks::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: #f58333;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #remember-me-container.remember-asks {
+      animation: remember-hop 0.6s ease-out 1;
+    }
+  }
+  @keyframes remember-hop {
+    40% {
+      transform: translateY(-6px);
+    }
+  }
+</style>
+
+<script is:inline>
+  (() => {
+    if (window.tractstackRemember) return;
+    // asked: the question was put, so no later visit is asked it again.
+    // open: it is still unanswered in this visit, so the next page shows it too.
+    const ASKED = 'tractstack_remember_asked';
+    const OPEN = 'tractstack_remember_open';
+    const bar = () => document.getElementById('remember-bar');
+
+    const show = (on) => {
+      if (bar()) bar().hidden = !on;
+      document
+        .getElementById('remember-me-container')
+        ?.classList.toggle('remember-asks', on);
+    };
+    const settled = () =>
+      localStorage.getItem('tractstack_consent') === '1' ||
+      localStorage.getItem('tractstack_has_profile') === '1';
+
+    window.tractstackRemember = {
+      answered() {
+        if (settled() || localStorage.getItem(ASKED)) return;
+        localStorage.setItem(ASKED, '1');
+        sessionStorage.setItem(OPEN, '1');
+        show(true);
+      },
+    };
+    window.addEventListener(
+      'tractstack:answered',
+      window.tractstackRemember.answered
+    );
+
+    document.addEventListener('click', (event) => {
+      const choice =
+        event.target.closest?.('[data-remember]')?.dataset.remember;
+      if (!choice) return;
+      sessionStorage.removeItem(OPEN);
+      show(false);
+      if (choice === 'yes') {
+        localStorage.setItem('tractstack_consent', '1');
+        // The cookies that would have ended within the day now last a year.
+        const app = window.TractStackApp;
+        if (app?.sessionId) app.adoptSession(app.sessionId);
+      }
+    });
+    document.addEventListener('astro:page-load', () =>
+      show(!!sessionStorage.getItem(OPEN) && !settled())
+    );
+  })();
+</script>

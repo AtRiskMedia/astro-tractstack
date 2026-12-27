@@ -396,7 +396,7 @@ export const CreativePane = ({
         ref={contentRef}
         onKeyDown={handleKeyDown}
         onBlur={handleBlur}
-        className={`creative-pane-wrapper relative h-full w-full ${scoped.className}`}
+        className={`creative-pane-wrapper site-fonts relative h-full w-full ${scoped.className}`}
       >
         {isProtected && (
           <div

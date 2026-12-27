@@ -3,13 +3,15 @@ export const partial = true;
 import ContactForm from '@/components/codehooks/ContactForm';
 import { parseCodeHookBladeContext } from '@/lib/codeHookHelper';
 import { getFeatureFlags } from '@/lib/featureFlags';
+import { CONTACT_FORM_HOOK, parseFormBlockOptions } from '@/utils/formBlocks';
 
-const { tenantId } = parseCodeHookBladeContext(
+const { tenantId, optionsStr } = parseCodeHookBladeContext(
   Astro.url.searchParams,
   Astro.locals
 );
 // Without Resend connected the pane shows nothing.
 const { contact } = await getFeatureFlags(tenantId);
+const options = parseFormBlockOptions(CONTACT_FORM_HOOK, optionsStr);
 ---
 
-{contact && <ContactForm client:visible />}
+{contact && <ContactForm options={options} client:visible />}

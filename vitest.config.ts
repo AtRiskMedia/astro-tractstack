@@ -12,6 +12,8 @@ export default defineConfig({
       { find: /^@\//, replacement: here('./templates/src/') },
     ],
   },
+  // A component a test draws. The site's own tsconfig leaves JSX to Astro.
+  oxc: { jsx: { runtime: 'automatic' } },
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.ts'],

@@ -43,7 +43,6 @@ interface SaveModalProps {
   username: string;
   onClose: () => void;
   isSandboxMode?: boolean;
-  hydrate?: boolean;
   /** Set to publish this page once it is saved. */
   publishPageId?: string | null;
 }
@@ -63,47 +62,6 @@ const openPageId = (): string | null =>
     (node) => node.nodeType === 'StoryFragment'
   )?.id ?? null;
 
-const SandboxUpgradeNotice = ({ onClose }: { onClose: () => void }) => (
-  <Dialog.Root open={true} onOpenChange={() => onClose()} modal={true}>
-    <Portal>
-      <Dialog.Backdrop
-        className="fixed inset-0 bg-black bg-opacity-75"
-        style={{ zIndex: 9005 }}
-      />
-      <Dialog.Positioner
-        className="fixed inset-0 flex items-center justify-center p-4"
-        style={{ zIndex: 9005 }}
-      >
-        <Dialog.Content className="w-full max-w-md overflow-hidden rounded-lg bg-white shadow-xl">
-          <div className="p-6 text-center">
-            <Dialog.Title className="text-xl font-bold text-gray-900">
-              Save Your Work
-            </Dialog.Title>
-            <Dialog.Description className="mt-2 text-gray-600">
-              To save your changes and get a shareable link, please sign up for
-              a full account.
-            </Dialog.Description>
-            <div className="mt-6 flex justify-center gap-3">
-              <a
-                href="/sandbox/register"
-                className="rounded-md bg-myblue px-4 py-2 font-bold text-white hover:bg-myorange"
-              >
-                Sign Up Now
-              </a>
-              <button
-                onClick={onClose}
-                className="rounded-md bg-gray-200 px-4 py-2 text-gray-800 hover:bg-gray-300"
-              >
-                Keep Editing
-              </button>
-            </div>
-          </div>
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Portal>
-  </Dialog.Root>
-);
-
 export default function SaveModal({
   show,
   slug,
@@ -111,7 +69,6 @@ export default function SaveModal({
   username,
   onClose,
   isSandboxMode = false,
-  hydrate = false,
   publishPageId = null,
 }: SaveModalProps) {
   const [stage, setStage] = useState<SaveStage>('PREPARING');
@@ -171,12 +128,11 @@ export default function SaveModal({
           slug,
           isContext,
           isCreateMode,
-          hydrate,
           tenantId,
           backendUrl: goBackend,
           pendingHomePageId: pendingHomePageIdStore.get(),
           // The home page a new hosted site arrives with is made to be seen.
-          publishPageId: hydrate ? openPageId() : publishPageId,
+          publishPageId,
         },
         {
           setStage,
@@ -189,7 +145,6 @@ export default function SaveModal({
       if (publishPageId) pagePublishedStore.set(true);
       setOfferPublish(
         !isContext &&
-          !hydrate &&
           !pagePublishedStore.get() &&
           getCtx().hasTitle.get() &&
           getCtx().hasPanes.get()
@@ -361,9 +316,8 @@ export default function SaveModal({
     }
   };
 
-  if (isSandboxMode) {
-    return show ? <SandboxUpgradeNotice onClose={onClose} /> : null;
-  }
+  // The sandbox keeps a draft its own way (components/sandbox).
+  if (isSandboxMode) return null;
 
   if (show && needsSignIn) {
     return (
@@ -482,7 +436,7 @@ export default function SaveModal({
                     ? 'There were no changes to save.'
                     : publishPageId || publishedHere
                       ? 'Published. Everyone can see this page now.'
-                      : isContext || hydrate || pagePublishedStore.get()
+                      : isContext || pagePublishedStore.get()
                         ? 'Save completed successfully!'
                         : 'Saved as a draft. Only people signed in to StoryKeep can see it.'}
                 </div>
@@ -505,17 +459,7 @@ export default function SaveModal({
 
               {(stage === 'COMPLETED' || stage === 'ERROR') && (
                 <div className="flex justify-end gap-2">
-                  {hydrate && stage === 'COMPLETED' && (
-                    <button
-                      onClick={() =>
-                        (window.location.href = '/storykeep/branding')
-                      }
-                      className={`rounded bg-cyan-600 px-4 py-2 text-white transition-colors hover:bg-cyan-700`}
-                    >
-                      Continue
-                    </button>
-                  )}
-                  {!hydrate && stage === 'COMPLETED' && (
+                  {stage === 'COMPLETED' && (
                     <>
                       {offerPublish && (
                         <button

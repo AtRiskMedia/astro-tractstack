@@ -1,5 +1,10 @@
 import { goBackendUrl } from '@/utils/goBackend';
 import { useState, type FormEvent } from 'react';
+import {
+  CONTACT_FORM_HOOK,
+  parseFormBlockOptions,
+  type FormBlockOptions,
+} from '@/utils/formBlocks';
 
 const NAME_MAX = 100;
 const EMAIL_MAX = 254;
@@ -19,7 +24,11 @@ const statusText: Record<Exclude<Status, 'idle' | 'sending'>, string> = {
  * does), so Go's limiter sees the visitor's address. The "website" field is a trap
  * people never see.
  */
-export default function ContactForm() {
+export default function ContactForm({
+  options = parseFormBlockOptions(CONTACT_FORM_HOOK, null),
+}: {
+  options?: FormBlockOptions;
+}) {
   const [status, setStatus] = useState<Status>('idle');
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -61,6 +70,10 @@ export default function ContactForm() {
 
   return (
     <form onSubmit={handleSubmit} className="mx-auto max-w-xl space-y-4 p-6">
+      {options.title && (
+        <h2 className="font-action text-2xl">{options.title}</h2>
+      )}
+      {options.text && <p className="text-lg">{options.text}</p>}
       <div>
         <label
           htmlFor="contact-name"
@@ -126,7 +139,7 @@ export default function ContactForm() {
         disabled={status === 'sending'}
         className="rounded-md bg-cyan-700 px-4 py-2 font-bold text-white hover:bg-cyan-800 disabled:opacity-50"
       >
-        {status === 'sending' ? 'Sending...' : 'Send message'}
+        {status === 'sending' ? 'Sending...' : options.button}
       </button>
       {status !== 'idle' && status !== 'sending' && (
         <p role="status" className="text-sm text-gray-700">

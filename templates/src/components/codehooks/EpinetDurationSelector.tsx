@@ -70,6 +70,8 @@ interface EpinetDurationSelectorProps {
   availableFilters?: AvailableFilter[];
   appliedFilters?: AppliedFilter[];
   onBeliefFilterChange: (beliefSlug: string, value: string) => void;
+  // The Dashboard chooses its visitors above the charts, not here.
+  slicedAbove?: boolean;
 }
 
 const EpinetDurationSelector = ({
@@ -79,6 +81,7 @@ const EpinetDurationSelector = ({
   availableFilters = [],
   appliedFilters = [],
   onBeliefFilterChange,
+  slicedAbove = false,
 }: EpinetDurationSelectorProps) => {
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
@@ -506,7 +509,7 @@ const EpinetDurationSelector = ({
             className={`space-y-4 rounded-lg border-2 border-dashed border-gray-200 bg-gray-50 p-4`}
           >
             <div className="space-y-4">
-              {availableFilters.map((filter) => {
+              {(slicedAbove ? [] : availableFilters).map((filter) => {
                 // Determine the currently selected value for this specific filter slug. Default to 'All'.
                 const selectedValue =
                   appliedFilters.find((f) => f.beliefSlug === filter.beliefSlug)
@@ -570,50 +573,56 @@ const EpinetDurationSelector = ({
               style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
             >
               <style>{`@media (min-width: 768px) {.duration-selector-container {display: grid; grid-template-columns: 200px 1fr; gap: 1rem;}}`}</style>
-              <div className="duration-selector-container flex flex-col space-y-4 md:space-y-0">
+              <div
+                className={`${slicedAbove ? '' : 'duration-selector-container'} flex flex-col space-y-4 md:space-y-0`}
+              >
                 <div className="space-y-2">
                   <style>{radioGroupStyles}</style>
                   <style>{epinetUserSelectItemStyles}</style>
-                  <RadioGroup.Root
-                    value={localFilters.visitorType}
-                    onValueChange={({ value }) =>
-                      updateVisitorType(value as 'all' | 'anonymous' | 'known')
-                    }
-                    aria-label="Select visitor type"
-                  >
-                    <RadioGroup.Label className="sr-only">
-                      Visitor Type
-                    </RadioGroup.Label>
-                    <div className="flex flex-wrap gap-2 md:flex-col md:gap-2">
-                      {visitorTypes.map((type) => (
-                        <RadioGroup.Item
-                          key={type.id}
-                          value={type.id}
-                          className="radio-item relative flex cursor-pointer rounded-lg bg-white px-3 py-2 focus:outline-none"
-                        >
-                          <div className="flex w-full items-center justify-between">
-                            <div className="flex items-center">
-                              <RadioGroup.ItemControl className="radio-control mr-2 flex h-4 w-4 items-center justify-center rounded-full border border-gray-300">
-                                <div className="radio-dot h-2 w-2 rounded-full" />
-                              </RadioGroup.ItemControl>
-                              <RadioGroup.ItemText>
-                                <div className="text-sm">
-                                  <p className="font-bold text-gray-800">
-                                    {type.title}
-                                  </p>
-                                  <span className="inline text-gray-600">
-                                    {type.description}
-                                  </span>
-                                </div>
-                              </RadioGroup.ItemText>
+                  {!slicedAbove && (
+                    <RadioGroup.Root
+                      value={localFilters.visitorType}
+                      onValueChange={({ value }) =>
+                        updateVisitorType(
+                          value as 'all' | 'anonymous' | 'known'
+                        )
+                      }
+                      aria-label="Select visitor type"
+                    >
+                      <RadioGroup.Label className="sr-only">
+                        Visitor Type
+                      </RadioGroup.Label>
+                      <div className="flex flex-wrap gap-2 md:flex-col md:gap-2">
+                        {visitorTypes.map((type) => (
+                          <RadioGroup.Item
+                            key={type.id}
+                            value={type.id}
+                            className="radio-item relative flex cursor-pointer rounded-lg bg-white px-3 py-2 focus:outline-none"
+                          >
+                            <div className="flex w-full items-center justify-between">
+                              <div className="flex items-center">
+                                <RadioGroup.ItemControl className="radio-control mr-2 flex h-4 w-4 items-center justify-center rounded-full border border-gray-300">
+                                  <div className="radio-dot h-2 w-2 rounded-full" />
+                                </RadioGroup.ItemControl>
+                                <RadioGroup.ItemText>
+                                  <div className="text-sm">
+                                    <p className="font-bold text-gray-800">
+                                      {type.title}
+                                    </p>
+                                    <span className="inline text-gray-600">
+                                      {type.description}
+                                    </span>
+                                  </div>
+                                </RadioGroup.ItemText>
+                              </div>
+                              <VisitorTypeCheckIcon />
                             </div>
-                            <VisitorTypeCheckIcon />
-                          </div>
-                          <RadioGroup.ItemHiddenInput />
-                        </RadioGroup.Item>
-                      ))}
-                    </div>
-                  </RadioGroup.Root>
+                            <RadioGroup.ItemHiddenInput />
+                          </RadioGroup.Item>
+                        ))}
+                      </div>
+                    </RadioGroup.Root>
+                  )}
                 </div>
                 <div className="space-y-4">
                   <div className="date-time-row grid grid-cols-1 gap-4">

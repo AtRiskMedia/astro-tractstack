@@ -1,5 +1,4 @@
 ---
-import { ulid } from 'ulid';
 import Layout from '@/layouts/Layout.astro';
 import Header from '@/components/Header.astro';
 import { getFullContentMap } from '@/stores/analytics';
@@ -10,9 +9,11 @@ import StoryKeepHeader from '@/components/edit/Header';
 import StoryKeepToolBar from '@/components/edit/ToolBar';
 import StoryKeepToolMode from '@/components/edit/ToolMode';
 import SettingsPanel from '@/components/edit/SettingsPanel';
-import { Compositor } from '@/components/compositor/Compositor';
+import SandboxEditor from '@/components/sandbox/SandboxEditor';
+import SandboxStart from '@/components/sandbox/SandboxStart';
 import { preHealthCheck } from '@/utils/backend';
 import {
+  SANDBOX_DAYS,
   SANDBOX_SID_COOKIE,
   mintSandboxToken,
   sandboxSecret,
@@ -34,21 +35,12 @@ if (healthCheckRedirect !== undefined) {
 
 const brandConfig = await getBrandConfig(tenantId);
 const availableCodeHooks = offeredCodeHooks(codeHookBladeIds, brandConfig);
-const emptyStoryFragment = {
-  id: ulid(),
-  nodeType: 'StoryFragment' as const,
-  parentId: null,
-  title: 'Sandbox Page',
-  slug: 'sandbox-page',
-  paneIds: [],
-  created: new Date(),
-  changed: new Date(),
-};
-const loadData = {
-  storyfragmentNodes: [emptyStoryFragment],
-};
-const title = 'Sandbox - TractStack Editor';
-const storyFragmentID = emptyStoryFragment.id;
+const title = 'Sandbox | Tract Stack';
+// A page of the visitor's draft, open in the editor; without it, the start.
+const edit = Astro.url.searchParams.get('edit') || '';
+const editing = /^[a-z0-9-]{1,80}$/.test(edit);
+const from = (Astro.url.searchParams.get('from') || '').slice(0, 300);
+const mayAsk = availableCodeHooks.includes('mailing-list');
 const fullContentMap = await getFullContentMap(tenantId);
 const urlParams: Record<string, string | boolean> = {};
 for (const [key, value] of Astro.url.searchParams) {
@@ -59,13 +51,16 @@ for (const [key, value] of Astro.url.searchParams) {
 // the cookie the first one was given.
 const existingSid = Astro.cookies.get(SANDBOX_SID_COOKIE)?.value;
 const sid = sandboxSid(existingSid);
-if (sid !== existingSid) {
-  Astro.cookies.set(SANDBOX_SID_COOKIE, sid, {
-    httpOnly: true,
-    sameSite: 'strict',
-    path: '/',
-  });
-}
+// Lax: someone who comes back from an email, a search or a payment page finds their draft.
+Astro.cookies.set(SANDBOX_SID_COOKIE, sid, {
+  httpOnly: true,
+  sameSite: 'lax',
+  secure:
+    Astro.url.protocol === 'https:' ||
+    Astro.request.headers.get('x-forwarded-proto') === 'https',
+  maxAge: SANDBOX_DAYS * 24 * 60 * 60,
+  path: '/',
+});
 const sandboxToken = mintSandboxToken(secret, sid, Date.now());
 ---
 
@@ -73,83 +68,98 @@ const sandboxToken = mintSandboxToken(secret, sid, Date.now());
   title={title}
   slug="sandbox"
   brandConfig={brandConfig}
-  storyfragmentId={storyFragmentID}
   isStoryKeep={true}
-  isEditor={true}
+  isEditor={editing}
+  noindex={true}
 >
-  <Header
-    title={title}
-    slug="sandbox"
-    brandConfig={brandConfig}
-    isContext={false}
-    isStoryKeep={true}
-    isEditable={false}
-    menu={null}
-  />
-
-  <section
-    id="storykeepHeader"
-    role="banner"
-    class="left-0 right-0 z-101 bg-mywhite drop-shadow transition-all duration-200"
-  >
-    <StoryKeepHeader
-      slug="sandbox"
-      isContext={false}
-      username=""
-      isSandboxMode={true}
-      client:only="react"
-    />
-  </section>
-
-  <div class="flex min-h-screen">
-    <StoryKeepToolMode isContext={false} client:only="react" />
-
-    <main id="mainContent" class="relative flex-1 overflow-x-auto">
-      <div class="h-full bg-myblue/20 bg-mylightgrey p-1.5">
-        <div
-          class="h-fit min-h-screen pb-96"
-          style={{
-            backgroundImage:
-              'repeating-linear-gradient(135deg, transparent, transparent 10px, rgba(0,0,0,0.05) 10px, rgba(0,0,0,0.05) 20px)',
-          }}
+  {
+    !editing && (
+      <main
+        id="mainContent"
+        class="relative min-h-screen bg-gray-50 p-3.5 md:p-8"
+      >
+        <SandboxStart
+          client:only="react"
+          token={sandboxToken}
+          blocks={availableCodeHooks}
+          from={from}
+          mayAsk={mayAsk}
+        />
+      </main>
+    )
+  }
+  {
+    editing && (
+      <>
+        <Header
+          title="Your draft"
+          slug="sandbox"
+          brandConfig={brandConfig}
+          isContext={false}
+          isStoryKeep={true}
+          isEditable={false}
+          menu={null}
+        />
+        <section
+          id="storykeepHeader"
+          role="banner"
+          class="left-0 right-0 z-101 bg-mywhite drop-shadow transition-all duration-200"
         >
-          <Compositor
-            id={storyFragmentID}
-            nodes={loadData}
-            config={brandConfig}
-            fullContentMap={fullContentMap}
-            fullCanonicalURL="/sandbox"
-            urlParams={urlParams}
-            availableCodeHooks={availableCodeHooks}
+          <StoryKeepHeader
+            slug="sandbox"
+            isContext={false}
+            username=""
             isSandboxMode={true}
-            sandboxToken={sandboxToken}
             client:only="react"
           />
+        </section>
+
+        <div class="flex min-h-screen">
+          <StoryKeepToolMode isContext={false} client:only="react" />
+
+          <main id="mainContent" class="relative flex-1 overflow-x-auto">
+            <div class="h-full bg-myblue/20 bg-mylightgrey p-1.5">
+              <div
+                class="h-fit min-h-screen pb-96"
+                style={{
+                  backgroundImage:
+                    'repeating-linear-gradient(135deg, transparent, transparent 10px, rgba(0,0,0,0.05) 10px, rgba(0,0,0,0.05) 20px)',
+                }}
+              >
+                <SandboxEditor
+                  page={edit}
+                  mayAsk={mayAsk}
+                  config={brandConfig}
+                  fullContentMap={fullContentMap}
+                  fullCanonicalURL="/sandbox"
+                  urlParams={urlParams}
+                  availableCodeHooks={availableCodeHooks}
+                  sandboxToken={sandboxToken}
+                  client:only="react"
+                />
+              </div>
+            </div>
+          </main>
         </div>
-      </div>
-    </main>
-  </div>
 
-  <aside
-    id="settingsControls"
-    class="pointer-events-none fixed bottom-16 right-2 z-101 flex flex-col items-end gap-2 md:bottom-2"
-  >
-    <div class="pointer-events-none flex-grow"></div>
+        <aside
+          id="settingsControls"
+          class="pointer-events-none fixed bottom-16 right-2 z-101 flex flex-col items-end gap-2 md:bottom-2"
+        >
+          <div class="pointer-events-none flex-grow" />
 
-    <div class="pointer-events-auto flex-shrink-0">
-      <StoryKeepToolBar client:only="react" />
-    </div>
+          <div class="pointer-events-auto flex-shrink-0">
+            <StoryKeepToolBar client:only="react" />
+          </div>
 
-    <div class="pointer-events-auto max-h-full">
-      <SettingsPanel
-        availableCodeHooks={availableCodeHooks}
-        client:only="react"
-      />
-    </div>
-  </aside>
+          <div class="pointer-events-auto max-h-full">
+            <SettingsPanel
+              availableCodeHooks={availableCodeHooks}
+              client:only="react"
+            />
+          </div>
+        </aside>
+      </>
+    )
+  }
 </Layout>
-
-<script>
-  import { setupLayoutObservers } from '@/utils/layout';
-  document.addEventListener('astro:page-load', setupLayoutObservers);
-</script>

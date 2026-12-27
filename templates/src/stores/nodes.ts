@@ -807,6 +807,16 @@ export class NodesContext {
     // front of the pane's own history (Re-Style, Re-Color).
     const made = template.meta?.made?.[0];
     if (made) paneNode = withMade(paneNode, made);
+    // A section of a first draft keeps what it was made from, with what was asked now.
+    if (template.meta?.brief) {
+      paneNode = {
+        ...paneNode,
+        meta: { ...paneNode.meta, brief: template.meta.brief },
+        metaChanged: Array.from(
+          new Set([...(paneNode.metaChanged || []), 'brief'])
+        ),
+      };
+    }
     nodesToUpdate.push(paneNode);
 
     const childrenIds = this.getChildNodeIDs(paneId);

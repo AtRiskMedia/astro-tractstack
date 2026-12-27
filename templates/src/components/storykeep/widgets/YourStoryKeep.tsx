@@ -18,6 +18,7 @@ import { transcriptHelpers } from '@/utils/api/transcriptHelpers';
 import { BUNNY_VIDEO_CATEGORY } from '@/constants/bunnyVideo';
 import { goBackendUrl } from '@/utils/goBackend';
 import { getYouTubeSettings } from '@/utils/api/youtubeConfig';
+import { press } from '@/utils/press/api';
 import { buildBlockPage } from '@/utils/compositor/blockPage';
 import { executeSavePipeline } from '@/utils/compositor/savePipeline';
 import { fullContentMapStore as editorContentMapStore } from '@/stores/storykeep';
@@ -258,6 +259,8 @@ export default function YourStoryKeep({
     isAdmin ? 'admin' : 'editor'
   );
   const [homeMenuId, setHomeMenuId] = useState('');
+  // A first draft that is not saved yet.
+  const [drafting, setDrafting] = useState(false);
   const [making, setMaking] = useState<FeatureId | null>(null);
   const [domains, setDomains] = useState<DomainsState | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -329,6 +332,13 @@ export default function YourStoryKeep({
       setLoaded(true);
     })();
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    press('current')
+      .then((answer) => setDrafting(Boolean(answer.id)))
+      .catch(() => {});
+  }, [open]);
 
   useEffect(() => {
     if (!open || kinds.length === 0) return;
@@ -423,7 +433,6 @@ export default function YourStoryKeep({
           slug: built.slug,
           isContext: false,
           isCreateMode: true,
-          hydrate: false,
           tenantId: tenantId(),
           backendUrl: goBackendUrl(),
           pendingHomePageId: null,
@@ -513,6 +522,17 @@ export default function YourStoryKeep({
       {notice && (
         <p className="mt-2 text-sm font-bold text-green-700" role="status">
           {notice}
+        </p>
+      )}
+      {drafting && (
+        <p className="mt-3 rounded-md bg-cyan-50 p-3 text-sm text-gray-800">
+          You have a first draft that is not saved yet.{' '}
+          <a
+            href="/storykeep/start"
+            className="font-bold text-cyan-700 underline hover:text-cyan-800"
+          >
+            Go back to it
+          </a>
         </p>
       )}
       {saveError && (

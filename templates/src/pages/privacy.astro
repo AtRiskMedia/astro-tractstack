@@ -3,7 +3,7 @@ import { getBrandConfig } from '@/utils/api/brandConfig';
 import { siteLang } from '@/utils/siteLang';
 import YouTubePrivacyPolicy from '@/components/form/advanced/YouTubePrivacyPolicy';
 
-const effectiveDate = '2026-05-03';
+const effectiveDate = '2026-12-26';
 
 const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
@@ -53,6 +53,19 @@ try {
           Optional profile/contact details only when you explicitly provide
           them.
         </li>
+        <li>
+          Where a visit came from: a campaign link's name, and the name of the
+          site that linked here. Never the page's full address. It is recorded
+          with the first thing you do here, and not before.
+        </li>
+        <li>
+          Your answers to the questions this site asks its visitors. They decide
+          which sections you are shown.
+        </li>
+        <li>
+          If you join the mailing list: your first name, your email address, and
+          when, where and how you joined or left.
+        </li>
       </ul>
 
       <h2>How We Use Data</h2>
@@ -64,8 +77,27 @@ try {
         </li>
       </ul>
 
+      <h2>First Drafts</h2>
+      <p>
+        When someone starts a draft here from a website or a YouTube channel,
+        its public pages, or its public videos' titles, descriptions and
+        pictures, are read. So are any words typed or pasted for it. They are
+        sent to Anthropic, OpenAI, Google or AssemblyAI, whichever writes the
+        draft for this site, and are kept with it. A draft made in this site's
+        sandbox is deleted after 7 days, and any other after 30. The sandbox
+        keeps no name: only a scrambled form of a cookie and of a network
+        address, to hold the draft for its maker and to limit how many are made
+        in a day. Asking for a hand with a draft gives this site your first name
+        and email address.
+      </p>
+
       <h2>Consent and Controls</h2>
       <ul>
+        <li>
+          Being remembered for your next visit happens only if you say yes. You
+          can leave the mailing list by the link in each email, or from your
+          profile.
+        </li>
         <li>
           Consent controls profile memory and preference retention in your
           browser.

@@ -70,7 +70,7 @@ describe('the first page of a kind of story', () => {
       'product|service'
     );
     expect(defaultBlockOptions('youtube-latest')).not.toBeNull();
-    expect(defaultBlockOptions('contact-form')).toBeNull();
+    expect(defaultBlockOptions('contact-form')).toContain('Send message');
   });
 });
 
