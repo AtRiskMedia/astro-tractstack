@@ -71,8 +71,8 @@ export default function MakeItYours({
         preset: suggested?.colours ? FROM_SITE : 'Default',
         logo: suggested?.logo || '',
         address,
-        slogan: suggested?.slogan || '',
-        footer: suggested?.footer || '',
+        slogan: brandConfig.SLOGAN || suggested?.slogan || '',
+        footer: brandConfig.FOOTER || suggested?.footer || '',
         description: suggested?.description || '',
       },
       validator: validateFirstRun,
@@ -127,8 +127,12 @@ export default function MakeItYours({
             OGCARD_LOGO: data.logo ? 'true' : 'false',
           }),
           ...(!brandConfig.OGAUTHOR && { OGAUTHOR: name }),
-          ...(said(data.slogan) && { SLOGAN: said(data.slogan) }),
-          ...(said(data.footer) && { FOOTER: said(data.footer) }),
+          ...((said(data.slogan) || brandConfig.SLOGAN) && {
+            SLOGAN: said(data.slogan),
+          }),
+          ...((said(data.footer) || brandConfig.FOOTER) && {
+            FOOTER: said(data.footer),
+          }),
           ...(said(data.description) && { OGDESC: said(data.description) }),
         });
         onSaved();
@@ -205,38 +209,36 @@ export default function MakeItYours({
           error={errors.name}
         />
 
+        <StringInput
+          value={state.slogan || ''}
+          onChange={(value) => change('slogan', value)}
+          label="Slogan"
+          maxLength={120}
+        />
         {suggested && (
-          <>
-            <StringInput
-              value={state.slogan || ''}
-              onChange={(value) => change('slogan', value)}
-              label="Slogan"
-              maxLength={120}
+          <div>
+            <label
+              htmlFor="make-it-yours-description"
+              className="block text-sm font-bold text-gray-700"
+            >
+              For search results and shared links
+            </label>
+            <textarea
+              id="make-it-yours-description"
+              rows={3}
+              maxLength={300}
+              value={state.description || ''}
+              onChange={(event) => change('description', event.target.value)}
+              className="mt-1 block w-full rounded-md border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300"
             />
-            <div>
-              <label
-                htmlFor="make-it-yours-description"
-                className="block text-sm font-bold text-gray-700"
-              >
-                For search results and shared links
-              </label>
-              <textarea
-                id="make-it-yours-description"
-                rows={3}
-                maxLength={300}
-                value={state.description || ''}
-                onChange={(event) => change('description', event.target.value)}
-                className="mt-1 block w-full rounded-md border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300"
-              />
-            </div>
-            <StringInput
-              value={state.footer || ''}
-              onChange={(value) => change('footer', value)}
-              label="At the foot of every page"
-              maxLength={200}
-            />
-          </>
+          </div>
         )}
+        <StringInput
+          value={state.footer || ''}
+          onChange={(value) => change('footer', value)}
+          label="At the foot of every page"
+          maxLength={200}
+        />
 
         <fieldset>
           <legend className="block text-sm font-bold text-gray-700">

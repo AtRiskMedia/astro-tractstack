@@ -1523,6 +1523,32 @@ export async function injectTemplateFiles(
       dest: 'src/components/form/advanced/TextServiceForm.tsx',
     },
     {
+      src: resolve(
+        '../templates/src/components/form/advanced/HostedPoints.tsx'
+      ),
+      dest: 'src/components/form/advanced/HostedPoints.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/form/advanced/PaymentBack.tsx'),
+      dest: 'src/components/form/advanced/PaymentBack.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/form/advanced/HostedButtons.tsx'
+      ),
+      dest: 'src/components/form/advanced/HostedButtons.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/widgets/FreeDays.tsx'
+      ),
+      dest: 'src/components/storykeep/widgets/FreeDays.tsx',
+    },
+    {
+      src: resolve('../templates/src/utils/hosted.ts'),
+      dest: 'src/utils/hosted.ts',
+    },
+    {
       src: resolve('../templates/src/constants/textServices.ts'),
       dest: 'src/constants/textServices.ts',
     },
@@ -1657,6 +1683,14 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/utils/press/words.ts'),
       dest: 'src/utils/press/words.ts',
+    },
+    {
+      src: resolve('../templates/src/components/press/Progress.tsx'),
+      dest: 'src/components/press/Progress.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/press/PathsCheck.tsx'),
+      dest: 'src/components/press/PathsCheck.tsx',
     },
     {
       src: resolve('../templates/src/components/press/Learning.tsx'),

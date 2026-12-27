@@ -11,6 +11,7 @@ import type {
 } from '@/types/tractstack';
 import type { FieldErrors } from '@/hooks/useFormState';
 import { wantedStep, withWantedStep } from '@/utils/domainNames';
+import { STARTER_PRICE } from '@/utils/hosted';
 
 // What Your StoryKeep lists, worked out from the site as plain functions. A step is
 // done when the site says so; nobody ticks it. "Not for me" is the one thing kept.
@@ -343,6 +344,9 @@ export function coreSteps({
           href: wanted.href,
           who: 'main',
           done: false,
+          ...(domains?.needsStarter && {
+            blocked: `Your own domain comes with Starter, ${STARTER_PRICE}.`,
+          }),
         }
       : null
   );

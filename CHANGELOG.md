@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.20.0] - 2026-12-26
+
+**Points, plans and pricing.** For sites that `tractstack-saas` sets up. A site on a server of your own is as it was. No SQL: no table of a site changes. It needs the matching `tractstack-go`.
+
+### Added
+
+- **Included with your site** (`TextServiceForm.tsx`, `HostedPoints.tsx`): a hosted site drafts and rewrites with no key, on the points of its plan. How many are left, and the day new ones come, are shown where a draft begins and in Advanced. An own key can be chosen instead, and points gone back to.
+- **Get Starter, Get more points, and Card, invoices and cancelling** (`HostedButtons.tsx`), for the main admin. Back from the payment page, Advanced says when the payment is in.
+- **How the free days stand** (`FreeDays.tsx`), above every tab of StoryKeep, for the main admin of a free site.
+- **"This site is temporarily unavailable."** (`Layout.astro`): what visitors of a hosted site see once its time is over. Whoever is signed in sees the site, with a line that says so.
+- `t8k-uninstall.sh tenant <id>` removes sites of a multi-site install.
+
+### Changed
+
+- **Magic paths are found, and you check them** (`PathsCheck.tsx`). A path is content the site has already, taken word for word; one with too little is none, and people are never divided between visitors. A draft stops before its cards and shows the paths, each with the passages it is made of: uncheck one, **Refine with feedback**, **Look for another path**, or **Continue**. **Who comes to you**, with "What would you tell them?", is gone.
+- **A draft shows its steps** while it is made (`Progress.tsx`), each with a clock, and says so when the writing service is slow. It no longer says that you can leave the page.
+- On the free plan, **Domains** says that a domain comes with Starter, and offers the way back to the first address.
+- A multi-site install knows `<id>.agenticwebpress.org` without asking. `<id>.freewebpress.com` and `<id>.tractstack.com` are looked up as any other name is.
+- Order forms of `/sandbox` say "Site id: the first part of its address" for a plan named `free`.
+
 #### [2.19.0] - 2026-12-26
 
 **The agentic press.** Give the address of a website or a YouTube channel, some words, or three short answers, and see your site dealt back to you as cards, then drafted, up to ten pages of it, from your own material. No SQL: the new tables make themselves, and no table that exists is changed.

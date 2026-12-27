@@ -15,7 +15,7 @@ const STEPS: [string, string][] = [
   ['ready', 'drafts ready'],
   ['candidate', 'candidates for magic paths'],
   ['pressed', 'pressed a path'],
-  ['who', 'said who comes'],
+  ['who', 'looked at their paths'],
   ['changed', 'sections changed'],
   ['keep', 'opened Keep this'],
   ['downloaded', 'downloaded'],
@@ -105,7 +105,7 @@ export default function SandboxDays() {
       </dl>
       <p className="mt-3 text-sm text-gray-600">
         {sum.who > 0 &&
-          `Said who comes: ${sum['who:yes'] || 0} after a yes, ${sum['who:no'] || 0} after a no. `}
+          `Looked at their paths: ${sum['who:yes'] || 0} kept two or more, ${sum['who:no'] || 0} did not. `}
         {unread.length > 0 &&
           `Not read: ${unread.map(([step, name]) => `${name} ${sum[step]}`).join(', ')}. `}
         It cost ${((sum.cost || 0) / 1e6).toFixed(2)} to make these drafts.

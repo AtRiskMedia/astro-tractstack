@@ -2,6 +2,7 @@ import {
   llmKindMessage,
   parseLLMErrorCode,
 } from '@/utils/compositor/llmErrors';
+import { tooFewPoints } from '@/utils/hosted';
 
 // What a person is told when a draft cannot go on.
 const READ: Record<string, string> = {
@@ -38,10 +39,13 @@ export function startsAgain(resets: string | undefined, now = new Date()) {
 export function limitWords(
   which: string,
   resets?: string,
-  now = new Date()
+  now = new Date(),
+  left?: number
 ): string {
   const again = startsAgain(resets, now);
   switch (which) {
+    case 'points':
+      return tooFewPoints(left, resets);
     case 'day':
       return `That's all the first drafts we can make today. Please check back tomorrow! We start fresh ${again}.`;
     case 'visitor':
@@ -50,19 +54,25 @@ export function limitWords(
     case 'changes':
       return "You've used the changes for this draft. You can still edit everything by hand, or keep it and carry on from there.";
     case 'who':
-      return "You've changed who comes twice for this draft. Keep it, and you can go on changing it on your own site.";
+      return "You've looked for paths twice for this draft. Keep it, and you can go on looking on your own site.";
   }
   return 'That is all for today.';
 }
 
 // The words for an error's code; a message that is not a code is shown as it is.
-export function pressWords(code: string, resets?: string): string {
+export function pressWords(
+  code: string,
+  resets?: string,
+  left?: number
+): string {
   const problem = readProblem(code);
   if (problem) return READ[problem] || "We couldn't read that.";
-  if (code.startsWith('limit:')) return limitWords(code.slice(6), resets);
+  if (code.startsWith('limit:'))
+    return limitWords(code.slice(6), resets, new Date(), left);
   const llm = parseLLMErrorCode(code);
   if (llm) return llmKindMessage(llm.kind, llm.vendor);
   if (code === 'building') return 'You have a draft under way already.';
+  if (code === 'unchecked') return 'Look at your paths first.';
   if (code === 'unfinished') return 'The draft is not finished yet.';
   if (code === 'failed') return 'Something went wrong. Try again.';
   return code;

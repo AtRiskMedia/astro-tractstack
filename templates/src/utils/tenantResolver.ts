@@ -36,23 +36,15 @@ export function isValidTenantId(id: unknown): id is string {
   return typeof id === 'string' && TENANT_ID_PATTERN.test(id);
 }
 
-// The tenant id a platform hostname names by itself, or null:
-// pro.freewebpress.com and pro.sandbox.freewebpress.com give "pro".
+// The tenant id a hostname of our shared server names by itself, or null:
+// bikes.agenticwebpress.org gives "bikes".
 export function tenantIdFromHostname(hostname: string): string | null {
   const parts = hostname.split('.');
-  const platform = ['freewebpress', 'tractstack'];
-  if (parts.length === 3 && platform.includes(parts[1]) && parts[2] === 'com') {
-    return parts[0];
-  }
-  if (
-    parts.length >= 4 &&
-    parts[1] === 'sandbox' &&
-    platform.includes(parts[2]) &&
-    parts[3] === 'com'
-  ) {
-    return parts[0];
-  }
-  return null;
+  return parts.length === 3 &&
+    parts[1] === 'agenticwebpress' &&
+    parts[2] === 'org'
+    ? parts[0]
+    : null;
 }
 
 interface CacheEntry {

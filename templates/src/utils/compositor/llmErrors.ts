@@ -1,4 +1,5 @@
 import { accountName, type TextServiceId } from '@/constants/textServices';
+import { HOST_EMAIL } from '@/utils/hosted';
 
 // A failed text-generation call comes back from the backend as a code,
 // "llm:<kind>:<vendor>", never as display text. This file holds the words.
@@ -26,7 +27,7 @@ const KINDS: LLMErrorKind[] = [
   'failed',
 ];
 
-const VENDORS = ['claude', 'openai', 'gemini', 'aai'];
+const VENDORS = ['included', 'claude', 'openai', 'gemini', 'aai'];
 
 // Reads "llm:<kind>:<vendor>", or returns null for any other text.
 export function parseLLMErrorCode(
@@ -41,8 +42,26 @@ export function parseLLMErrorCode(
   return { kind, vendor };
 }
 
+// On a hosted site's points there is no key and no account to look at.
+function includedMessage(kind: LLMErrorKind): string {
+  switch (kind) {
+    case 'credit':
+      return "You're out of points. Advanced shows your points.";
+    case 'busy':
+    case 'failed':
+      return "We can't write just now. Try again in a few minutes.";
+    case 'key':
+      return `Points are not switched on for this site. Write to ${HOST_EMAIL}.`;
+  }
+  return '';
+}
+
 // The words for one kind of failure.
 export function llmKindMessage(kind: LLMErrorKind, vendor: LLMVendor): string {
+  if (vendor === 'included') {
+    const words = includedMessage(kind);
+    if (words) return words;
+  }
   const name = accountName(vendor);
   switch (kind) {
     case 'truncated':
