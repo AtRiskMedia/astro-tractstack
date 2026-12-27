@@ -1,9 +1,13 @@
 import type { APIRoute } from '@/types/astro';
 import {
   createDailyCounter,
+  RENEW_LIFETIME,
+  mintSandboxToken,
   sandboxDailyAiCalls,
   verifySandboxToken,
+  visitorAddress,
 } from '@/utils/sandboxToken';
+import { pressPath } from '@/utils/press/api';
 
 // The most one AI call may ask for: the editor's largest request (Creative
 // Design) and about twice its largest prompt and input.
@@ -56,15 +60,51 @@ export const POST: APIRoute = async ({ request, locals }) => {
     locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
   const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
-  const token = verifySandboxToken(request);
-  if (!token.ok) {
-    return jsonError(token.status, token.error);
-  }
-  const sharedSecret = token.secret;
-
   try {
     const body = await request.json();
     const { action, payload } = body;
+
+    const token = verifySandboxToken(
+      request,
+      action === 'renew' ? RENEW_LIFETIME : undefined
+    );
+    if (!token.ok) {
+      return jsonError(token.status, token.error);
+    }
+    const sharedSecret = token.secret;
+
+    if (action === 'renew') {
+      return Response.json({
+        token: mintSandboxToken(sharedSecret, token.sid, Date.now()),
+      });
+    }
+
+    // A draft's own requests, each by name. Go counts what they may cost, and is told who
+    // asks by two headers that only this relay can set.
+    if (action === 'press') {
+      const asked = pressPath(payload?.call, payload?.parts);
+      if (!asked) return jsonError(400, 'Invalid action.');
+      const answer = await fetch(`${goBackend}${asked.path}`, {
+        method: asked.method,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Tenant-ID': tenantId,
+          Authorization: `Bearer ${sharedSecret}`,
+          'X-Sandbox-Visitor': token.sid,
+          'X-Sandbox-Address': visitorAddress(
+            request,
+            import.meta.env.PRIVATE_SANDBOX_ADDRESS_HEADER
+          ),
+        },
+        ...(asked.method !== 'GET' && {
+          body: JSON.stringify(payload.body ?? {}),
+        }),
+      });
+      return new Response(await answer.text(), {
+        status: answer.status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
 
     // Editor previews: forwarded as they are, answered with the backend's own status,
     // body and Content-Type (ast-preview answers HTML, ast-check JSON).

@@ -718,6 +718,10 @@ export async function injectTemplateFiles(
       dest: 'src/utils/seoRows.ts',
     },
     {
+      src: resolve('../templates/src/utils/siteImages.ts'),
+      dest: 'src/utils/siteImages.ts',
+    },
+    {
       src: resolve('../templates/src/utils/socialCard.ts'),
       dest: 'src/utils/socialCard.ts',
     },
@@ -1011,6 +1015,30 @@ export async function injectTemplateFiles(
       dest: 'src/utils/api/redirectConfig.ts',
     },
     {
+      src: resolve('../templates/src/utils/api/campaignConfig.ts'),
+      dest: 'src/utils/api/campaignConfig.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/journey.ts'),
+      dest: 'src/utils/journey.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/pagesView.ts'),
+      dest: 'src/utils/pagesView.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/formBlocks.ts'),
+      dest: 'src/utils/formBlocks.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/api/mailingList.ts'),
+      dest: 'src/utils/api/mailingList.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/api/fontConfig.ts'),
+      dest: 'src/utils/api/fontConfig.ts',
+    },
+    {
       src: resolve('../templates/src/utils/api/beliefHelpers.ts'),
       dest: 'src/utils/api/beliefHelpers.ts',
     },
@@ -1271,6 +1299,10 @@ export async function injectTemplateFiles(
       dest: 'src/components/Footer.astro',
     },
     {
+      src: resolve('../templates/src/components/RememberBar.astro'),
+      dest: 'src/components/RememberBar.astro',
+    },
+    {
       src: resolve('../templates/src/components/Menu.tsx'),
       dest: 'src/components/Menu.tsx',
     },
@@ -1331,6 +1363,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/components/profile/ProfileReset.tsx'),
       dest: 'src/components/profile/ProfileReset.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/profile/ProfileLeave.tsx'),
+      dest: 'src/components/profile/ProfileLeave.tsx',
     },
 
     // Form System
@@ -1427,6 +1463,10 @@ export async function injectTemplateFiles(
       dest: 'src/components/form/brand/BrandColorsSection.tsx',
     },
     {
+      src: resolve('../templates/src/components/form/brand/FontsSection.tsx'),
+      dest: 'src/components/form/brand/FontsSection.tsx',
+    },
+    {
       src: resolve(
         '../templates/src/components/form/brand/BrandAssetsSection.tsx'
       ),
@@ -1475,6 +1515,16 @@ export async function injectTemplateFiles(
         '../templates/src/components/form/advanced/APIConfigSection.tsx'
       ),
       dest: 'src/components/form/advanced/APIConfigSection.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/form/advanced/TextServiceForm.tsx'
+      ),
+      dest: 'src/components/form/advanced/TextServiceForm.tsx',
+    },
+    {
+      src: resolve('../templates/src/constants/textServices.ts'),
+      dest: 'src/constants/textServices.ts',
     },
     {
       src: resolve(
@@ -1559,6 +1609,128 @@ export async function injectTemplateFiles(
         '../templates/src/components/storykeep/widgets/AskVisitors.tsx'
       ),
       dest: 'src/components/storykeep/widgets/AskVisitors.tsx',
+    },
+    {
+      src: resolve('../templates/src/utils/press/api.ts'),
+      dest: 'src/utils/press/api.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/bring.ts'),
+      dest: 'src/utils/press/bring.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/checks.ts'),
+      dest: 'src/utils/press/checks.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/look.ts'),
+      dest: 'src/utils/press/look.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/make.ts'),
+      dest: 'src/utils/press/make.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/lists.ts'),
+      dest: 'src/utils/press/lists.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/cards.ts'),
+      dest: 'src/utils/press/cards.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/run.ts'),
+      dest: 'src/utils/press/run.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/save.ts'),
+      dest: 'src/utils/press/save.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/show.ts'),
+      dest: 'src/utils/press/show.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/unpack.ts'),
+      dest: 'src/utils/press/unpack.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/words.ts'),
+      dest: 'src/utils/press/words.ts',
+    },
+    {
+      src: resolve('../templates/src/components/press/Learning.tsx'),
+      dest: 'src/components/press/Learning.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/press/Cards.tsx'),
+      dest: 'src/components/press/Cards.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/press/DraftFrame.tsx'),
+      dest: 'src/components/press/DraftFrame.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/press/PressBuild.tsx'),
+      dest: 'src/components/press/PressBuild.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/press/PressStart.tsx'),
+      dest: 'src/components/press/PressStart.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/press/StartScreen.tsx'),
+      dest: 'src/components/press/StartScreen.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/press/WhoYouAre.tsx'),
+      dest: 'src/components/press/WhoYouAre.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/press/styles.ts'),
+      dest: 'src/components/press/styles.ts',
+    },
+    {
+      src: resolve('../templates/src/constants/pressLinks.ts'),
+      dest: 'src/constants/pressLinks.ts',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/storykeep/widgets/MakeItYours.tsx'
+      ),
+      dest: 'src/components/storykeep/widgets/MakeItYours.tsx',
+    },
+    {
+      src: resolve('../templates/src/pages/storykeep/start.astro'),
+      dest: 'src/pages/storykeep/start.astro',
+    },
+    {
+      src: resolve('../templates/src/utils/press/pack.ts'),
+      dest: 'src/utils/press/pack.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/press/sandboxSite.ts'),
+      dest: 'src/utils/press/sandboxSite.ts',
+    },
+    {
+      src: resolve('../templates/src/components/sandbox/KeepThis.tsx'),
+      dest: 'src/components/sandbox/KeepThis.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/sandbox/SandboxDays.tsx'),
+      dest: 'src/components/sandbox/SandboxDays.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/sandbox/SandboxBar.tsx'),
+      dest: 'src/components/sandbox/SandboxBar.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/sandbox/SandboxStart.tsx'),
+      dest: 'src/components/sandbox/SandboxStart.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/sandbox/SandboxEditor.tsx'),
+      dest: 'src/components/sandbox/SandboxEditor.tsx',
     },
     {
       src: resolve('../templates/src/utils/compositor/visitorQuestion.ts'),
@@ -1903,6 +2075,18 @@ export async function injectTemplateFiles(
       dest: 'src/components/storykeep/LeadsListModal.tsx',
     },
     {
+      src: resolve('../templates/src/components/storykeep/CampaignsModal.tsx'),
+      dest: 'src/components/storykeep/CampaignsModal.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/storykeep/EpinetSteps.tsx'),
+      dest: 'src/components/storykeep/EpinetSteps.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/storykeep/TrafficSlices.tsx'),
+      dest: 'src/components/storykeep/TrafficSlices.tsx',
+    },
+    {
       src: resolve('../templates/src/components/storykeep/BuildInfoCard.tsx'),
       dest: 'src/components/storykeep/BuildInfoCard.tsx',
     },
@@ -1911,12 +2095,6 @@ export async function injectTemplateFiles(
         '../templates/src/components/storykeep/Dashboard_Branding.tsx'
       ),
       dest: 'src/components/storykeep/Dashboard_Branding.tsx',
-    },
-    {
-      src: resolve(
-        '../templates/src/components/storykeep/Dashboard_Content.tsx'
-      ),
-      dest: 'src/components/storykeep/Dashboard_Content.tsx',
     },
     {
       src: resolve(
@@ -1940,15 +2118,9 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/controls/content/ContentSummary.tsx'
+        '../templates/src/components/storykeep/controls/content/PagesView.tsx'
       ),
-      dest: 'src/components/storykeep/controls/content/ContentSummary.tsx',
-    },
-    {
-      src: resolve(
-        '../templates/src/components/storykeep/controls/content/StoryFragmentTable.tsx'
-      ),
-      dest: 'src/components/storykeep/controls/content/StoryFragmentTable.tsx',
+      dest: 'src/components/storykeep/controls/content/PagesView.tsx',
     },
     {
       src: resolve(
@@ -1961,12 +2133,6 @@ export async function injectTemplateFiles(
         '../templates/src/components/storykeep/controls/content/ProductTable.tsx'
       ),
       dest: 'src/components/storykeep/controls/content/ProductTable.tsx',
-    },
-    {
-      src: resolve(
-        '../templates/src/components/storykeep/controls/content/ContentBrowser.tsx'
-      ),
-      dest: 'src/components/storykeep/controls/content/ContentBrowser.tsx',
     },
     {
       src: resolve(
@@ -2107,6 +2273,58 @@ export async function injectTemplateFiles(
       dest: 'src/components/codehooks/ContactForm.tsx',
     },
     {
+      src: resolve('../templates/src/constants/listBlocks.ts'),
+      dest: 'src/constants/listBlocks.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/listBlocks.ts'),
+      dest: 'src/utils/listBlocks.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/api/listCategories.ts'),
+      dest: 'src/utils/api/listCategories.ts',
+    },
+    {
+      src: resolve('../templates/src/lib/listBlock.ts'),
+      dest: 'src/lib/listBlock.ts',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/ListBlockParts.tsx'),
+      dest: 'src/components/codehooks/ListBlockParts.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/PeopleList.tsx'),
+      dest: 'src/components/codehooks/PeopleList.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/NewsList.tsx'),
+      dest: 'src/components/codehooks/NewsList.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/EventsList.tsx'),
+      dest: 'src/components/codehooks/EventsList.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/QuestionsList.tsx'),
+      dest: 'src/components/codehooks/QuestionsList.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/ListBlock.tsx'),
+      dest: 'src/components/codehooks/ListBlock.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/ListBlockSetup.tsx'),
+      dest: 'src/components/codehooks/ListBlockSetup.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/FormBlockSetup.tsx'),
+      dest: 'src/components/codehooks/FormBlockSetup.tsx',
+    },
+    {
+      src: resolve('../templates/src/components/codehooks/MailingList.tsx'),
+      dest: 'src/components/codehooks/MailingList.tsx',
+    },
+    {
       src: resolve('../templates/src/components/codehooks/EpinetWrapper.tsx'),
       dest: 'src/components/codehooks/EpinetWrapper.tsx',
     },
@@ -2229,6 +2447,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/lib/session.ts'),
       dest: 'src/lib/session.ts',
+    },
+    {
+      src: resolve('../templates/src/lib/arrival.ts'),
+      dest: 'src/lib/arrival.ts',
     },
     {
       src: resolve('../templates/src/lib/resources.ts'),
@@ -3035,12 +3257,6 @@ export async function injectTemplateFiles(
     },
     {
       src: resolve(
-        '../templates/src/components/storykeep/widgets/HydrateWizard.tsx'
-      ),
-      dest: 'src/components/storykeep/widgets/HydrateWizard.tsx',
-    },
-    {
-      src: resolve(
         '../templates/src/components/storykeep/widgets/InitWizard.tsx'
       ),
       dest: 'src/components/storykeep/widgets/InitWizard.tsx',
@@ -3061,6 +3277,11 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/custom/minimal/HeaderWidget.astro'),
       dest: 'src/custom/HeaderWidget.astro',
+      protected: true,
+    },
+    {
+      src: resolve('../templates/custom/sandbox.ts'),
+      dest: 'src/custom/sandbox.ts',
       protected: true,
     },
     {
@@ -3161,6 +3382,26 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/pages/codehooks/contact-form.astro'),
       dest: 'src/pages/codehooks/contact-form.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/people-list.astro'),
+      dest: 'src/pages/codehooks/people-list.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/news-list.astro'),
+      dest: 'src/pages/codehooks/news-list.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/events-list.astro'),
+      dest: 'src/pages/codehooks/events-list.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/questions-list.astro'),
+      dest: 'src/pages/codehooks/questions-list.astro',
+    },
+    {
+      src: resolve('../templates/src/pages/codehooks/mailing-list.astro'),
+      dest: 'src/pages/codehooks/mailing-list.astro',
     },
     {
       src: resolve('../templates/src/pages/codehooks/youtube-video-grid.astro'),

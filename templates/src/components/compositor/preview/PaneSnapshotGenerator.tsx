@@ -39,7 +39,8 @@ export const PaneSnapshotGenerator = ({
   useEffect(() => {
     if (!htmlString) return;
 
-    const cacheKey = `${id}-${hashString(htmlString)}-${outputWidth}`;
+    const fonts = brandConfigStore.get()?.BRAND_FONTS;
+    const cacheKey = `${id}-${hashString(htmlString)}-${outputWidth}-${fonts ? `${fonts.heading}-${fonts.text}` : ''}`;
     if (snapshotCache.has(cacheKey)) {
       const cached = snapshotCache.get(cacheKey)!;
       onComplete(id, cached);
@@ -98,6 +99,7 @@ export const PaneSnapshotGenerator = ({
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Snapshot Preview</title>
   <link rel="stylesheet" href="${customCssUrl}">
+  ${fonts ? `<link rel="stylesheet" href="${cssBasePath}/fonts.css?v=${stylesVer}">` : ''}
   <link rel="stylesheet" href="${storykeepCssUrl}">
   ${existingCssLinks.map((href) => `<link rel="stylesheet" href="${href}">`).join('\n')}
   ${
@@ -124,7 +126,7 @@ export const PaneSnapshotGenerator = ({
     * { box-sizing: border-box; }
   </style>
 </head>
-<body>
+<body${fonts ? ' class="site-fonts"' : ''}>
   ${htmlString}
 </body>
 </html>`;
@@ -143,6 +145,8 @@ export const PaneSnapshotGenerator = ({
 
         await new Promise((resolve) => setTimeout(resolve, 1000));
 
+        if (fonts) await iframeDoc.fonts.ready;
+
         const iframeBody = iframeDoc.body;
         if (!iframeBody) {
           throw new Error('Iframe body not found');
@@ -156,7 +160,10 @@ export const PaneSnapshotGenerator = ({
           pixelRatio: 1,
           backgroundColor: '#ffffff',
           quality: 0.95,
-          skipFonts: true,
+          // The site's chosen fonts go into the picture; without a choice it is drawn as
+          // before.
+          skipFonts: !fonts,
+          preferredFontFormat: 'woff2',
           skipAutoScale: true,
         });
 

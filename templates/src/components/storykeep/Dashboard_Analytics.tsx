@@ -1,3 +1,4 @@
+import SandboxDays from '@/components/sandbox/SandboxDays';
 import { goBackendUrl } from '@/utils/goBackend';
 import { useState, useCallback, useMemo, Component } from 'react';
 import type { ReactNode } from 'react';
@@ -6,11 +7,15 @@ import {
   epinetCustomFilters,
   getEpinetCustomFilters,
   setEpinetCustomFilters,
+  primaryEpinetId,
 } from '@/stores/analytics';
 import { classNames } from '@/utils/helpers';
 import ArrowDownTrayIcon from '@heroicons/react/24/outline/ArrowDownTrayIcon';
 import ListBulletIcon from '@heroicons/react/24/outline/ListBulletIcon';
 import LeadsListModal from './LeadsListModal';
+import CampaignsModal from './CampaignsModal';
+import TrafficSlices from './TrafficSlices';
+import EpinetSteps from './EpinetSteps';
 import BuildInfoCard from './BuildInfoCard';
 import DashboardActivity from './Dashboard_Activity';
 import SankeyDiagram from '../codehooks/SankeyDiagram';
@@ -21,6 +26,7 @@ import type { FullContentMapItem } from '@/types/tractstack';
 
 interface StoryKeepDashboardAnalyticsProps {
   fullContentMap: FullContentMapItem[];
+  homeSlug: string;
   initializing?: boolean;
   // The leads list and its download are for admins.
   role?: string | null;
@@ -93,6 +99,7 @@ interface SankeyLink {
 }
 
 interface EpinetData {
+  steps?: { step: number; title: string }[];
   nodes: SankeyNode[];
   links: SankeyLink[];
   status?: string;
@@ -159,12 +166,16 @@ const DurationSelector = ({
 
 export default function StoryKeepDashboard_Analytics({
   fullContentMap,
+  homeSlug,
   initializing = false,
   role,
 }: StoryKeepDashboardAnalyticsProps) {
   const $epinetCustomFilters = useStore(epinetCustomFilters);
   const [isDownloading, setIsDownloading] = useState(false);
   const [leadsOpen, setLeadsOpen] = useState(false);
+  const [campaignsOpen, setCampaignsOpen] = useState(false);
+  const [editingSteps, setEditingSteps] = useState(false);
+  const epinetId = primaryEpinetId(fullContentMap);
   const canExportLeads = role === 'admin';
 
   const [analytics, setAnalytics] = useState<AnalyticsState>({
@@ -330,6 +341,8 @@ export default function StoryKeepDashboard_Analytics({
           Comprehensive analytics for your StoryKeep content and user engagement
         </p>
       </div>
+
+      <TrafficSlices />
 
       {analytics.error && (
         <div className="mb-6 rounded-lg bg-red-50 p-4 text-red-800">
@@ -577,9 +590,38 @@ export default function StoryKeepDashboard_Analytics({
       </div>
 
       <div className="mb-6 overflow-visible">
-        <h3 className="mb-4 text-lg font-bold text-gray-900">
-          User Journey Analytics
-        </h3>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-lg font-bold text-gray-900">
+            User Journey Analytics
+          </h3>
+          <button
+            type="button"
+            onClick={() => setCampaignsOpen(true)}
+            className="rounded bg-cyan-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-cyan-700"
+          >
+            Campaigns
+          </button>
+        </div>
+        <CampaignsModal
+          open={campaignsOpen}
+          onClose={() => setCampaignsOpen(false)}
+          fullContentMap={fullContentMap}
+          homeSlug={homeSlug}
+        />
+        {epinetId && (
+          <EpinetSteps
+            epinetId={epinetId}
+            contentMap={fullContentMap}
+            onEditing={setEditingSteps}
+            onSaved={() => {
+              const filters = getEpinetCustomFilters();
+              setEpinetCustomFilters(
+                window.TRACTSTACK_CONFIG?.tenantId || 'default',
+                { ...filters, saved: filters.saved + 1 }
+              );
+            }}
+          />
+        )}
 
         {analytics.isLoading || analytics.status === 'loading' ? (
           <div className="flex h-96 w-full items-center justify-center rounded bg-gray-100">
@@ -613,7 +655,9 @@ export default function StoryKeepDashboard_Analytics({
                   data={{
                     nodes: analytics.epinet.nodes,
                     links: analytics.epinet.links,
+                    steps: analytics.epinet.steps,
                   }}
+                  still={editingSteps}
                   isLoading={
                     analytics.isLoading || analytics.status === 'loading'
                   }
@@ -627,6 +671,7 @@ export default function StoryKeepDashboard_Analytics({
                   availableFilters={$epinetCustomFilters.availableFilters}
                   appliedFilters={$epinetCustomFilters.appliedFilters}
                   onBeliefFilterChange={handleBeliefFilterChange}
+                  slicedAbove
                 />
               </div>
             </ErrorBoundary>
@@ -645,6 +690,7 @@ export default function StoryKeepDashboard_Analytics({
                 availableFilters={$epinetCustomFilters.availableFilters}
                 appliedFilters={$epinetCustomFilters.appliedFilters}
                 onBeliefFilterChange={handleBeliefFilterChange}
+                slicedAbove
               />
             </>
           )
@@ -661,10 +707,12 @@ export default function StoryKeepDashboard_Analytics({
               availableFilters={$epinetCustomFilters.availableFilters}
               appliedFilters={$epinetCustomFilters.appliedFilters}
               onBeliefFilterChange={handleBeliefFilterChange}
+              slicedAbove
             />
           </>
         )}
       </div>
+      <SandboxDays />
     </div>
   );
 }

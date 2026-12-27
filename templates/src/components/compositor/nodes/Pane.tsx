@@ -4,6 +4,10 @@ import { viewportKeyStore } from '@/stores/storykeep';
 import { RenderChildren } from './RenderChildren';
 import FeaturedArticleSetup from '@/components/codehooks/FeaturedArticleSetup';
 import ListContentSetup from '@/components/codehooks/ListContentSetup';
+import FormBlockSetup from '@/components/codehooks/FormBlockSetup';
+import { isFormBlock } from '@/utils/formBlocks';
+import ListBlockSetup from '@/components/codehooks/ListBlockSetup';
+import { isListBlock } from '@/constants/listBlocks';
 import YouTubeVideoGridSetup from '@/components/codehooks/YouTubeVideoGridSetup';
 import YouTubeSingleSetup from '@/components/codehooks/YouTubeSingleSetup';
 import YouTubeLatestSetup from '@/components/codehooks/YouTubeLatestSetup';
@@ -168,9 +172,23 @@ const Pane = memo(
         <PaneOverlay {...props} hasBackground={!!bgNode} />
         <div
           id={getCtx(props).getNodeSlug(props.nodeId)}
-          className={useFlexLayout ? '' : wrapperClasses}
+          className={`${useFlexLayout ? '' : wrapperClasses} ${codeHookPayload && codeHookTarget ? '' : 'site-fonts'}`}
         >
-          {codeHookPayload && codeHookTarget === 'featured-article' ? (
+          {codeHookPayload && isFormBlock(codeHookTarget || '') ? (
+            <FormBlockSetup
+              hook={codeHookTarget as string}
+              nodeId={props.nodeId}
+              params={codeHookParams}
+            />
+          ) : codeHookPayload &&
+            codeHookTarget &&
+            isListBlock(codeHookTarget) ? (
+            <ListBlockSetup
+              hook={codeHookTarget}
+              nodeId={props.nodeId}
+              params={codeHookParams}
+            />
+          ) : codeHookPayload && codeHookTarget === 'featured-article' ? (
             <FeaturedArticleSetup
               nodeId={props.nodeId}
               params={codeHookParams}

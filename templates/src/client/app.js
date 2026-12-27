@@ -111,7 +111,10 @@ if (!window.TractStackApp) {
         stored,
         pageSessionId,
       });
-      const settling = this.visit(stored).then((visit) => {
+      // The page was drawn for a new session, which the campaign link they came by went
+      // to. The remembered visitor came by it too.
+      const code = new URLSearchParams(location.search).get('from');
+      const settling = this.visit(stored, code).then((visit) => {
         if (this.settling !== settling) return;
         this.settling = null;
         if (visit) this.adoptSession(visit.sessionId, visit.fingerprintToken);
@@ -124,9 +127,13 @@ if (!window.TractStackApp) {
      * Asks the server for a session: the given one, which it restores if a
      * restart lost it, or a new one. Returns null when there is no answer.
      */
-    async visit(sessionId) {
+    async visit(sessionId, code) {
       const body = sessionId
-        ? { sessionId, fingerprintToken: readCookie(FINGERPRINT_COOKIE) }
+        ? {
+            sessionId,
+            fingerprintToken: readCookie(FINGERPRINT_COOKIE),
+            ...(code && { arrival: { code: code.trim().toLowerCase() } }),
+          }
         : {};
       try {
         const response = await fetch(

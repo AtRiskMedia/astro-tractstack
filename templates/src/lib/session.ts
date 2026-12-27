@@ -1,13 +1,17 @@
+import { arrivalOf, type Arrival } from './arrival';
+
 const VERBOSE = false;
 
 /**
  * Calls the backend's /api/v1/auth/visit endpoint to create a new session.
  * This function is decoupled from Astro-specific objects.
  * @param tenantId The tenant ID to use for the backend request.
+ * @param arrival Where the visitor came from, when it is known.
  * @returns A promise that resolves to the new session object from the backend.
  */
 export async function createBackendSession(
-  tenantId: string
+  tenantId: string,
+  arrival?: Arrival
 ): Promise<{ sessionId: string; fingerprintId?: string }> {
   const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
@@ -23,7 +27,7 @@ export async function createBackendSession(
         'X-Tenant-ID': tenantId,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ arrival }),
     });
 
     if (!response.ok) {
@@ -56,6 +60,8 @@ export async function createBackendSession(
 }
 
 interface CookieContext {
+  url: URL;
+  request: Request;
   cookies: {
     get: (name: string) => { value?: string } | undefined;
     set: (name: string, value: string, options?: any) => void;
@@ -88,6 +94,7 @@ export async function getOrSetSessionId(
   // Check if we already have a session ID in the cookie
   let sessionId = astro.cookies.get('tractstack_session_id')?.value;
   const fingerprintId = astro.cookies.get('tractstack_fingerprint')?.value;
+  const arrival = arrivalOf(astro.url, astro.request.headers);
 
   if (VERBOSE)
     console.log(`[session.ts] getOrSetSessionId - Cookies Found:`, {
@@ -101,7 +108,9 @@ export async function getOrSetSessionId(
     const fingerprintToken = await validateSessionWithBackend(
       sessionId,
       fingerprintId,
-      tenantId
+      tenantId,
+      // Someone already here: only a campaign's link is a new arrival.
+      arrival?.code ? { code: arrival.code } : undefined
     );
 
     if (VERBOSE)
@@ -129,7 +138,7 @@ export async function getOrSetSessionId(
       console.log(`[session.ts] No valid session found. Creating new one...`);
 
     // Call backend to generate collision-free session ID AND warm session
-    const sessionData = await createBackendSession(tenantId);
+    const sessionData = await createBackendSession(tenantId, arrival);
     sessionId = sessionData.sessionId;
 
     // Set cookie with backend-provided session ID
@@ -163,7 +172,8 @@ export async function getOrSetSessionId(
 async function validateSessionWithBackend(
   sessionId: string,
   fingerprintToken: string | undefined,
-  tenantId: string
+  tenantId: string,
+  arrival?: Arrival
 ): Promise<string | null | undefined> {
   const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
@@ -179,7 +189,7 @@ async function validateSessionWithBackend(
         'X-Tenant-ID': tenantId,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ sessionId, fingerprintToken }),
+      body: JSON.stringify({ sessionId, fingerprintToken, arrival }),
     });
 
     if (!response.ok) {

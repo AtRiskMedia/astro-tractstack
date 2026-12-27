@@ -18,6 +18,15 @@ export interface AppliedFilter {
   value: string;
 }
 
+// Identities of one kind that the visitors of the range hold: new and returning, known
+// and anonymous, the campaigns they came by, and the answers to each visitor question
+// (q: and its slug). name is empty for the kinds every site has.
+export interface SliceGroup {
+  id: string;
+  name: string;
+  options: { value: string; name: string; visitors: number }[];
+}
+
 export interface EpinetFiltersState {
   enabled: boolean;
   visitorType: 'all' | 'anonymous' | 'known';
@@ -38,6 +47,15 @@ export interface EpinetFiltersState {
   >;
   availableFilters: AvailableFilter[];
   appliedFilters: AppliedFilter[];
+  slices: SliceGroup[];
+  // The visitors everything is limited to, with visitorType and appliedFilters; null is
+  // everyone.
+  campaign: string | null;
+  arrival: 'new' | 'returning' | null;
+  // The group of identities the journey chart starts with; '' is its own first step.
+  splitBy: string;
+  // Counts the changes of the journey's steps, each of which changes every chart.
+  saved: number;
 }
 
 export type HourlyNodeActivity = EpinetFiltersState['hourlyNodeActivity'];
@@ -75,6 +93,20 @@ export function expandHourlyNodeActivity(
   return result;
 }
 
+// The promoted epinet (the lowest id if several are promoted), else the one with the
+// lowest id: the rule the server's /analytics/all uses.
+export function primaryEpinetId(
+  contentMap: { id: string; type: string; promoted?: boolean }[]
+): string | null {
+  const epinets = contentMap.filter((item) => item.type === 'Epinet');
+  const promoted = epinets.filter((item) => item.promoted);
+  const candidates = promoted.length > 0 ? promoted : epinets;
+  if (candidates.length === 0) return null;
+  return candidates.reduce((lowest, item) =>
+    item.id < lowest.id ? item : lowest
+  ).id;
+}
+
 export interface TenantFullContentMapState {
   data: any[];
   lastUpdated: number;
@@ -104,6 +136,11 @@ const defaultEpinetFilters: EpinetFiltersState = {
   hourlyNodeActivity: {},
   availableFilters: [],
   appliedFilters: [],
+  slices: [],
+  campaign: null,
+  arrival: null,
+  splitBy: 'campaign',
+  saved: 0,
 };
 
 export const epinetCustomFilters = computed(

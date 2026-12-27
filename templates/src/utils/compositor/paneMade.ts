@@ -1,5 +1,6 @@
 import type { PaneNode } from '@/types/compositorTypes';
 import type { LLMReply } from '@/utils/compositor/aiGeneration';
+import type { PressBrief } from '@/utils/press/api';
 import { ingestLost, type IngestReport } from '@/utils/compositor/ingestReport';
 
 // The installed astro-tractstack version, set by the integration at build time
@@ -26,7 +27,9 @@ export type MadeStep =
   | 're-color'
   | 'rewrite-from-moment'
   | 'video-page'
-  | 'paste-html';
+  | 'paste-html'
+  | 'first-draft'
+  | 'change-section';
 
 export interface MadeCall {
   // The prompt's key in prompts.json, or the recipe section's name.
@@ -51,6 +54,8 @@ export interface MadeRecord {
 
 export interface PaneMeta {
   made?: MadeRecord[];
+  // What a section of a first draft was made from, for changing it by the same rules.
+  brief?: PressBrief;
 }
 
 // A pane keeps this many records, newest first.
@@ -65,9 +70,11 @@ export const STEP_NAMES: Record<MadeStep, string> = {
   'rewrite-from-moment': 'Rewrite from the moment',
   'video-page': 'Video page',
   'paste-html': 'Paste HTML',
+  'first-draft': 'First draft',
+  'change-section': 'Change this section',
 };
 
-const release = (): string =>
+export const release = (): string =>
   typeof __TRACTSTACK_RELEASE__ === 'string' ? __TRACTSTACK_RELEASE__ : '';
 
 /**

@@ -6,7 +6,15 @@ import { cleanHtml, restoreAssetIdentity } from '@/utils/compositor/htmlAst';
 import { callLLM, generateChecked } from '@/utils/compositor/aiGeneration';
 import { buildPrompt, withFaults } from '@/utils/compositor/aiPrompts';
 import {
+  changeNotes,
+  draftMessages,
+  withAsked,
+  withAttributes,
+} from '@/utils/press/make';
+import type { PressBrief } from '@/utils/press/api';
+import {
   creativeTemplate,
+  ingestCreativeReply,
   ingestRefinedHtml,
 } from '@/utils/compositor/creativeIngest';
 import type { IngestReport } from '@/utils/compositor/ingestReport';
@@ -28,6 +36,59 @@ interface AiRefineDesignStepProps {
   // The pane as it is now. Each image that keeps its place in the refined pane
   // keeps the file, artpack image or unsaved upload it had.
   previous?: CreativePanePayload;
+  // A section of a first draft: what it was made from.
+  brief?: PressBrief;
+}
+
+const CHANGES: [string, string][] = [
+  ['Shorter', 'Make it shorter: keep the point and cut the rest.'],
+  ['Bolder', 'Make it bolder: larger type, stronger contrast, fewer things.'],
+  [
+    'Plainer',
+    'Make it plainer: calmer type and less decoration. Keep the words.',
+  ],
+  [
+    'Another layout',
+    'Lay it out another way. Keep the words, pictures and links as they are.',
+  ],
+];
+const AGAIN = 'Start again';
+
+// A section drafted from nothing has its pictures in the brief's order, and gets back the
+// ones the pane has, in the same order.
+function withPicturesOf(
+  fresh: CreativePanePayload,
+  previous: CreativePanePayload | undefined
+): CreativePanePayload {
+  const had: { attrs: Record<string, string>; record: any }[] = [];
+  if (previous) {
+    withAttributes(previous, 'img', (attrs) => {
+      had.push({ attrs: { ...attrs }, record: null });
+    });
+    Object.values(previous.editableElements)
+      .filter((record) => record.tagName === 'img')
+      .forEach((record, index) => {
+        if (had[index]) had[index].record = record;
+      });
+  }
+  const next = withAttributes(fresh, 'img', (attrs, index) => {
+    const old = had[index]?.attrs;
+    if (!old) return;
+    for (const name of ['src', 'srcset', 'alt', 'data-file-id']) {
+      if (old[name]) attrs[name] = old[name];
+    }
+  });
+  Object.values(next.editableElements)
+    .filter((record) => record.tagName === 'img')
+    .forEach((record, index) => {
+      const old = had[index]?.record;
+      if (!old) return;
+      record.src = old.src;
+      record.srcSet = old.srcSet;
+      record.fileId = old.fileId;
+      record.base64Data = old.base64Data;
+    });
+  return next;
 }
 
 export const AiRefineDesignStep = ({
@@ -38,6 +99,7 @@ export const AiRefineDesignStep = ({
   initialHtml,
   initialCss,
   previous,
+  brief,
 }: AiRefineDesignStepProps) => {
   const [prompt, setPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -54,8 +116,13 @@ export const AiRefineDesignStep = ({
     null
   );
 
-  const handleGenerate = async () => {
-    if (!prompt.trim()) {
+  // What was asked last, kept with the pane once it is accepted.
+  const askedRef = useRef('');
+
+  const handleGenerate = async (asked = prompt) => {
+    const again = brief !== undefined && asked === AGAIN;
+    askedRef.current = asked;
+    if (!asked.trim()) {
       setError('Please enter a refinement request.');
       return;
     }
@@ -65,15 +132,19 @@ export const AiRefineDesignStep = ({
     setError(null);
 
     try {
-      const built = buildPrompt('aiPaneCreativeRefinePrompt', {
-        DESIGN_NOTES: prompt,
-        CSS_INPUT: initialCss,
-        HTML_INPUT: cleanHtml(initialHtml),
-      });
+      const built = again
+        ? draftMessages(brief)
+        : buildPrompt('aiPaneCreativeRefinePrompt', {
+            DESIGN_NOTES: brief ? changeNotes(brief, asked) : asked,
+            CSS_INPUT: initialCss,
+            HTML_INPUT: cleanHtml(initialHtml),
+          });
 
       // What answered, for the record of what made the pane.
-      const made = madeRecorder('re-style');
-      const onReply = made.generation('aiPaneCreativeRefinePrompt');
+      const made = madeRecorder(brief ? 'change-section' : 're-style');
+      const onReply = made.generation(
+        again ? 'aiPaneCreativePrompt' : 'aiPaneCreativeRefinePrompt'
+      );
       madeRef.current = made;
 
       const { result, report: ingestReport } = await generateChecked({
@@ -87,12 +158,14 @@ export const AiRefineDesignStep = ({
             onReply,
           }),
         ingest: async (reply) => {
-          const ingested = await ingestRefinedHtml(
-            reply,
-            initialCss,
-            'temp-refine-preview',
-            previous
-          );
+          const ingested = again
+            ? await ingestCreativeReply(reply, 'temp-refine-preview')
+            : await ingestRefinedHtml(
+                reply,
+                initialCss,
+                'temp-refine-preview',
+                previous
+              );
           return { result: ingested, report: ingested.report };
         },
         onSecondTry: setFixing,
@@ -100,7 +173,9 @@ export const AiRefineDesignStep = ({
 
       // The model is shown the pane without its upload identities; give each
       // image that kept its place the identity it had.
-      const htmlAst = restoreAssetIdentity(result.htmlAst, previous);
+      const htmlAst = again
+        ? withPicturesOf(result.htmlAst, previous)
+        : restoreAssetIdentity(result.htmlAst, previous);
 
       setPendingTemplate(creativeTemplate(htmlAst, 'Refined Pane'));
       setPreviewHtml(result.previewHtml);
@@ -119,13 +194,19 @@ export const AiRefineDesignStep = ({
     if (pendingTemplate) {
       // The record goes with the template; the store adds it to the front of
       // the pane's history (applyShellToPane).
+      const template = madeRef.current
+        ? withMade(pendingTemplate, madeRef.current.record(report ?? undefined))
+        : pendingTemplate;
       onUpdatePane(
-        madeRef.current
-          ? withMade(
-              pendingTemplate,
-              madeRef.current.record(report ?? undefined)
-            )
-          : pendingTemplate
+        brief
+          ? {
+              ...template,
+              meta: {
+                ...template.meta,
+                brief: withAsked(brief, askedRef.current),
+              },
+            }
+          : template
       );
       onSuccess();
     }
@@ -191,7 +272,7 @@ export const AiRefineDesignStep = ({
 
         <style dangerouslySetInnerHTML={{ __html: reviewCss.css }} />
         <div
-          className={`w-full flex-1 overflow-y-auto rounded-md border bg-gray-50 p-4 ${reviewCss.className}`}
+          className={`site-fonts w-full flex-1 overflow-y-auto rounded-md border bg-gray-50 p-4 font-main ${reviewCss.className}`}
           dangerouslySetInnerHTML={{ __html: previewHtml }}
         />
       </div>
@@ -207,15 +288,35 @@ export const AiRefineDesignStep = ({
             aria-hidden="true"
           />
         </div>
-        <h3 className="mt-2 text-lg font-bold text-gray-900">Refine Design</h3>
+        <h3 className="mt-2 text-lg font-bold text-gray-900">
+          {brief ? 'What should change?' : 'Refine Design'}
+        </h3>
         <p className="text-sm text-gray-500">
-          Say what to change and get a new draft to review.
+          {brief
+            ? 'You see the new version first. Nothing changes until you keep it.'
+            : 'Say what to change and get a new draft to review.'}
         </p>
       </div>
 
+      {brief && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {[...CHANGES, [AGAIN, AGAIN]].map(([name, asked]) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => void handleGenerate(asked)}
+              disabled={isGenerating}
+              className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-bold text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50"
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div>
         <label className="block text-sm font-bold text-gray-700">
-          Refinement Instructions
+          {brief ? 'Or say it yourself' : 'Refinement Instructions'}
         </label>
         <textarea
           rows={6}
@@ -242,12 +343,12 @@ export const AiRefineDesignStep = ({
           Cancel
         </button>
         <button
-          onClick={handleGenerate}
+          onClick={() => void handleGenerate()}
           disabled={isGenerating || !prompt.trim()}
           className="flex items-center gap-2 rounded-md bg-purple-600 px-6 py-2 text-sm font-bold text-white shadow-sm hover:bg-purple-700 disabled:opacity-50"
         >
           <SparklesIcon className="h-4 w-4" />
-          Refine
+          {brief ? 'Change It' : 'Refine'}
         </button>
       </div>
     </div>

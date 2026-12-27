@@ -1021,7 +1021,6 @@ export default function VideoPageWizard({
           slug,
           isContext: false,
           isCreateMode: !isUpdate,
-          hydrate: false,
           tenantId,
           backendUrl: goBackend,
           pendingHomePageId: null,

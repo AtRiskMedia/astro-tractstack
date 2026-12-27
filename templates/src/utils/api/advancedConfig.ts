@@ -1,3 +1,4 @@
+import type { TextServiceId } from '@/constants/textServices';
 import { TractStackAPI } from '../api';
 import type {
   AdvancedConfigStatus,
@@ -69,3 +70,13 @@ export async function saveAdvancedConfig(
     throw new Error('Failed to save advanced configuration');
   }
 }
+
+// The text services with a key on this site.
+export const textServicesSaved = (
+  status: AdvancedConfigStatus
+): TextServiceId[] => [
+  ...(status.claudeAPIKeySet ? (['claude'] as const) : []),
+  ...(status.openaiAPIKeySet ? (['openai'] as const) : []),
+  ...(status.geminiAPIKeySet ? (['gemini'] as const) : []),
+  ...(status.aaiAPIKeySet ? (['aai'] as const) : []),
+];

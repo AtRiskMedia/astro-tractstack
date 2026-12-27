@@ -410,7 +410,13 @@ const ConfigPanePanel = ({
 
             {hasTextGeneration && (
               <button
-                title={isHtmlAstPane ? 'Re-Style' : 'Re-Color'}
+                title={
+                  paneNode?.meta?.brief
+                    ? 'Change this section'
+                    : isHtmlAstPane
+                      ? 'Re-Style'
+                      : 'Re-Color'
+                }
                 onClick={handleAiRestyleClick}
                 className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 p-1 shadow-sm hover:bg-purple-700"
               >

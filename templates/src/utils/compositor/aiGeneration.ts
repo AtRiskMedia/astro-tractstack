@@ -1,5 +1,7 @@
 import { TractStackAPI } from '@/utils/api';
-import { brandConfigStore, sandboxTokenStore } from '@/stores/storykeep';
+import { sandboxTokenStore } from '@/stores/storykeep';
+import { PressError, press, sandboxBuildStore } from '@/utils/press/api';
+import { pressWords } from '@/utils/press/words';
 import {
   ingestFaults,
   type IngestReport,
@@ -41,8 +43,7 @@ export class LLMCallError extends Error {
   kind: LLMErrorKind;
   vendor: LLMVendor;
   constructor(kind: LLMErrorKind, vendor: LLMVendor) {
-    const hasAssemblyAI = Boolean(brandConfigStore.get()?.HAS_AAI);
-    super(llmKindMessage(kind, vendor, hasAssemblyAI));
+    super(llmKindMessage(kind, vendor));
     this.name = 'LLMCallError';
     this.kind = kind;
     this.vendor = vendor;
@@ -98,7 +99,20 @@ export async function callLLMDetailed({
 
   let data: any;
 
-  if (isSandboxMode) {
+  if (isSandboxMode && sandboxBuildStore.get() && !schema) {
+    // In the sandbox a draft is open: the call is one of its changes.
+    try {
+      data = (
+        await press('change', { id: sandboxBuildStore.get() }, { system, user })
+      ).data;
+    } catch (error) {
+      if (!(error instanceof PressError)) throw error;
+      throwForError(
+        error.code.startsWith('llm:') ? error.code : pressWords(error.code),
+        'Generation failed.'
+      );
+    }
+  } else if (isSandboxMode) {
     const token = sandboxTokenStore.get();
     const response = await fetch(`/api/sandbox`, {
       method: 'POST',

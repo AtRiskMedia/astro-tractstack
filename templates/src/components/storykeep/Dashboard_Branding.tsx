@@ -8,6 +8,7 @@ import {
 } from '@/utils/api/brandHelpers';
 import { saveBrandConfigWithStateUpdate } from '@/utils/api/brandConfig';
 import BrandColorsSection from '@/components/form/brand/BrandColorsSection';
+import FontsSection from '@/components/form/brand/FontsSection';
 import BrandAssetsSection from '@/components/form/brand/BrandAssetsSection';
 import SiteConfigSection from '@/components/form/brand/SiteConfigSection';
 import SocialLinksSection from '@/components/form/brand/SocialLinksSection';
@@ -112,6 +113,15 @@ export default function StoryKeepDashboard_Branding({
         <SiteConfigSection formState={formState} role={role} isMain={isMain} />
       )}
       {!only && <BrandColorsSection formState={formState} />}
+      {!only && role === 'admin' && currentBrandConfig.SITE_INIT && (
+        <FontsSection
+          siteName={
+            currentBrandConfig.OGTITLE ||
+            currentBrandConfig.OGAUTHOR ||
+            'The name of your site'
+          }
+        />
+      )}
       {(!only || only === 'assets') && (
         <BrandAssetsSection formState={formState} />
       )}

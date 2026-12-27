@@ -42,7 +42,21 @@ export type SetupFields = Pick<
   | 'ADMIN_EMAIL_NAME'
   | 'BRAND_COLOURS'
   | 'SITE_URL'
-> & { LOGO_BASE64?: string };
+  | 'WORDMARK_MODE'
+  | 'SITE_LANG'
+  | 'SLOGAN'
+  | 'FOOTER'
+  | 'OGDESC'
+  | 'OGAUTHOR'
+  | 'OGCARD_BG'
+  | 'OGCARD_TEXT'
+  | 'OGCARD_LOGO'
+> & {
+  LOGO_BASE64?: string;
+  FAVICON_BASE64?: string;
+  OGLOGO_BASE64?: string;
+  OG_BASE64?: string;
+};
 
 export async function saveSetupFields(
   tenantId: string,

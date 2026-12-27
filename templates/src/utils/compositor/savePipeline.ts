@@ -53,7 +53,6 @@ export interface SavePipelineConfig {
   slug: string;
   isContext: boolean;
   isCreateMode: boolean;
-  hydrate: boolean;
   tenantId: string;
   backendUrl: string;
   pendingHomePageId: string | null;
@@ -116,7 +115,6 @@ export async function executeSavePipeline(
     slug,
     isContext,
     isCreateMode,
-    hydrate,
     tenantId,
     backendUrl,
     pendingHomePageId,
@@ -958,29 +956,6 @@ export async function executeSavePipeline(
       throw new Error(`Failed to update home page: ${errorMsg}`);
     } finally {
       setIsIndeterminateStage(false);
-    }
-  }
-
-  if (hydrate) {
-    logDebug('Finalizing setup (Kill Switch)...');
-    try {
-      const response = await fetch(`${backendUrl}/api/v1/setup/complete`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Tenant-ID': tenantId,
-        },
-        credentials: 'include',
-        body: JSON.stringify({}),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Kill Switch failed: ${response.status}`);
-      }
-      logDebug('Hydration token cleared.');
-    } catch (e) {
-      console.error('Kill switch error:', e);
-      logDebug('Warning: Failed to clear hydration token.');
     }
   }
 

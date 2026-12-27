@@ -3,6 +3,12 @@ import { NodesContext } from '@/stores/nodes';
 import { plainPane } from '@/utils/compositor/visitorQuestion';
 import { youtubeCodeHookDefaultOptions } from '@/utils/youtubeViews';
 import { findUniqueSlug } from '@/utils/helpers';
+import {
+  buildFormBlockOptions,
+  isFormBlock,
+  parseFormBlockOptions,
+} from '@/utils/formBlocks';
+import { buildListOptions, isListBlock } from '@/constants/listBlocks';
 import type { FeatureId } from '@/utils/api/featuresConfig';
 import type { StoryFragmentNode, TemplatePane } from '@/types/compositorTypes';
 
@@ -16,6 +22,10 @@ export function defaultBlockOptions(block: string): string | null {
       bgColor: '#f9f9f9',
     });
   }
+  if (isFormBlock(block)) {
+    return buildFormBlockOptions(parseFormBlockOptions(block, null));
+  }
+  if (isListBlock(block)) return buildListOptions(block, {});
   return youtubeCodeHookDefaultOptions(block);
 }
 

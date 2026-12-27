@@ -153,6 +153,8 @@ export interface FullContentMapItem {
   description?: string;
   topics?: string[];
   changed?: string;
+  // When the page was made, or first published elsewhere.
+  created?: string;
   // Belief specific
   scale?: string;
 }
@@ -172,8 +174,21 @@ export interface SchedulingConfig {
   unavailableHours: TimeBlock[];
 }
 
+// The site's chosen typefaces (Branding > Fonts). pair is empty when each was chosen
+// on its own.
+export interface BrandFonts {
+  pair: string;
+  heading: string;
+  headingName: string;
+  headingWeight: number;
+  text: string;
+  textName: string;
+}
+
 export interface BrandConfig {
   TENANT_ID: string;
+  // Absent: the fonts of custom.css. Only PUT /api/v1/config/fonts writes it.
+  BRAND_FONTS?: BrandFonts;
   SITE_INIT?: boolean;
   WORDMARK_MODE?: string;
   OPEN_DEMO?: boolean;
@@ -330,7 +345,13 @@ export interface AdvancedConfigStatus {
   tursoTokenSet: boolean;
   aaiAPIKeySet: boolean;
   claudeAPIKeySet?: boolean;
-  // The service that writes designs and copy: 'claude', 'aai' or ''.
+  // A key for reading public YouTube channels, for first drafts.
+  youtubeAPIKeySet?: boolean;
+  openaiAPIKeySet?: boolean;
+  geminiAPIKeySet?: boolean;
+  // What each text service has cost this month, in millionths of a US dollar.
+  spend?: { vendor: string; calls: number; cost: number }[];
+  // The service that writes designs and copy: a TextServiceId, or ''.
   textVendor?: string;
   tursoEnabled: boolean;
   shopifyStorefrontTokenSet: boolean;
@@ -377,7 +398,7 @@ export interface YouTubeChannelStatus {
 
 export interface AdvancedConfigState {
   aaiApiKey: string;
-  claudeApiKey: string;
+  youtubeApiKey: string;
   shopifyStorefrontToken: string;
   shopifyAdminApiKey: string;
   shopifyApiSecret: string;
@@ -401,8 +422,16 @@ export interface AdvancedConfigState {
 export interface AdvancedConfigUpdateRequest {
   AAI_API_KEY?: string;
   CLAUDE_API_KEY?: string;
-  // Clears the stored Claude key; an empty CLAUDE_API_KEY keeps it.
+  // Clears the stored key; an empty CLAUDE_API_KEY keeps it.
   REMOVE_CLAUDE_API_KEY?: boolean;
+  OPENAI_API_KEY?: string;
+  REMOVE_OPENAI_API_KEY?: boolean;
+  GEMINI_API_KEY?: string;
+  REMOVE_GEMINI_API_KEY?: boolean;
+  // Which service writes designs and copy. It needs a key.
+  TEXT_SERVICE?: string;
+  YOUTUBE_API_KEY?: string;
+  REMOVE_YOUTUBE_API_KEY?: boolean;
   HOME_SLUG?: string;
   TRACTSTACK_HOME_SLUG?: string;
   SHOPIFY_STOREFRONT_TOKEN?: string;

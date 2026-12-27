@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { madeRecorder, withMade } from '@/utils/compositor/paneMade';
 import { useRevealOnChange } from '@/hooks/useRevealOnChange';
 import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
+import { getCtx } from '@/stores/nodes';
+import { lookNotes, lookOf } from '@/utils/press/look';
 import prompts from '@/constants/prompts.json';
 import type { TemplatePane } from '@/types/compositorTypes';
 import { callLLM, generateChecked } from '@/utils/compositor/aiGeneration';
@@ -39,6 +41,12 @@ export const AiCreativeDesignStep = ({
   const [topic, setTopic] = useState(initialTopic);
   const [designNotes, setDesignNotes] = useState('');
   const [showColors, setShowColors] = useState(false);
+  // The look of the page the section is for, when it was drafted in one.
+  const [look] = useState(() => {
+    const ctx = getCtx();
+    return lookOf(ctx.allNodes.get().get(ctx.rootNodeId.get()) as any);
+  });
+  const [inLook, setInLook] = useState(look !== null);
   const [aiDesignConfig, setAiDesignConfig] = useState<AiDesignConfig>({
     harmony: 'Analogous',
     baseColor: '',
@@ -86,7 +94,8 @@ export const AiCreativeDesignStep = ({
       }
 
       const combinedNotes = [
-        designNotes || 'Clean, modern, high contrast.',
+        designNotes || (inLook ? '' : 'Clean, modern, high contrast.'),
+        inLook && look ? lookNotes(look) : '',
         colorContext,
       ]
         .filter(Boolean)
@@ -210,7 +219,7 @@ export const AiCreativeDesignStep = ({
 
         <style dangerouslySetInnerHTML={{ __html: reviewCss.css }} />
         <div
-          className={`w-full flex-1 overflow-y-auto rounded-md border bg-gray-50 ${reviewCss.className}`}
+          className={`site-fonts w-full flex-1 overflow-y-auto rounded-md border bg-gray-50 font-main ${reviewCss.className}`}
           dangerouslySetInnerHTML={{ __html: previewHtml }}
         />
       </div>
@@ -261,6 +270,17 @@ export const AiCreativeDesignStep = ({
                 disabled={isGenerating}
               />
             </div>
+
+            {look && (
+              <div className="my-4 flex items-center">
+                <BooleanToggle
+                  label="In this page's look"
+                  value={inLook}
+                  onChange={setInLook}
+                  size="sm"
+                />
+              </div>
+            )}
 
             <div className="my-4 flex items-center">
               <BooleanToggle

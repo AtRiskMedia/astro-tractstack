@@ -18,8 +18,8 @@ const brandConfig = await getBrandConfig(tenantId);
 const hasResend = brandConfig?.HAS_RESEND === true;
 
 const config = {
-  title: 'Configure your Session',
-  description: 'Manage your TractStack profile and session preferences',
+  title: 'You and this site',
+  description: 'What this site remembers about you, and how to change it',
 };
 ---
 
@@ -28,43 +28,19 @@ const config = {
   slug="profile"
   isContext={false}
   isStoryKeep={true}
+  forVisitors={true}
   isEditable={false}
 >
   <main id="main-content">
-    <div class="px-6 py-24 font-sans text-xl">
+    <div class="px-6 py-24 font-main text-xl">
       <div class="mx-auto max-w-3xl">
         <div class="space-y-6">
           <p class="text-black">
-            This website has been "pressed" with Tract Stack. As you read and
-            click around it will open up like a choose-your-own adventure book.
-          </p>
-          <p class="text-black">
-            Without your consent, no personal information will be collected from
-            your device.
+            This site changes as you use it. Say who you are, and it shows you
+            the parts written for you.
           </p>
 
-          <h3 class="inline-flex items-center pt-12 text-xl text-gray-700">
-            Allow Tract Stack to retain memory of your session and preferences
-            <span
-              class="pl-2 text-gray-400"
-              title="We will use a few kilobytes of localStorage in your browser."
-            >
-              <svg
-                class="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                ></path>
-              </svg>
-            </span>
-          </h3>
+          <h3 class="pt-6 text-xl text-gray-700">May we remember you?</h3>
 
           <!-- Consent Toggle using Ark UI -->
           <div class="py-4">
@@ -73,27 +49,31 @@ const config = {
 
           <!-- Profile Switch Component -->
           <div class="pt-6">
-            <ProfileSwitch hasResend={hasResend} client:load />
+            <ProfileSwitch hasResend={hasResend} client:only="react" />
           </div>
 
-          <div class="pt-8 text-sm text-gray-600">
-            <p class="pb-4">
-              By enabling session memory, Tract Stack can provide a personalized
-              reading experience. This includes:
-            </p>
-            <ul class="space-y-2 pl-6 text-base">
+          <div class="pt-8 text-base text-gray-600">
+            <h3 class="pb-2 font-bold">What is kept</h3>
+            <ul class="space-y-2 pl-6">
               <li class="list-disc">
-                Remembering your reading progress and preferences
+                <strong>For every visit:</strong> the pages and sections you open,
+                and what you answer, under a random number and not your name. Two
+                cookies hold that number for a day.
               </li>
               <li class="list-disc">
-                Showing content tailored to your interests
+                <strong>If you say yes:</strong> the same, and the cookies last a
+                year, so your answers are still here when you come back.
               </li>
-              <li class="list-disc">Maintaining your session across visits</li>
+              <li class="list-disc">
+                <strong>If you introduce yourself:</strong> your name, your email
+                and how you want to hear from us, and your visits are known to be
+                yours.
+              </li>
             </ul>
-            <p class="pt-4 text-xs">
-              All data is stored locally in your browser. No personal
-              information is transmitted to external servers without your
-              explicit consent.
+            <p class="pt-4">
+              It is kept by this site. <a href="/privacy" class="underline"
+                >Read the privacy policy</a
+              >.
             </p>
           </div>
         </div>

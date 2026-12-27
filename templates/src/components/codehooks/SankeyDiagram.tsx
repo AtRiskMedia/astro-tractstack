@@ -1,37 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { sankey, sankeyLinkHorizontal } from 'd3-sankey';
+import { nodeColor, nodeLabel } from '@/utils/journey';
 
 const MAX_HEIGHT = 1600;
 const COMPRESSED_HEIGHT = 256;
 const MIN_DIAGRAM_WIDTH = 800; // Define a minimum width for the diagram
-
-const colors = [
-  '#ef4444',
-  '#f97316',
-  '#f59e0b',
-  '#eab308',
-  '#84cc16',
-  '#22c55e',
-  '#10b981',
-  '#14b8a6',
-  '#06b6d4',
-  '#0ea5e9',
-  '#3b82f6',
-  '#6366f1',
-  '#8b5cf6',
-  '#a855f7',
-  '#c084fc',
-  '#e879f9',
-  '#ec4899',
-  '#f43f5e',
-];
 
 interface Node {
   name: string;
   id: string;
   // Distinct visitors at the node, counted by the server.
   visitors: number;
+  // Its column: the step it belongs to, or 0 for a split before the first.
+  step?: number;
 }
 
 const visitorCount = (n: number) => `${n} visitor${n === 1 ? '' : 's'}`;
@@ -45,14 +27,22 @@ interface Link {
 interface SankeyData {
   nodes: Node[];
   links: Link[];
+  // The columns and their headings, first to last.
+  steps?: { step: number; title: string }[];
 }
 
 interface SankeyDiagramProps {
   data: SankeyData;
   isLoading?: boolean;
+  // Keeps the page where it is when the diagram changes size.
+  still?: boolean;
 }
 
-const SankeyDiagram = ({ data, isLoading = false }: SankeyDiagramProps) => {
+const SankeyDiagram = ({
+  data,
+  isLoading = false,
+  still = false,
+}: SankeyDiagramProps) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const hasScrolledRef = useRef(false);
@@ -94,6 +84,7 @@ const SankeyDiagram = ({ data, isLoading = false }: SankeyDiagramProps) => {
       data.links.length > 0 &&
       containerRef.current
     ) {
+      if (still) return;
       if (hasScrolledRef.current) {
         const prefersReducedMotion = window.matchMedia(
           '(prefers-reduced-motion: reduce)'
@@ -151,10 +142,20 @@ const SankeyDiagram = ({ data, isLoading = false }: SankeyDiagramProps) => {
     const margin = { top: 20, bottom: 20 };
     const layoutHeight = height - margin.top - margin.bottom;
 
+    const columns = data.steps || [];
     const sankeyGenerator = sankey<Node, Link>()
       .nodeWidth(20)
       .nodePadding(10)
       .iterations(32)
+      // A node stands in its own step's column. Without steps the links place it.
+      .nodeAlign((node, count) => {
+        const column = columns.findIndex(({ step }) => step === node.step);
+        return column === -1
+          ? node.sourceLinks?.length
+            ? node.depth || 0
+            : count - 1
+          : column;
+      })
       .extent([
         [0, margin.top],
         [width, layoutHeight],
@@ -165,6 +166,8 @@ const SankeyDiagram = ({ data, isLoading = false }: SankeyDiagramProps) => {
         nodes: data.nodes.map((d) => ({ ...d })),
         links: validLinks.map((d) => ({ ...d })),
       });
+
+      const firstColumn = nodes.filter((node) => node.depth === 0);
 
       const minY = nodes.reduce(
         (min, node) => Math.min(min, node.y0 ?? 0),
@@ -195,7 +198,15 @@ const SankeyDiagram = ({ data, isLoading = false }: SankeyDiagramProps) => {
         .enter()
         .append('path')
         .attr('d', sankeyLinkHorizontal())
-        .attr('stroke', '#999')
+        // Whose stream it is can be told as far as the first shared step.
+        .attr('stroke', (d) => {
+          const source = d.source as unknown as Node & { depth?: number };
+          return source.depth === 0 && firstColumn.length > 1
+            ? nodeColor(source)
+            : firstColumn.length === 1 && columns.length > 0
+              ? nodeColor(firstColumn[0])
+              : '#999';
+        })
         .attr('stroke-width', (d) => Math.max(1, (d.width || 1) * scale))
         .attr('fill', 'none')
         .attr('opacity', 0.5)
@@ -203,9 +214,9 @@ const SankeyDiagram = ({ data, isLoading = false }: SankeyDiagramProps) => {
         .text((d) => {
           const sourceNode = d.source as { index: number };
           const targetNode = d.target as { index: number };
-          return `${data.nodes[sourceNode.index].name} → ${
-            data.nodes[targetNode.index].name
-          }\n${visitorCount(d.value)}`;
+          return `${nodeLabel(data.nodes[sourceNode.index])} → ${nodeLabel(
+            data.nodes[targetNode.index]
+          )}\n${visitorCount(d.value)}`;
         });
 
       svg
@@ -218,9 +229,9 @@ const SankeyDiagram = ({ data, isLoading = false }: SankeyDiagramProps) => {
         .attr('y', (d) => d.y0 ?? 0)
         .attr('height', (d) => Math.max(0, (d.y1 ?? 0) - (d.y0 ?? 0)))
         .attr('width', sankeyGenerator.nodeWidth())
-        .attr('fill', (_, i) => colors[i % colors.length])
+        .attr('fill', (d) => nodeColor(d))
         .append('title')
-        .text((d) => `${d.name}\n${visitorCount(d.visitors)}`);
+        .text((d) => `${nodeLabel(d)}\n${visitorCount(d.visitors)}`);
 
       svg
         .append('g')
@@ -235,7 +246,7 @@ const SankeyDiagram = ({ data, isLoading = false }: SankeyDiagramProps) => {
         .attr('y', (d) => ((d.y0 ?? 0) + (d.y1 ?? 0)) / 2)
         .attr('dy', '0.35em')
         .attr('text-anchor', (d) => ((d.x0 ?? 0) < width / 2 ? 'start' : 'end'))
-        .text((d) => d.name)
+        .text((d) => nodeLabel(d))
         .style('font-size', needsCompression ? '10px' : '12px')
         .style('fill', '#333');
     } catch (error) {
@@ -303,6 +314,16 @@ const SankeyDiagram = ({ data, isLoading = false }: SankeyDiagramProps) => {
       {needsCompression && (
         <div className="mb-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">
           <strong>Compressed view</strong> - click anywhere to expand!
+        </div>
+      )}
+
+      {(data.steps?.length || 0) > 1 && (
+        <div className="hidden justify-between gap-2 pb-2 text-sm font-bold text-gray-900 md:flex">
+          {data.steps?.map(({ step, title }) => (
+            <span key={step}>
+              {title || (step === 0 ? 'Who they are' : '')}
+            </span>
+          ))}
         </div>
       )}
 

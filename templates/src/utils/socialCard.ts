@@ -85,11 +85,15 @@ export async function cardFontFamily(): Promise<string> {
   if (typeof document === 'undefined' || !document.fonts) return system;
   const probe = document.createElement('span');
   probe.className = 'font-action';
+  // Inside the site's fonts, as a page is.
+  const page = document.createElement('div');
+  page.className = 'site-fonts';
+  page.appendChild(probe);
   probe.style.position = 'absolute';
   probe.style.visibility = 'hidden';
-  document.body.appendChild(probe);
+  document.body.appendChild(page);
   const family = getComputedStyle(probe).fontFamily;
-  probe.remove();
+  page.remove();
   const first = family
     .split(',')[0]
     ?.trim()

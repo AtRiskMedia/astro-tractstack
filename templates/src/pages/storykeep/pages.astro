@@ -2,12 +2,11 @@
 import Layout from '@/layouts/Layout.astro';
 import StoryKeepBackdrop from '@/components/storykeep/StoryKeepBackdrop.astro';
 import StoryKeepDashboard from '@/components/storykeep/Dashboard';
-import StoryKeepDashboard_Content from '@/components/storykeep/Dashboard_Content';
+import ManageContent from '@/components/storykeep/controls/content/ManageContent';
 import { requireAdminOrEditor, isAuthenticated, isAdmin } from '@/utils/auth';
 import { getStoryKeepContentMap } from '@/stores/analytics';
 import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { preHealthCheck } from '@/utils/backend';
-import type { FullContentMapItem } from '@/types/compositorTypes';
 
 const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
@@ -35,9 +34,10 @@ if (initializing) {
   return Astro.redirect('/storykeep/branding');
 }
 
-const title = 'Web Pages | StoryKeep';
+const title = 'Content | StoryKeep';
+const createMenu = Astro.url.searchParams.has('create-menu');
 const homeSlug = brandConfig.HOME_SLUG || 'hello';
-let fullContentMap: FullContentMapItem[];
+let fullContentMap;
 
 try {
   fullContentMap = await getStoryKeepContentMap(Astro, tenantId);
@@ -61,10 +61,11 @@ try {
         initializing={initializing}
       />
 
-      <StoryKeepDashboard_Content
+      <ManageContent
         client:only="react"
         fullContentMap={fullContentMap}
         homeSlug={homeSlug}
+        createMenu={createMenu}
       />
     </div>
   </main>

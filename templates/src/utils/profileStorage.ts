@@ -234,6 +234,8 @@ export class ProfileStorage {
       localStorage.removeItem('tractstack_fingerprint');
       localStorage.removeItem('tractstack_visit');
       localStorage.removeItem('tractstack_entered_tracked');
+      localStorage.removeItem('tractstack_remember_asked');
+      sessionStorage.removeItem('tractstack_remember_open');
     } catch {
       // Silently fail
     }

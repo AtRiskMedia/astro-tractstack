@@ -23,6 +23,9 @@ describe('template files reach a site', () => {
   for (const folder of [
     'templates/src/utils/compositor',
     'templates/src/components/edit/pane',
+    'templates/src/utils/press',
+    'templates/src/components/press',
+    'templates/src/components/sandbox',
   ]) {
     it(`lists every file of ${folder}`, () => {
       const missing = walk(join(root, folder))

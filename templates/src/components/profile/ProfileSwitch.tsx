@@ -4,6 +4,7 @@ import { ProfileEdit } from './ProfileEdit';
 import { ProfileUnlock } from './ProfileUnlock';
 import { ProfileForgot } from './ProfileForgot';
 import { ProfileReset } from './ProfileReset';
+import { ProfileLeave } from './ProfileLeave';
 import { ProfileStorage } from '@/utils/profileStorage';
 
 // Define profile restoration function for v2 thin client
@@ -134,6 +135,10 @@ export const ProfileSwitch = ({ hasResend = false }: ProfileSwitchProps) => {
   >('unset');
   const [isLoading, setIsLoading] = useState(true);
   const [resetToken, setResetToken] = useState('');
+  // The mailing list's leave link (?leave=<token>), if this page was opened from it.
+  const [leaveToken] = useState(
+    () => new URLSearchParams(window.location.search).get('leave') || ''
+  );
 
   useEffect(() => {
     const initProfileMode = async () => {
@@ -144,6 +149,16 @@ export const ProfileSwitch = ({ hasResend = false }: ProfileSwitchProps) => {
       if (token) {
         setResetToken(token);
         setMode('reset');
+        setIsLoading(false);
+        return;
+      }
+
+      // Opened by "introduce yourself".
+      if (
+        new URLSearchParams(window.location.search).has('introduce') &&
+        !ProfileStorage.hasProfile()
+      ) {
+        setMode('create');
         setIsLoading(false);
         return;
       }
@@ -244,6 +259,8 @@ export const ProfileSwitch = ({ hasResend = false }: ProfileSwitchProps) => {
     }
   };
 
+  if (leaveToken) return <ProfileLeave token={leaveToken} />;
+
   // Show loading state
   if (isLoading) {
     return (
@@ -296,7 +313,13 @@ export const ProfileSwitch = ({ hasResend = false }: ProfileSwitchProps) => {
       <div className="border border-dashed border-myblue/20 bg-mywhite">
         <div className="p-6">
           {mode === 'create' && (
-            <ProfileCreate onSuccess={handleProfileSuccess} />
+            <>
+              <p className="pb-2 text-base text-gray-600">
+                Introducing yourself tells us your name and email, and keeps you
+                signed in on this browser.
+              </p>
+              <ProfileCreate onSuccess={handleProfileSuccess} />
+            </>
           )}
           {mode === 'unlock' && (
             <ProfileUnlock

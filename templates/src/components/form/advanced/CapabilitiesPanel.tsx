@@ -72,6 +72,8 @@ const MODULE_NAMES: Record<ModuleId, string> = {
   bunny: 'Bunny Stream',
   aai: 'AssemblyAI',
   claude: 'Claude',
+  openai: 'OpenAI',
+  gemini: 'Google Gemini',
   youtube: 'YouTube channel',
 };
 

@@ -258,6 +258,7 @@ function attachHtmxListeners() {
 
       log('Step 2: Sending original IDENTIFY_AS request.', originalPayload);
       await sendStateUpdate(originalPayload, { stream: true });
+      window.dispatchEvent(new Event('tractstack:answered'));
     }
   });
 }
@@ -462,6 +463,9 @@ if (!window.tractstackViewLifecycleListenersAttached) {
         { beliefId, beliefType, beliefValue, paneId: paneId || '' },
         { stream: true }
       );
+      if (beliefValue && beliefValue !== '0') {
+        window.dispatchEvent(new Event('tractstack:answered'));
+      }
     }
   });
 

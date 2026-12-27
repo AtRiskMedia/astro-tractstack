@@ -106,7 +106,7 @@ export const WEBSITE_KIND: StoryKind<'website'> = {
   id: 'website',
   label: 'Website',
   line: 'A website funnel: build-your-own.',
-  needs: [],
+  needs: ['Tract Stack'],
   optional: [],
   finish: 'Your site is open',
 };
@@ -116,6 +116,23 @@ export const QUESTION_KINDS: StoryKind<FeatureId | 'website'>[] = [
   WEBSITE_KIND,
   ...STORY_KINDS,
 ];
+
+// The answer to "What kind of story are you keeping?", kept in this browser between the
+// two first screens.
+const KINDS_ANSWER = 'storykeep-story-kinds';
+
+export function keepStoryKinds(kinds: string[]): void {
+  sessionStorage.setItem(KINDS_ANSWER, JSON.stringify(kinds));
+}
+
+export function storyKindsAnswer(): string[] | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KINDS_ANSWER) || 'null');
+    return Array.isArray(kept) && kept.length > 0 ? kept.map(String) : null;
+  } catch {
+    return null;
+  }
+}
 
 const FEATURE_FLAGS: Record<FeatureId, keyof BrandConfig> = {
   video: 'FEATURE_VIDEO',
@@ -187,6 +204,10 @@ export interface FirstRunState {
   // A picture just chosen, as a data address.
   logo: string;
   address: string;
+  // The rest is asked only when a draft suggests it.
+  slogan?: string;
+  footer?: string;
+  description?: string;
 }
 
 export function validateFirstRun(state: FirstRunState): FieldErrors {
@@ -261,7 +282,7 @@ export function coreSteps({
       key: 'drafting',
       title: 'Turn on drafting help',
       detail:
-        'Describe a section and get a draft to edit. It needs a Claude or AssemblyAI key.',
+        'Describe a section and get a draft to edit. It needs an account with Claude, ChatGPT, Gemini or AssemblyAI.',
       button: 'Add a Key',
       form: 'claude',
       href: '',
@@ -275,8 +296,9 @@ export function coreSteps({
         : 'Write your home page',
       detail:
         'Until it is published, visitors see that the site is being set up.',
-      button: homeWritten ? 'Open Home Page' : 'Edit Home Page',
-      href: editHome,
+      button: homeWritten ? 'Open Home Page' : 'Start From What I Have',
+      // Nobody has to begin with an empty page: that is one choice there.
+      href: homeWritten ? editHome : '/storykeep/start',
       who: 'editor',
       done: homeWritten && home?.isPublished !== false,
     },
@@ -285,7 +307,7 @@ export function coreSteps({
       title: anyMenu ? 'Put your menu on the home page' : 'Make a menu',
       detail: 'A menu helps visitors find their way.',
       button: anyMenu ? 'Add Menu to Home Page' : 'Create a Menu',
-      href: anyMenu ? `${editHome}?menu` : '/storykeep/manage?create-menu',
+      href: anyMenu ? `${editHome}?menu` : '/storykeep/pages?create-menu',
       who: 'editor',
       done: homeHasMenu,
     },
