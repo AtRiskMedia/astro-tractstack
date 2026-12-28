@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { declineWantedDomain, getDomainsState } from '@/utils/api/domains';
 import { certificateLastDay } from '@/utils/domainNames';
-import { STARTER_PRICE } from '@/utils/hosted';
 import DomainsWizard from './DomainsWizard';
 import type { DomainsState } from '@/types/tractstack';
 
@@ -40,7 +39,6 @@ export default function DomainsSection({ isMain }: DomainsSectionProps) {
   useEffect(() => {
     if (openAtOnce && state) {
       setOpenAtOnce(false);
-      if (state.needsStarter) return;
       setForWanted(true);
       setWizardOpen(true);
     }
@@ -114,7 +112,7 @@ export default function DomainsSection({ isMain }: DomainsSectionProps) {
           </div>
         )}
 
-        {state.wantedDomain && !state.needsStarter && (
+        {state.wantedDomain && (
           <div className="mt-4 rounded-md border border-gray-200 p-4 text-sm text-gray-900">
             <p>
               You asked for{' '}
@@ -151,29 +149,18 @@ export default function DomainsSection({ isMain }: DomainsSectionProps) {
           </div>
         )}
 
-        {state.needsStarter && (
-          <p className="mt-4 text-sm text-gray-900">
-            Your own domain comes with Starter, {STARTER_PRICE}.
-          </p>
-        )}
-
-        {(!state.needsStarter ||
-          (state.firstAddress && state.firstAddress !== state.domain)) && (
-          <div className="mt-5">
-            <button
-              type="button"
-              onClick={() => {
-                setForWanted(false);
-                setWizardOpen(true);
-              }}
-              className="inline-flex items-center gap-1 rounded bg-cyan-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-cyan-700 disabled:opacity-50"
-            >
-              {state.needsStarter
-                ? `Go back to ${state.firstAddress}`
-                : 'Manage domains'}
-            </button>
-          </div>
-        )}
+        <div className="mt-5">
+          <button
+            type="button"
+            onClick={() => {
+              setForWanted(false);
+              setWizardOpen(true);
+            }}
+            className="inline-flex items-center gap-1 rounded bg-cyan-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-cyan-700 disabled:opacity-50"
+          >
+            Manage domains
+          </button>
+        </div>
       </div>
 
       {wizardOpen && (

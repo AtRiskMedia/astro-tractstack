@@ -538,18 +538,16 @@ export default function DomainsWizard({
                       />
                     </div>
                     <div className="flex items-center gap-2">
-                      {!state.needsStarter && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPromoteName('');
-                            setStep('names');
-                          }}
-                          className="rounded bg-gray-100 px-3 py-1.5 text-sm font-bold text-gray-900 hover:bg-gray-200 disabled:opacity-50"
-                        >
-                          Back
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPromoteName('');
+                          setStep('names');
+                        }}
+                        className="rounded bg-gray-100 px-3 py-1.5 text-sm font-bold text-gray-900 hover:bg-gray-200 disabled:opacity-50"
+                      >
+                        Back
+                      </button>
                       <button
                         type="button"
                         disabled={cleanName(promoteTyped) !== promoteName}

@@ -405,10 +405,6 @@ export function wizardOpening(
   forWanted: boolean
 ): { names: string[]; step: 'names' | 'promote'; promoteName: string } {
   const present = state.redirectDomains.map((r) => r.name);
-  // All a free site may do is go back to where it began.
-  if (state.needsStarter && state.firstAddress) {
-    return { names: present, step: 'promote', promoteName: state.firstAddress };
-  }
   const wanted = state.wantedDomain || '';
   if (!forWanted || wanted === '') {
     return { names: present, step: 'names', promoteName: '' };

@@ -75,7 +75,7 @@ export async function saveAdvancedConfig(
 export const textServicesSaved = (
   status: AdvancedConfigStatus
 ): TextServiceId[] => [
-  ...(status.hostedPlan ? (['included'] as const) : []),
+  ...(status.hosted ? (['included'] as const) : []),
   ...(status.claudeAPIKeySet ? (['claude'] as const) : []),
   ...(status.openaiAPIKeySet ? (['openai'] as const) : []),
   ...(status.geminiAPIKeySet ? (['gemini'] as const) : []),

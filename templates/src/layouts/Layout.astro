@@ -12,7 +12,6 @@ import { isTenantInitialized } from '@/utils/backend';
 import type { MenuNode } from '@/types/tractstack';
 import type { ImpressionNode } from '@/types/compositorTypes';
 import { getTenantId } from '@/utils/tenantResolver';
-import { isAuthenticated } from '@/utils/auth';
 import { pageJsonLd } from '@/utils/jsonLd';
 import { DEFAULT_SITE_LANG, siteLang, ogLocale } from '@/utils/siteLang';
 import { RSS_PATH, rssFeedTitle } from '@/utils/rssFeed';
@@ -85,9 +84,6 @@ const brandConfig = propBrandConfig || (await getBrandConfig(tenantId));
 const staging = stagingMode(tenantId);
 // The page editors draw the banner in their own header, which stays at the top.
 const bannerPlace = !isEditor ? 'page' : slug === 'sandbox' ? 'sandbox' : null;
-// A hosted site whose free days are over: the server says so, and only visitors are told.
-const offline = brandConfig?.SITE_OFFLINE === true && !isStoryKeep && !isEditor;
-const offlineForVisitor = offline && !isAuthenticated(Astro);
 const cssBasePath = isInitialized ? '/media/css' : '/styles';
 const fontBasePath = isInitialized ? '/media/fonts' : '/fonts';
 const mainStylesUrl = (() => {
@@ -334,38 +330,7 @@ const enableBunny = brandConfig?.HAS_BUNNY === true;
   </head>
   <body class:list={['w-full font-main', bodyFonts && 'site-fonts']}>
     {bannerPlace && <StagingBanner place={bannerPlace} />}
-    {
-      offlineForVisitor && (
-        <div
-          id="site-offline"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="site-offline-title"
-          style="position:fixed;inset:0;z-index:10070;background:#ffffff;color:#1f2937;font-family:Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box"
-        >
-          <h1
-            id="site-offline-title"
-            style="margin:0 0 32px;font-size:28px;line-height:1.3"
-          >
-            This site is temporarily unavailable.
-          </h1>
-          <a href="/storykeep" style="color:#4b5563;font-size:14px">
-            Sign in
-          </a>
-        </div>
-      )
-    }
-    {
-      offline && !offlineForVisitor && (
-        <div
-          role="status"
-          style="background:#1f2937;color:#ffffff;padding:10px 16px;text-align:center;font-size:15px"
-        >
-          Visitors see that this site is unavailable.
-        </div>
-      )
-    }
-    <div class="overflow-hidden" inert={offlineForVisitor || undefined}>
+    <div class="overflow-hidden">
       {!isStoryKeep && !isEditor && <HeaderWidget tenantId={tenantId} />}
       {
         !isEditor && (

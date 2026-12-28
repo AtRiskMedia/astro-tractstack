@@ -227,13 +227,11 @@ export interface BrandConfig {
   HAS_AAI?: boolean;
   // Designs and copy can be written: a Claude or an AssemblyAI key is set.
   HAS_LLM?: boolean;
-  // Only on a hosted site: visitors are told it is unavailable; its plan; and when the
-  // free days end.
-  SITE_OFFLINE?: boolean;
+  // A host set the site up, and answers for its plan and its points. Told to StoryKeep
+  // only: how the site stands is asked of the host there (GET /api/v1/config/host).
+  HAS_HOST?: boolean;
   // Search engines are asked not to list the site.
   STAGING_MODE?: boolean;
-  HOSTED_PLAN?: string;
-  HOSTED_ENDS_ON?: string;
   HAS_SHOPIFY?: boolean;
   HAS_BUNNY?: boolean;
   HAS_YOUTUBE?: boolean;
@@ -347,19 +345,28 @@ export interface AdminAccount {
   createdAt?: string;
 }
 
-// How a hosted site stands, as tractstack-saas knows it.
+// One thing a hosted site may buy now: what its button says, and the word its host is
+// sent back for it.
+export interface HostOffer {
+  id: string;
+  label: string;
+}
+
+// How a hosted site stands, in its host's own words. It is shown as it comes: the plan's
+// name, the notice, the offers and the address are the host's, and none is written here.
 export interface HostedState {
-  status: 'live' | 'stopped' | 'ended';
   plan: string;
   left: number;
   pointsAWeek: number;
   // Left out when no new points are coming.
   newOn?: string;
-  // The end of the free days, on the free plan.
-  endsOn?: string;
-  offline: boolean;
-  // There is a customer page at Stripe.
-  paid: boolean;
+  // The points a draft needs to begin.
+  toBegin: number;
+  // One line for the site's admins, or ''.
+  notice: string;
+  // Where the host is written to.
+  contact: string;
+  offers: HostOffer[];
 }
 
 export interface AdvancedConfigStatus {
@@ -375,9 +382,8 @@ export interface AdvancedConfigStatus {
   spend?: { vendor: string; calls: number; cost: number }[];
   // The service that writes designs and copy: a TextServiceId, or ''.
   textVendor?: string;
-  // Only on a hosted site. points is left out when tractstack-saas does not answer.
-  hostedPlan?: string;
-  points?: HostedState;
+  // A host set the site up: its points are among the text services.
+  hosted?: boolean;
   tursoEnabled: boolean;
   shopifyStorefrontTokenSet: boolean;
   shopifyAdminApiKeySet: boolean;
@@ -827,8 +833,6 @@ export interface DomainsState {
   // another, its first address is a redirect domain that stays.
   tenant?: string;
   firstAddress?: string;
-  // On the free plan, which comes with no domain of its own.
-  needsStarter?: boolean;
   // The domain named when the site was ordered, while it is not yet the domain: 'asked'
   // when it is no name of the site yet, 'added' when it is a redirect domain.
   wantedDomain?: string;

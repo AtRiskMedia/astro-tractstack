@@ -5,7 +5,7 @@ import type { AdvancedConfigUpdateRequest } from '@/types/tractstack';
 export type TextServiceId = 'included' | KeyServiceId;
 export type KeyServiceId = 'claude' | 'openai' | 'gemini' | 'aai';
 
-// Offered only on a site that tractstack-saas set up. It has no key.
+// Offered only on a site that a host set up. It has no key.
 export const INCLUDED_SERVICE = {
   id: 'included' as const,
   name: 'Included with your site',

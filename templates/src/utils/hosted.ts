@@ -1,12 +1,9 @@
 import { TractStackAPI } from './api';
-import type { BrandConfig, HostedState } from '@/types/tractstack';
+import type { HostedState } from '@/types/tractstack';
 
-// The words for a site that tractstack-saas set up.
-
-export const HOST_EMAIL = 'hello@tractstack.com';
-
-// What must be left before a draft begins (PointsToBegin in the backend).
-export const POINTS_TO_BEGIN = 500;
+// A site that a host set up asks its host how it stands, and shows the answer as it
+// comes. The plan's name, the notice, what can be bought and where to write are the
+// host's words. Nothing of any host is written here: no name, no price, no address.
 
 // The day new points come, in the reader's own time.
 export function newPoints(newOn: string | undefined): string {
@@ -15,51 +12,48 @@ export function newPoints(newOn: string | undefined): string {
   return `New points on ${at.toLocaleDateString('en', { weekday: 'long' })}.`;
 }
 
-const points = (left: number) =>
-  `${left.toLocaleString('en')} ${left === 1 ? 'point' : 'points'}`;
+const points = (count: number) =>
+  `${count.toLocaleString('en')} ${count === 1 ? 'point' : 'points'}`;
 
 export function pointsLine(state: HostedState): string {
-  if (state.status === 'stopped')
-    return `Points are switched off for this site. Write to ${HOST_EMAIL}.`;
-  if (state.status === 'ended')
-    return `Your plan has ended. Write to ${HOST_EMAIL} to start it again.`;
   return `${points(state.left)} left. ${newPoints(state.newOn)}`.trim();
 }
 
-// Go was pressed with too few points for a whole draft.
-export const tooFewPoints = (left = 0, newOn?: string): string =>
-  `A draft needs ${POINTS_TO_BEGIN} points to begin, and you have ${left}. ${newPoints(newOn)}`.trim();
+// Go was pressed with too few points for a whole draft. How many a draft needs is the
+// host's to say.
+export const tooFewPoints = (left = 0, need?: number, newOn?: string): string =>
+  `${
+    need
+      ? `A draft needs ${points(need)} to begin, and you have ${left.toLocaleString('en')}.`
+      : `You have too few points to begin a draft: ${left.toLocaleString('en')}.`
+  } ${newPoints(newOn)}`.trim();
 
-export const STARTER_PRICE = 'US$10 a month';
-
-const DAY = 24 * 60 * 60 * 1000;
-// The days a free site stays online after its weekly points end.
-const ONLINE_AFTER = 30;
-
-// How a free site's days stand, for its main admin. '' for any other site.
-export function freeLine(brand: BrandConfig, now = new Date()): string {
-  if (brand.HOSTED_PLAN !== 'free' || !brand.HOSTED_ENDS_ON) return '';
-  if (brand.SITE_OFFLINE) {
-    return "Visitors can't see your site. Starter puts it back.";
+// How the site stands, asked of its host now. Null when the host does not answer.
+export async function askHost(tenantId: string): Promise<HostedState | null> {
+  try {
+    const answer = await new TractStackAPI(tenantId).get<HostedState>(
+      '/api/v1/config/host'
+    );
+    const state = answer.success ? answer.data : null;
+    if (!state || typeof state.plan !== 'string' || !state.plan) return null;
+    return {
+      ...state,
+      notice: state.notice || '',
+      contact: state.contact || '',
+      offers: Array.isArray(state.offers) ? state.offers : [],
+    };
+  } catch {
+    return null;
   }
-  const ends = new Date(brand.HOSTED_ENDS_ON);
-  if (Number.isNaN(ends.getTime())) return '';
-  const left = Math.ceil((ends.getTime() - now.getTime()) / DAY);
-  if (left > 0) {
-    return `${left} ${left === 1 ? 'day' : 'days'} left on Free. Starter is ${STARTER_PRICE}.`;
-  }
-  const until = new Date(ends.getTime() + ONLINE_AFTER * DAY);
-  return `Your weekly points have stopped. Visitors can see your site until ${until.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`;
 }
-
-export type Purchase = 'starter' | 'points' | 'card';
 
 const BEFORE = 'tractstack:beforePaying';
 
-// Goes to the payment page. How the site stood is kept, to tell when the payment is in.
+// Goes to the payment page for one of the host's offers. How the site stood is kept, to
+// tell when the payment is in.
 export async function goAndPay(
   tenantId: string,
-  what: Purchase,
+  what: string,
   state?: HostedState
 ): Promise<void> {
   const answer = await new TractStackAPI(tenantId).post<{ url: string }>(
@@ -70,7 +64,7 @@ export async function goAndPay(
   if (!answer.success || !url) {
     throw new Error(
       answer.error ||
-        "We can't open the payment page just now. Try again in a few minutes."
+        'The payment page does not open just now. Try again in a few minutes.'
     );
   }
   if (state) sessionStorage.setItem(BEFORE, JSON.stringify(state));

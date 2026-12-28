@@ -23,12 +23,10 @@ import APIConfigSection from '@/components/form/advanced/APIConfigSection';
 import ContentExportSection from '@/components/form/advanced/ContentExportSection';
 import DomainsSection from '@/components/form/advanced/DomainsSection';
 import StagingSection from '@/components/form/advanced/StagingSection';
-import PaymentBack from '@/components/form/advanced/PaymentBack';
 import type {
   AdvancedConfigState,
   AdvancedConfigStatus,
   BrandConfig,
-  HostedState,
 } from '@/types/tractstack';
 
 interface StoryKeepDashboardAdvancedProps {
@@ -51,8 +49,6 @@ export default function StoryKeepDashboard_Advanced({
   onSaved,
 }: StoryKeepDashboardAdvancedProps) {
   const [status, setStatus] = useState<AdvancedConfigStatus | null>(null);
-  // How a hosted site stands, asked again after a payment.
-  const [points, setPoints] = useState<HostedState | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>('');
   const hasHydratedInitialFormState = useRef(false);
@@ -257,8 +253,6 @@ export default function StoryKeepDashboard_Advanced({
 
       <UnsavedChangesBar formState={formState} />
 
-      <PaymentBack tenantId={tenantId} onState={setPoints} />
-
       <div className="space-y-8">
         <DatabaseStatusSection />
         <AuthConfigSection />
@@ -269,11 +263,7 @@ export default function StoryKeepDashboard_Advanced({
         />
         <APIConfigSection
           formState={formState}
-          status={
-            status && points
-              ? { ...status, points, hostedPlan: points.plan }
-              : status
-          }
+          status={status}
           scheduling={brandConfig.SCHEDULING}
           isMain={isMain}
         />

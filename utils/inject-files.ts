@@ -1531,26 +1531,8 @@ export async function injectTemplateFiles(
       dest: 'src/components/form/advanced/TextServiceForm.tsx',
     },
     {
-      src: resolve(
-        '../templates/src/components/form/advanced/HostedPoints.tsx'
-      ),
-      dest: 'src/components/form/advanced/HostedPoints.tsx',
-    },
-    {
-      src: resolve('../templates/src/components/form/advanced/PaymentBack.tsx'),
-      dest: 'src/components/form/advanced/PaymentBack.tsx',
-    },
-    {
-      src: resolve(
-        '../templates/src/components/form/advanced/HostedButtons.tsx'
-      ),
-      dest: 'src/components/form/advanced/HostedButtons.tsx',
-    },
-    {
-      src: resolve(
-        '../templates/src/components/storykeep/widgets/FreeDays.tsx'
-      ),
-      dest: 'src/components/storykeep/widgets/FreeDays.tsx',
+      src: resolve('../templates/src/components/storykeep/HostPanel.tsx'),
+      dest: 'src/components/storykeep/HostPanel.tsx',
     },
     {
       src: resolve('../templates/src/utils/hosted.ts'),

@@ -40,12 +40,13 @@ export function limitWords(
   which: string,
   resets?: string,
   now = new Date(),
-  left?: number
+  left?: number,
+  need?: number
 ): string {
   const again = startsAgain(resets, now);
   switch (which) {
     case 'points':
-      return tooFewPoints(left, resets);
+      return tooFewPoints(left, need, resets);
     case 'day':
       return `That's all the first drafts we can make today. Please check back tomorrow! We start fresh ${again}.`;
     case 'visitor':
@@ -63,12 +64,13 @@ export function limitWords(
 export function pressWords(
   code: string,
   resets?: string,
-  left?: number
+  left?: number,
+  need?: number
 ): string {
   const problem = readProblem(code);
   if (problem) return READ[problem] || "We couldn't read that.";
   if (code.startsWith('limit:'))
-    return limitWords(code.slice(6), resets, new Date(), left);
+    return limitWords(code.slice(6), resets, new Date(), left, need);
   const llm = parseLLMErrorCode(code);
   if (llm) return llmKindMessage(llm.kind, llm.vendor);
   if (code === 'building') return 'You have a draft under way already.';

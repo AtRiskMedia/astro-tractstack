@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.22.0] - Unreleased
+
+**A site's host, in one setting.** A site that a host set up has `TRACTSTACK_SAAS_ENDPOINT` in its own `env.json`, and shows at the head of StoryKeep what that host says of it. The package has no host of its own: no plan, no price, no address. A site on a server of your own is as it was. No SQL. It needs the matching `tractstack-go`.
+
+### Added
+
+- **The head of StoryKeep on a hosted site** (`HostPanel.tsx`), above every tab, for every admin: the plan's name, the points that are left and the day new ones come, a notice, and what can be bought. All of it is the host's own answer, asked for when the page opens (`GET /api/v1/config/host`) and shown as it comes. The buttons are the main admin's. Back from the payment page, it says when the payment is in. When the host does not answer: "Your host does not answer just now."
+
+### Changed
+
+- **A domain of its own is for every site.** The Domains section and its wizard no longer ask which plan a hosted site has.
+- **How many points a draft needs to begin** is the host's number, told with the refusal. The package has none.
+- When a call on points is refused, the message points at the head of StoryKeep and names no address.
+
+### Removed
+
+- `HostedPoints.tsx`, `HostedButtons.tsx`, `PaymentBack.tsx` and `FreeDays.tsx`: the head of StoryKeep has what they showed. A site that has them from an earlier release keeps the files; nothing uses them.
+- "This site is temporarily unavailable." (`Layout.astro`), and `SITE_OFFLINE`, `HOSTED_PLAN` and `HOSTED_ENDS_ON` in the brand config. A site is told `HAS_HOST`, in StoryKeep only.
+
 #### [2.21.0] - 2026-12-27
 
 **Staging mode.** A site you are still building, or a copy of one that is live, asks search engines not to list it, and nobody signed in can miss that it does. No SQL. It needs the matching `tractstack-go`.

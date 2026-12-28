@@ -269,14 +269,16 @@ export function pressPath(
 export class PressError extends Error {
   code: string;
   resets?: string;
-  // The points a hosted site has, when they are too few.
+  // The points a hosted site has, when they are too few, and the points a draft needs.
   left?: number;
-  constructor(code: string, resets?: string, left?: number) {
+  need?: number;
+  constructor(code: string, resets?: string, left?: number, need?: number) {
     super(code);
     this.name = 'PressError';
     this.code = code;
     this.resets = resets;
     this.left = left;
+    this.need = need;
   }
 }
 
@@ -291,7 +293,8 @@ async function read(response: Response): Promise<any> {
     throw new PressError(
       body?.error || `Something went wrong (${response.status}). Try again.`,
       body?.resets,
-      body?.left
+      body?.left,
+      body?.need
     );
   }
   return body;

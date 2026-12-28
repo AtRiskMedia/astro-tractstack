@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { getFullBrandConfig } from '@/utils/api/brandConfig';
 import { classNames } from '@/utils/helpers';
 import { onBrandChange } from '@/stores/navigation';
-import FreeDays from './widgets/FreeDays';
+import HostPanel from './HostPanel';
 import YourStoryKeep from './widgets/YourStoryKeep';
 import type { FullContentMapItem, BrandConfig } from '@/types/tractstack';
 
@@ -172,8 +172,8 @@ export default function StoryKeepDashboard({
 
   return (
     <div className="mb-12 w-full md:mb-16">
-      {role === 'admin' && currentBrandConfig && (
-        <FreeDays brand={currentBrandConfig} />
+      {role === 'admin' && currentBrandConfig?.HAS_HOST === true && (
+        <HostPanel />
       )}
       {/* Tab Navigation */}
       <div className="mb-6 border-b border-gray-200">

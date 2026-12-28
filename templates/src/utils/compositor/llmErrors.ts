@@ -1,5 +1,4 @@
 import { accountName, type TextServiceId } from '@/constants/textServices';
-import { HOST_EMAIL } from '@/utils/hosted';
 
 // A failed text-generation call comes back from the backend as a code,
 // "llm:<kind>:<vendor>", never as display text. This file holds the words.
@@ -46,12 +45,12 @@ export function parseLLMErrorCode(
 function includedMessage(kind: LLMErrorKind): string {
   switch (kind) {
     case 'credit':
-      return "You're out of points. Advanced shows your points.";
+      return "You're out of points. The top of StoryKeep shows your points.";
     case 'busy':
     case 'failed':
       return "We can't write just now. Try again in a few minutes.";
     case 'key':
-      return `Points are not switched on for this site. Write to ${HOST_EMAIL}.`;
+      return 'Your host did not take this. The top of StoryKeep says how your site stands.';
   }
   return '';
 }

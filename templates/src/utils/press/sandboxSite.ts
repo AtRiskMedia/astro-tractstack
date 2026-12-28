@@ -18,7 +18,7 @@ export interface SandboxSite {
   hand?: false | { title?: string; text?: string };
 }
 
-// The hub's rule for a site's id (tractstack-saas, reservation.go).
+// The rule for a site's id, as the Go server and a hub have it.
 export const SITE_ID = /^[a-z0-9][a-z0-9-]{1,10}[a-z0-9]$/;
 
 // The site's hub, when it named one that can be used.

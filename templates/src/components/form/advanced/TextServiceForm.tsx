@@ -7,11 +7,7 @@ import {
   type TextServiceId,
 } from '@/constants/textServices';
 import { saveAdvancedConfig } from '@/utils/api/advancedConfig';
-import HostedPoints from './HostedPoints';
-import type {
-  AdvancedConfigUpdateRequest,
-  HostedState,
-} from '@/types/tractstack';
+import type { AdvancedConfigUpdateRequest } from '@/types/tractstack';
 
 interface TextServiceFormProps {
   tenantId: string;
@@ -20,8 +16,6 @@ interface TextServiceFormProps {
   saved?: TextServiceId[];
   using?: string;
   spend?: { vendor: string; calls: number; cost: number }[];
-  // How a hosted site stands, when it is known.
-  points?: HostedState;
   // Called once a change is stored.
   onSaved: () => void;
 }
@@ -34,7 +28,6 @@ export default function TextServiceForm({
   saved = [],
   using = '',
   spend = [],
-  points,
   onSaved,
 }: TextServiceFormProps) {
   const hosted = saved.includes('included');
@@ -55,9 +48,6 @@ export default function TextServiceForm({
         <p className="text-gray-700">
           The site's main admin can choose this, in Advanced.
         </p>
-        {using === 'included' && points && (
-          <HostedPoints state={points} tenantId={tenantId} isMain={false} />
-        )}
       </div>
     );
   }
@@ -134,8 +124,10 @@ export default function TextServiceForm({
         </button>
       )}
 
-      {!service && points && (
-        <HostedPoints state={points} tenantId={tenantId} isMain />
+      {!service && (
+        <p className="mt-4 text-sm text-gray-700">
+          How your points stand is at the top of this page.
+        </p>
       )}
 
       {service && (
