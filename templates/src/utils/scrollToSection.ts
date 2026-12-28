@@ -7,7 +7,10 @@ export function scrollToSection(id: string): () => void {
   const place = () => {
     const section = document.getElementById(id);
     if (!section) return;
-    const top = section.getBoundingClientRect().top + window.scrollY - 24;
+    // The staging banner stays at the top of the window; without it, 0.
+    const banner = document.getElementById('staging-banner')?.offsetHeight || 0;
+    const top =
+      section.getBoundingClientRect().top + window.scrollY - banner - 24;
     // Not smooth: a smooth scroll aims at where the section was when it began.
     window.scrollTo({ top, behavior: 'instant' });
   };

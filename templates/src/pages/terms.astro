@@ -1,81 +1,78 @@
 ---
+import Layout from '@/layouts/Layout.astro';
 import { getBrandConfig } from '@/utils/api/brandConfig';
-import { siteLang } from '@/utils/siteLang';
+import type { BrandConfig } from '@/types/tractstack';
 
 const effectiveDate = '2026-05-03';
 
 const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
 
+let brandConfig: Partial<BrandConfig> = {};
+try {
+  brandConfig = await getBrandConfig(tenantId);
+} catch {
+  // It could not be read: the page is shown without it.
+}
 // The YouTube statement below is shown for as long as a YouTube channel is stored,
 // connected or waiting to be reconnected: its imported videos stay on the site's pages.
-let hasYouTube = false;
-let lang = siteLang(null);
-try {
-  const brandConfig = await getBrandConfig(tenantId);
-  hasYouTube = brandConfig.HAS_YOUTUBE_CHANNEL === true;
-  lang = siteLang(brandConfig);
-} catch {
-  hasYouTube = false;
-}
+const hasYouTube = brandConfig.HAS_YOUTUBE_CHANNEL === true;
+
+// The site's stylesheet takes the browser's own look from these.
+const heading = 'font-size: 1.5em; font-weight: 700; margin: 0.83em 0;';
+const paragraph = 'margin: 1em 0;';
+const link = 'text-decoration: underline;';
 ---
 
-<!doctype html>
-<html lang={lang}>
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Terms of Service</title>
-  </head>
-  <body>
-    <main
-      style="margin: 0 auto; max-width: 48rem; padding: 2rem 1rem; font-family: Inter, Arial, sans-serif; line-height: 1.6;"
-    >
-      <h1>Terms of Service</h1>
-      <p><strong>Effective date:</strong> {effectiveDate}</p>
+<Layout title="Terms of Service" slug="terms" brandConfig={brandConfig}>
+  <main
+    style="margin: 0 auto; max-width: 48rem; padding: 2rem 1rem; line-height: 1.6;"
+  >
+    <p style={paragraph}><strong>Effective date:</strong> {effectiveDate}</p>
 
-      <h2>Acceptance of Terms</h2>
-      <p>By using this website and its services, you agree to these terms.</p>
+    <h2 style={heading}>Acceptance of Terms</h2>
+    <p style={paragraph}>
+      By using this website and its services, you agree to these terms.
+    </p>
 
-      <h2>Use of Service</h2>
-      <p>
-        You agree not to misuse the website, attempt unauthorized access, or
-        interfere with normal operation.
-      </p>
+    <h2 style={heading}>Use of Service</h2>
+    <p style={paragraph}>
+      You agree not to misuse the website, attempt unauthorized access, or
+      interfere with normal operation.
+    </p>
 
-      <h2>Bookings and Communications</h2>
-      <p>
-        If this site offers booking services, confirmations and related
-        communications are provided as operational notifications.
-      </p>
+    <h2 style={heading}>Bookings and Communications</h2>
+    <p style={paragraph}>
+      If this site offers booking services, confirmations and related
+      communications are provided as operational notifications.
+    </p>
 
-      {
-        hasYouTube && (
-          <>
-            <h2>YouTube</h2>
-            <p>
-              This site uses YouTube API Services to show videos from YouTube.
-              By using this site, you agree to be bound by the{' '}
-              <a href="https://www.youtube.com/t/terms">
-                YouTube Terms of Service
-              </a>
-              .
-            </p>
-          </>
-        )
-      }
+    {
+      hasYouTube && (
+        <>
+          <h2 style={heading}>YouTube</h2>
+          <p style={paragraph}>
+            This site uses YouTube API Services to show videos from YouTube. By
+            using this site, you agree to be bound by the{' '}
+            <a href="https://www.youtube.com/t/terms" style={link}>
+              YouTube Terms of Service
+            </a>
+            .
+          </p>
+        </>
+      )
+    }
 
-      <h2>Disclaimer</h2>
-      <p>
-        Services are provided on an “as is” basis, without warranties except as
-        required by law.
-      </p>
+    <h2 style={heading}>Disclaimer</h2>
+    <p style={paragraph}>
+      Services are provided on an “as is” basis, without warranties except as
+      required by law.
+    </p>
 
-      <h2>Contact</h2>
-      <p>
-        For terms questions, contact the site owner using details provided on
-        this website.
-      </p>
-    </main>
-  </body>
-</html>
+    <h2 style={heading}>Contact</h2>
+    <p style={paragraph}>
+      For terms questions, contact the site owner using details provided on this
+      website.
+    </p>
+  </main>
+</Layout>

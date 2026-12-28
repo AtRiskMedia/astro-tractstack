@@ -230,6 +230,8 @@ export interface BrandConfig {
   // Only on a hosted site: visitors are told it is unavailable; its plan; and when the
   // free days end.
   SITE_OFFLINE?: boolean;
+  // Search engines are asked not to list the site.
+  STAGING_MODE?: boolean;
   HOSTED_PLAN?: string;
   HOSTED_ENDS_ON?: string;
   HAS_SHOPIFY?: boolean;
@@ -411,6 +413,7 @@ export interface AdvancedConfigStatus {
   youtubeWebSubStatus: string;
   youtubeWebSubExpiresAt: string;
   youtubeWebSubLastNotificationAt: string;
+  stagingMode?: boolean;
 }
 
 export interface YouTubeChannelStatus {

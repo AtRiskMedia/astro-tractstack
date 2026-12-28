@@ -1,4 +1,5 @@
 import type { APIRoute } from '@/types/astro';
+import { stagingMode } from '@/stores/backend';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 import { getTenantId } from '@/utils/tenantResolver';
 
@@ -26,14 +27,37 @@ function formatDateToYYYYMMDD(
   return date.toISOString().split('T')[0];
 }
 
+const XML_TOP = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`;
+const XML_BOTTOM = `</urlset>`;
+
+// In staging mode nothing is kept: once it is off, the pages are back at the next call.
+const sitemapHeaders = (staging: boolean) => ({
+  'Content-Type': 'application/xml; charset=utf-8',
+  'Cache-Control': staging ? 'no-store' : 'public, max-age=3600',
+  'X-Content-Type-Options': 'nosniff',
+});
+
 export const GET: APIRoute = async ({ locals }) => {
   const tenantId = getTenantId({ locals });
 
-  // Fetch content map and brand config
   const goBackend = import.meta.env.PUBLIC_GO_BACKEND;
 
   let contentMap: any[] = [];
   let brandConfig = null;
+
+  try {
+    // The brand config says whether staging mode is on
+    brandConfig = await getBrandConfig(tenantId);
+  } catch (error) {
+    console.error('Error fetching brand config for sitemap:', error);
+  }
+
+  if (stagingMode(tenantId)) {
+    return new Response(`${XML_TOP}${XML_BOTTOM}`, {
+      headers: sitemapHeaders(true),
+    });
+  }
 
   try {
     // Fetch content map
@@ -50,9 +74,6 @@ export const GET: APIRoute = async ({ locals }) => {
       const contentData = await contentResponse.json();
       contentMap = contentData.data?.data || [];
     }
-
-    // Fetch brand config
-    brandConfig = await getBrandConfig(tenantId);
   } catch (error) {
     console.error('Error fetching data for sitemap:', error);
     // Continue with empty data rather than failing
@@ -60,10 +81,6 @@ export const GET: APIRoute = async ({ locals }) => {
 
   const siteUrl = brandConfig?.SITE_URL || 'https://example.com';
   const homeSlug = brandConfig?.HOME_SLUG || 'home';
-
-  const xmlTop = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`;
-  const xmlBottom = `</urlset>`;
 
   const entries = contentMap
     .map((c: any) => {
@@ -123,25 +140,19 @@ export const GET: APIRoute = async ({ locals }) => {
     .filter((n) => n); // This filter removes all the null entries
 
   const xmlBody = entries.join('');
-  const xml = `${xmlTop}${xmlBody}${xmlBottom}`;
+  const xml = `${XML_TOP}${xmlBody}${XML_BOTTOM}`;
 
   return new Response(xml, {
-    headers: {
-      'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=3600',
-      'X-Content-Type-Options': 'nosniff',
-    },
+    headers: sitemapHeaders(false),
   });
 };
 
-export const HEAD: APIRoute = async () => {
+export const HEAD: APIRoute = async ({ locals }) => {
+  const tenantId = getTenantId({ locals });
+  await getBrandConfig(tenantId).catch(() => null);
   // For HEAD requests, return the same headers but no body
   return new Response(null, {
-    headers: {
-      'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=3600',
-      'X-Content-Type-Options': 'nosniff',
-    },
+    headers: sitemapHeaders(stagingMode(tenantId)),
   });
 };
 

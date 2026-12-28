@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+#### [2.21.0] - 2026-12-27
+
+**Staging mode.** A site you are still building, or a copy of one that is live, asks search engines not to list it, and nobody signed in can miss that it does. No SQL. It needs the matching `tractstack-go`.
+
+### Added
+
+- **Staging mode** (`STAGING_MODE` in the site's `env.json`, off unless set). While it is on, every page says `noindex` and `/sitemap.xml` is empty and not cached. Visitors see no difference. Turning it on or off needs no restart and no build.
+- **A banner on every page of everyone signed in** (`StagingBanner.astro`), StoryKeep and the editors included. Any admin can turn staging mode off there, without the page loading again. An editor sees the banner without the button.
+- **The switch, in Advanced** (`StagingSection.tsx`), for any admin.
+- **Ready to launch?** in **Make it yours**: a new site is launched, or kept in staging while you build it. Staging is chosen beforehand.
+
+### Changed
+
+- `/privacy`, `/terms` and the not-found page use the site's layout: its header, footer, fonts, structured data and Google Analytics.
+- So do the sign-in page, the forgotten-password page and the page that sets a new password. The last one never loads Google Analytics, and does not tell the next page its address.
+
 #### [2.20.0] - 2026-12-27
 
 **Points, plans and pricing.** For sites that `tractstack-saas` sets up. A site on a server of your own is as it was. No SQL: no table of a site changes. It needs the matching `tractstack-go`.

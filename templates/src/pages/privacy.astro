@@ -1,6 +1,7 @@
 ---
+import Layout from '@/layouts/Layout.astro';
 import { getBrandConfig } from '@/utils/api/brandConfig';
-import { siteLang } from '@/utils/siteLang';
+import type { BrandConfig } from '@/types/tractstack';
 import YouTubePrivacyPolicy from '@/components/form/advanced/YouTubePrivacyPolicy';
 
 const effectiveDate = '2026-12-26';
@@ -8,130 +9,122 @@ const effectiveDate = '2026-12-26';
 const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
 
+let brandConfig: Partial<BrandConfig> = {};
+try {
+  brandConfig = await getBrandConfig(tenantId);
+} catch {
+  // It could not be read: the page is shown without it.
+}
 // The YouTube statement below is shown for as long as a YouTube channel is stored,
 // connected or waiting to be reconnected: its imported videos stay on the site's pages.
-let hasYouTube = false;
-let lang = siteLang(null);
-try {
-  const brandConfig = await getBrandConfig(tenantId);
-  hasYouTube = brandConfig.HAS_YOUTUBE_CHANNEL === true;
-  lang = siteLang(brandConfig);
-} catch {
-  hasYouTube = false;
-}
+const hasYouTube = brandConfig.HAS_YOUTUBE_CHANNEL === true;
+
+// The site's stylesheet takes the browser's own look from these.
+const heading = 'font-size: 1.5em; font-weight: 700; margin: 0.83em 0;';
+const paragraph = 'margin: 1em 0;';
+const list = 'list-style-type: disc; padding-left: 2.5em; margin: 1em 0;';
 ---
 
-<!doctype html>
-<html lang={lang}>
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Privacy Policy</title>
-  </head>
-  <body>
-    <main
-      style="margin: 0 auto; max-width: 48rem; padding: 2rem 1rem; font-family: Inter, Arial, sans-serif; line-height: 1.6;"
-    >
-      <h1>Privacy Policy</h1>
-      <p><strong>Effective date:</strong> {effectiveDate}</p>
-      <p>
-        This site is built with TractStack and is designed to minimize personal
-        data collection while supporting operational analytics.
-      </p>
+<Layout title="Privacy Policy" slug="privacy" brandConfig={brandConfig}>
+  <main
+    style="margin: 0 auto; max-width: 48rem; padding: 2rem 1rem; line-height: 1.6;"
+  >
+    <p style={paragraph}><strong>Effective date:</strong> {effectiveDate}</p>
+    <p style={paragraph}>
+      This site is built with TractStack and is designed to minimize personal
+      data collection while supporting operational analytics.
+    </p>
 
-      <h2>What We Collect</h2>
-      <ul>
-        <li>
-          Pseudonymous usage and activity events for site operation and content
-          performance.
-        </li>
-        <li>
-          Session identifiers used for continuity, including session, visit, and
-          fingerprint IDs.
-        </li>
-        <li>
-          Optional profile/contact details only when you explicitly provide
-          them.
-        </li>
-        <li>
-          Where a visit came from: a campaign link's name, and the name of the
-          site that linked here. Never the page's full address. It is recorded
-          with the first thing you do here, and not before.
-        </li>
-        <li>
-          Your answers to the questions this site asks its visitors. They decide
-          which sections you are shown.
-        </li>
-        <li>
-          If you join the mailing list: your first name, your email address, and
-          when, where and how you joined or left.
-        </li>
-      </ul>
+    <h2 style={heading}>What We Collect</h2>
+    <ul style={list}>
+      <li>
+        Pseudonymous usage and activity events for site operation and content
+        performance.
+      </li>
+      <li>
+        Session identifiers used for continuity, including session, visit, and
+        fingerprint IDs.
+      </li>
+      <li>
+        Optional profile/contact details only when you explicitly provide them.
+      </li>
+      <li>
+        Where a visit came from: a campaign link's name, and the name of the
+        site that linked here. Never the page's full address. It is recorded
+        with the first thing you do here, and not before.
+      </li>
+      <li>
+        Your answers to the questions this site asks its visitors. They decide
+        which sections you are shown.
+      </li>
+      <li>
+        If you join the mailing list: your first name, your email address, and
+        when, where and how you joined or left.
+      </li>
+    </ul>
 
-      <h2>How We Use Data</h2>
-      <ul>
-        <li>To operate site behavior, booking flows, and communications.</li>
-        <li>To measure page and interaction performance.</li>
-        <li>
-          To provide profile-based personalization when a profile is created.
-        </li>
-      </ul>
+    <h2 style={heading}>How We Use Data</h2>
+    <ul style={list}>
+      <li>To operate site behavior, booking flows, and communications.</li>
+      <li>To measure page and interaction performance.</li>
+      <li>
+        To provide profile-based personalization when a profile is created.
+      </li>
+    </ul>
 
-      <h2>First Drafts</h2>
-      <p>
-        When someone starts a draft here from a website or a YouTube channel,
-        its public pages, or its public videos' titles, descriptions and
-        pictures, are read. So are any words typed or pasted for it. They are
-        sent to Anthropic, OpenAI, Google or AssemblyAI, whichever writes the
-        draft for this site, and are kept with it. A draft made in this site's
-        sandbox is deleted after 7 days, and any other after 30. The sandbox
-        keeps no name: only a scrambled form of a cookie and of a network
-        address, to hold the draft for its maker and to limit how many are made
-        in a day. Asking for a hand with a draft gives this site your first name
-        and email address.
-      </p>
+    <h2 style={heading}>First Drafts</h2>
+    <p style={paragraph}>
+      When someone starts a draft here from a website or a YouTube channel, its
+      public pages, or its public videos' titles, descriptions and pictures, are
+      read. So are any words typed or pasted for it. They are sent to Anthropic,
+      OpenAI, Google or AssemblyAI, whichever writes the draft for this site,
+      and are kept with it. A draft made in this site's sandbox is deleted after
+      7 days, and any other after 30. The sandbox keeps no name: only a
+      scrambled form of a cookie and of a network address, to hold the draft for
+      its maker and to limit how many are made in a day. Asking for a hand with
+      a draft gives this site your first name and email address.
+    </p>
 
-      <h2>Consent and Controls</h2>
-      <ul>
-        <li>
-          Being remembered for your next visit happens only if you say yes. You
-          can leave the mailing list by the link in each email, or from your
-          profile.
-        </li>
-        <li>
-          Consent controls profile memory and preference retention in your
-          browser.
-        </li>
-        <li>
-          Operational session and interaction tracking may occur even when full
-          profile consent is not enabled.
-        </li>
-        <li>
-          You can revoke consent from the profile/session controls on this site;
-          this clears browser-stored session/profile data for this browser.
-        </li>
-      </ul>
+    <h2 style={heading}>Consent and Controls</h2>
+    <ul style={list}>
+      <li>
+        Being remembered for your next visit happens only if you say yes. You
+        can leave the mailing list by the link in each email, or from your
+        profile.
+      </li>
+      <li>
+        Consent controls profile memory and preference retention in your
+        browser.
+      </li>
+      <li>
+        Operational session and interaction tracking may occur even when full
+        profile consent is not enabled.
+      </li>
+      <li>
+        You can revoke consent from the profile/session controls on this site;
+        this clears browser-stored session/profile data for this browser.
+      </li>
+    </ul>
 
-      <h2>Retention</h2>
-      <p>
-        Revoking consent clears local browser storage for session/profile data,
-        but previously recorded server-side operational logs and analytics
-        events may still exist according to site retention policy.
-      </p>
+    <h2 style={heading}>Retention</h2>
+    <p style={paragraph}>
+      Revoking consent clears local browser storage for session/profile data,
+      but previously recorded server-side operational logs and analytics events
+      may still exist according to site retention policy.
+    </p>
 
-      <h2>Consent Signal</h2>
-      <p>
-        The consent signal sent during session handshake can be present, denied,
-        or unknown depending on client state.
-      </p>
+    <h2 style={heading}>Consent Signal</h2>
+    <p style={paragraph}>
+      The consent signal sent during session handshake can be present, denied,
+      or unknown depending on client state.
+    </p>
 
-      {hasYouTube && <YouTubePrivacyPolicy />}
+    {hasYouTube && <YouTubePrivacyPolicy />}
 
-      <h2>Contact</h2>
-      <p>
-        For privacy questions, contact the site owner using the contact details
-        provided on this website.
-      </p>
-    </main>
-  </body>
-</html>
+    <h2 style={heading}>Contact</h2>
+    <p style={paragraph}>
+      For privacy questions, contact the site owner using the contact details
+      provided on this website.
+    </p>
+  </main>
+</Layout>

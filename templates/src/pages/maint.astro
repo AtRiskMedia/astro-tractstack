@@ -1,5 +1,7 @@
 ---
 import { goBackendForBrowser } from '@/utils/goBackend';
+import StagingBanner from '@/components/StagingBanner.astro';
+import { stagingMode } from '@/stores/backend';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 import { safeLocalPath } from '@/utils/safeUrl';
 import { siteLang } from '@/utils/siteLang';
@@ -29,10 +31,12 @@ const lang = siteLang(brandConfig);
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Service Maintenance | TractStack</title>
+    {stagingMode(tenantId) && <meta name="robots" content="noindex" />}
     <link rel="stylesheet" href="/styles/custom.css" />
     <link rel="stylesheet" href="/styles/storykeep.css" />
   </head>
   <body class="h-full">
+    <StagingBanner place="page" />
     <div class="flex min-h-full flex-col justify-center py-12 md:px-6 xl:px-8">
       <div class="mx-auto pb-6">
         <div class="flex flex-col items-center justify-center gap-4">

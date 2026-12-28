@@ -5,6 +5,7 @@ import FileUpload from '@/components/form/FileUpload';
 import { THEME_OPTIONS, getThemeColors } from '@/constants/brandThemes';
 import { saveSetupFields } from '@/utils/api/brandConfig';
 import { chooseFonts, getFontOptions } from '@/utils/api/fontConfig';
+import { switchStaging } from '@/utils/stagingSwitch';
 import { sharedLogo, siteCard, tabIcon } from '@/utils/siteImages';
 import {
   WEBSITE_KIND,
@@ -43,6 +44,20 @@ interface MakeItYoursProps {
   onBack?: () => void;
 }
 
+const LAUNCH_CHOICES = [
+  {
+    staging: true,
+    title: 'Keep it in staging while I build it',
+    detail:
+      'Search engines are asked not to list your site. Launch it whenever you are ready.',
+  },
+  {
+    staging: false,
+    title: 'Launch my site',
+    detail: 'Search engines can list your pages as you publish them.',
+  },
+];
+
 const PRESETS = THEME_OPTIONS.filter((option) => option !== 'Custom');
 const FROM_SITE = 'From your site';
 
@@ -74,13 +89,17 @@ export default function MakeItYours({
         slogan: brandConfig.SLOGAN || suggested?.slogan || '',
         footer: brandConfig.FOOTER || suggested?.footer || '',
         description: suggested?.description || '',
+        staging: true,
       },
       validator: validateFirstRun,
       onSave: async (data) => {
         const name = data.name.trim();
         const siteUrl = data.address.trim();
         const tenantId = window.TRACTSTACK_CONFIG?.tenantId || 'default';
-        // Fonts first: they are a choice of their own, and a site that is set up leaves
+        // Before anything else, so that the site is never set up without it. Both choices
+        // are sent: a second try may have changed it.
+        await switchStaging(data.staging);
+        // Then fonts: they are a choice of their own, and a site that is set up leaves
         // this screen.
         if (suggested?.fonts && useFonts) {
           await chooseFonts(tenantId, { pair: suggested.fonts });
@@ -317,6 +336,41 @@ export default function MakeItYours({
             </p>
           </div>
         )}
+
+        <fieldset>
+          <legend className="block text-sm font-bold text-gray-700">
+            Ready to launch?
+          </legend>
+          <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
+            {LAUNCH_CHOICES.map(({ staging, title, detail }) => (
+              <label
+                key={title}
+                className={`cursor-pointer rounded-lg border-2 p-3 ${
+                  state.staging === staging
+                    ? 'border-cyan-600'
+                    : 'border-gray-200 hover:border-gray-300'
+                }`}
+              >
+                <span className="flex items-center gap-2 text-sm font-bold text-gray-900">
+                  <input
+                    type="radio"
+                    name="staging"
+                    checked={state.staging === staging}
+                    onChange={() => updateField('staging', staging)}
+                    className="h-4 w-4 border-gray-300 text-cyan-600 focus:ring-cyan-600"
+                  />
+                  {title}
+                </span>
+                <span className="mt-1 block text-sm text-gray-500">
+                  {detail}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-sm text-gray-500">
+            Anyone with the address can see the pages you publish.
+          </p>
+        </fieldset>
       </div>
 
       {saveState === 'error' && (

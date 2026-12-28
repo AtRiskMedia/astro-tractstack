@@ -22,6 +22,7 @@ import SiteUserManagementSection from '@/components/form/advanced/SiteUserManage
 import APIConfigSection from '@/components/form/advanced/APIConfigSection';
 import ContentExportSection from '@/components/form/advanced/ContentExportSection';
 import DomainsSection from '@/components/form/advanced/DomainsSection';
+import StagingSection from '@/components/form/advanced/StagingSection';
 import PaymentBack from '@/components/form/advanced/PaymentBack';
 import type {
   AdvancedConfigState,
@@ -277,6 +278,7 @@ export default function StoryKeepDashboard_Advanced({
           isMain={isMain}
         />
         <DomainsSection isMain={isMain} />
+        <StagingSection initial={status?.stagingMode === true} />
         <ContentExportSection />
       </div>
     </div>

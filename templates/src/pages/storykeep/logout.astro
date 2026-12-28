@@ -1,6 +1,10 @@
 ---
 // Cookie-based logout - server-side cookie removal
 // Clears HTTP-only admin/editor auth cookies
+import { stagingMode } from '@/stores/backend';
+import { getTenantId } from '@/utils/tenantResolver';
+
+const tenantId = getTenantId(Astro);
 ---
 
 <!doctype html>
@@ -9,6 +13,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Logging out...</title>
+    {stagingMode(tenantId) && <meta name="robots" content="noindex" />}
     <style>
       body {
         font-family: system-ui, sans-serif;

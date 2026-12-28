@@ -4,15 +4,16 @@ import {
   isTenantInitialized,
   preHealthCheck,
 } from '@/utils/backend';
+import { stagingMode } from '@/stores/backend';
+import { getTenantId } from '@/utils/tenantResolver';
 import InitWizard from '@/components/storykeep/widgets/InitWizard';
 
+const tenantId = getTenantId(Astro);
 let setupCodeNeeded = true;
 const isMultiTenant = import.meta.env.PUBLIC_ENABLE_MULTI_TENANT === 'true';
 
 // Only run the "Wizard Check" logic if we are NOT in multi-tenant mode.
 if (!isMultiTenant) {
-  const tenantId =
-    Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
   await preHealthCheck(tenantId);
 
   if (isTenantInitialized(tenantId)) {
@@ -34,6 +35,7 @@ const mainStylesUrl = isDev
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Initialize TractStack</title>
+    {stagingMode(tenantId) && <meta name="robots" content="noindex" />}
     <link rel="stylesheet" href={`${cssBasePath}/custom.css`} />
     <link rel="stylesheet" href={mainStylesUrl} />
   </head>

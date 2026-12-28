@@ -2,6 +2,7 @@
 import { ulid } from 'ulid';
 import Layout from '@/layouts/Layout.astro';
 import Header from '@/components/Header.astro';
+import StagingBanner from '@/components/StagingBanner.astro';
 import { getStoryKeepContentMap } from '@/stores/analytics';
 import { loadStoryKeepBrandConfig } from '@/utils/api/brandConfig';
 import { joinUrlPaths } from '@/utils/helpers';
@@ -168,12 +169,13 @@ for (const [key, value] of Astro.url.searchParams) {
     menu={null}
   />
 
-  <!-- StoryKeep Editor Header (scroll-aware positioning) -->
+  <!-- StoryKeep Editor Header (scroll-aware positioning), above the texts being edited, which are z-101 -->
   <section
     id="storykeepHeader"
     role="banner"
-    class="left-0 right-0 z-101 bg-mywhite drop-shadow transition-all duration-200"
+    class="left-0 right-0 z-102 bg-mywhite drop-shadow transition-all duration-200"
   >
+    <StagingBanner place="editor" />
     <StoryKeepHeader
       slug={slug}
       isContext={false}

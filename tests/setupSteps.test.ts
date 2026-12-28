@@ -221,7 +221,13 @@ describe('the first screen', () => {
     );
   });
   it('needs a name, and nothing else', () => {
-    const state = { name: 'Mine', preset: 'Default', logo: '', address: '' };
+    const state = {
+      name: 'Mine',
+      preset: 'Default',
+      logo: '',
+      address: '',
+      staging: true,
+    };
     expect(validateFirstRun(state)).toEqual({});
     expect(validateFirstRun({ ...state, name: ' ' })).toHaveProperty('name');
     expect(validateFirstRun({ ...state, name: 'a<b' })).toHaveProperty('name');

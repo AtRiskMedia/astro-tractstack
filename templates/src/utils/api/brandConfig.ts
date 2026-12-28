@@ -1,7 +1,15 @@
 import { goBackendUrl } from '@/utils/goBackend';
+import { setStagingMode } from '@/stores/backend';
 import { TractStackAPI } from '../api';
 import { convertToLocalState, convertToBackendFormat } from './brandHelpers';
 import type { BrandConfig, BrandConfigState } from '@/types/tractstack';
+
+// On the server, what the Go server says of staging mode is kept for the pages.
+function keepStagingMode(tenantId: string, config: BrandConfig): void {
+  if (typeof window === 'undefined') {
+    setStagingMode(tenantId, config?.STAGING_MODE === true);
+  }
+}
 
 export async function saveBrandConfig(
   tenantId: string,
@@ -116,6 +124,7 @@ export async function getBrandConfig(tenantId: string): Promise<BrandConfig> {
       }
       throw new Error(response.error || 'Failed to get brand configuration');
     }
+    keepStagingMode(tenantId, response.data);
     return { ...response.data, TENANT_ID: tenantId };
   } catch (error) {
     // If it's a network error (backend down), return default config
@@ -197,6 +206,7 @@ export async function getFullBrandConfig(
     throw new Error(`Failed to get brand configuration: ${response.status}`);
   }
   const data = await response.json();
+  keepStagingMode(tenantId, data);
   return { ...data, TENANT_ID: tenantId };
 }
 

@@ -1153,6 +1153,10 @@ export async function injectTemplateFiles(
       dest: 'src/pages/sitemap.xml.ts',
     },
     {
+      src: resolve('../templates/src/pages/api/staging.ts'),
+      dest: 'src/pages/api/staging.ts',
+    },
+    {
       src: resolve('../templates/src/pages/rss.xml.ts'),
       dest: 'src/pages/rss.xml.ts',
     },
@@ -1301,6 +1305,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/components/RememberBar.astro'),
       dest: 'src/components/RememberBar.astro',
+    },
+    {
+      src: resolve('../templates/src/components/StagingBanner.astro'),
+      dest: 'src/components/StagingBanner.astro',
     },
     {
       src: resolve('../templates/src/components/Menu.tsx'),
@@ -1581,6 +1589,12 @@ export async function injectTemplateFiles(
         '../templates/src/components/form/advanced/ContentExportSection.tsx'
       ),
       dest: 'src/components/form/advanced/ContentExportSection.tsx',
+    },
+    {
+      src: resolve(
+        '../templates/src/components/form/advanced/StagingSection.tsx'
+      ),
+      dest: 'src/components/form/advanced/StagingSection.tsx',
     },
     {
       src: resolve(
@@ -2529,6 +2543,10 @@ export async function injectTemplateFiles(
     {
       src: resolve('../templates/src/utils/layout.ts'),
       dest: 'src/utils/layout.ts',
+    },
+    {
+      src: resolve('../templates/src/utils/stagingSwitch.ts'),
+      dest: 'src/utils/stagingSwitch.ts',
     },
 
     // StoryKeep Components

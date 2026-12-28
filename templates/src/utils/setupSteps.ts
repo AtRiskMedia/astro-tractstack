@@ -209,6 +209,8 @@ export interface FirstRunState {
   slogan?: string;
   footer?: string;
   description?: string;
+  // Kept out of search engines while it is being built.
+  staging: boolean;
 }
 
 export function validateFirstRun(state: FirstRunState): FieldErrors {

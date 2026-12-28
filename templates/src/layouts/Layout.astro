@@ -5,6 +5,8 @@ import HeaderWidget from '@/custom/HeaderWidget.astro';
 import Header from '@/components/Header.astro';
 import Footer from '@/components/Footer.astro';
 import RememberBar from '@/components/RememberBar.astro';
+import StagingBanner from '@/components/StagingBanner.astro';
+import { stagingMode } from '@/stores/backend';
 import { getBrandConfig } from '@/utils/api/brandConfig';
 import { isTenantInitialized } from '@/utils/backend';
 import type { MenuNode } from '@/types/tractstack';
@@ -79,6 +81,10 @@ if (!Astro.locals.tenant) {
   };
 }
 const brandConfig = propBrandConfig || (await getBrandConfig(tenantId));
+// Read after the brand config, which says it.
+const staging = stagingMode(tenantId);
+// The page editors draw the banner in their own header, which stays at the top.
+const bannerPlace = !isEditor ? 'page' : slug === 'sandbox' ? 'sandbox' : null;
 // A hosted site whose free days are over: the server says so, and only visitors are told.
 const offline = brandConfig?.SITE_OFFLINE === true && !isStoryKeep && !isEditor;
 const offlineForVisitor = offline && !isAuthenticated(Astro);
@@ -192,7 +198,11 @@ const enableBunny = brandConfig?.HAS_BUNNY === true;
 
     <meta name="storyfragment-id" content={storyfragmentId} />
     <meta name="session-id" content={sessionId} />
-    {(isDraft || noindex) && <meta name="robots" content="noindex" />}
+    {
+      (isDraft || noindex || staging) && (
+        <meta name="robots" content="noindex" />
+      )
+    }
     {/* view.js sends the sign-in with a draft's own requests. */}
     {isDraft && <meta name="tractstack-draft" content="true" />}
 
@@ -323,6 +333,7 @@ const enableBunny = brandConfig?.HAS_BUNNY === true;
     </script>
   </head>
   <body class:list={['w-full font-main', bodyFonts && 'site-fonts']}>
+    {bannerPlace && <StagingBanner place={bannerPlace} />}
     {
       offlineForVisitor && (
         <div

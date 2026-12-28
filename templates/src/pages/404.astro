@@ -1,6 +1,7 @@
 ---
+import Layout from '@/layouts/Layout.astro';
 import { getBrandConfig } from '@/utils/api/brandConfig';
-import { siteLang } from '@/utils/siteLang';
+import type { BrandConfig } from '@/types/tractstack';
 
 const { pathname } = Astro.url;
 
@@ -32,28 +33,19 @@ if (assetExtensions.some((ext) => pathname.endsWith(ext))) {
 
 const tenantId =
   Astro.locals.tenant?.id || import.meta.env.PUBLIC_TENANTID || 'default';
-let lang = siteLang(null);
+let brandConfig: Partial<BrandConfig> = {};
 try {
-  lang = siteLang(await getBrandConfig(tenantId));
+  brandConfig = await getBrandConfig(tenantId);
 } catch {
-  // The brand config could not be read: the page keeps the default language.
+  // It could not be read: the page is shown without it.
 }
 ---
 
-<!doctype html>
-<html lang={lang}>
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>404 - Page Not Found</title>
-  </head>
-  <body>
-    <div
-      style="text-align: center; padding: 50px; font-family: Arial, sans-serif;"
-    >
-      <h1>404 - Page Not Found</h1>
-      <p>The page could not be found.</p>
-      <a href="/" style="color: #0066cc;">Go to Home</a>
-    </div>
-  </body>
-</html>
+<Layout title="404 - Page Not Found" slug="404" brandConfig={brandConfig}>
+  <main style="text-align: center; padding: 50px 1rem;">
+    <p style="margin: 1em 0;">The page could not be found.</p>
+    <a href="/" style="color: #0066cc; text-decoration: underline;">
+      Go to Home
+    </a>
+  </main>
+</Layout>

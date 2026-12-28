@@ -1,0 +1,79 @@
+---
+// Says to everyone signed in that staging mode is on. An admin can turn it off here.
+import { stagingMode } from '@/stores/backend';
+import { isAdmin, isAuthenticated } from '@/utils/auth';
+import { getTenantId } from '@/utils/tenantResolver';
+
+export interface Props {
+  // In a page editor it is in the header that stays at the top; elsewhere it stays
+  // there by itself, in the sandbox above the editor's own header.
+  place: 'page' | 'editor' | 'sandbox';
+}
+
+const { place } = Astro.props;
+const on = stagingMode(getTenantId(Astro));
+const stays = {
+  page: 'sticky top-0 z-50',
+  editor: '',
+  sandbox: 'sticky top-0 z-102',
+}[place];
+---
+
+{
+  isAuthenticated(Astro) && (
+    <div
+      id="staging-banner"
+      role="status"
+      class:list={[
+        on ? 'flex' : 'hidden',
+        'w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-amber-400 px-4 py-2 text-center text-base font-bold text-black md:p-4 md:text-lg',
+        stays,
+      ]}
+    >
+      <span>
+        Staging mode is on. Search engines are asked not to list this site.
+      </span>
+      {isAdmin(Astro) && (
+        <button
+          type="button"
+          data-staging-off
+          class="rounded bg-black px-4 py-1.5 text-white"
+        >
+          Turn off staging mode
+        </button>
+      )}
+      <span data-staging-error role="alert" />
+    </div>
+  )
+}
+{
+  place === 'page' && isAuthenticated(Astro) && (
+    <style
+      is:inline
+      set:html={`html:has(#staging-banner.flex){scroll-padding-top:7rem}`}
+    />
+  )
+}
+
+<script>
+  import { switchStaging } from '@/utils/stagingSwitch';
+
+  document.addEventListener('click', async (event) => {
+    const button = (event.target as Element | null)?.closest?.(
+      '[data-staging-off]'
+    ) as HTMLButtonElement | null;
+    if (!button || button.disabled) return;
+    const error = button.parentElement?.querySelector('[data-staging-error]');
+    button.disabled = true;
+    if (error) error.textContent = '';
+    try {
+      await switchStaging(false);
+    } catch (failed) {
+      if (error) {
+        error.textContent = `Not turned off. ${(failed as Error).message}`;
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
